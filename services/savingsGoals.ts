@@ -58,27 +58,35 @@ export const deleteGoal = async (id: number) => {
     await db.runAsync('DELETE FROM savings_goals WHERE id = ?', [id]);
 };
 
+export const addContributionWithinTx = async (
+    db: Awaited<ReturnType<typeof ensureDb>>,
+    goalId: number,
+    amount: number,
+    notes: string = '',
+    autoDetected: boolean = false,
+    dateISO: string = new Date().toISOString()
+) => {
+    const timestamp = Date.now();
+    await db.runAsync(
+        'INSERT INTO savings_contributions (goal_id, amount, date, notes, auto_detected, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+        [goalId, amount, dateISO, notes, autoDetected ? 1 : 0, timestamp]
+    );
+
+    const goal = await db.getFirstAsync<SavingsGoal>('SELECT * FROM savings_goals WHERE id = ?', [goalId]);
+    if (goal) {
+        const newAmount = goal.current_amount + amount;
+        const isComplete = newAmount >= goal.target_amount ? 1 : 0;
+        await db.runAsync(
+            'UPDATE savings_goals SET current_amount = ?, is_completed = ?, last_updated = ? WHERE id = ?',
+            [newAmount, isComplete, timestamp, goalId]
+        );
+    }
+};
+
 export const addContribution = async (goalId: number, amount: number, notes: string = '', autoDetected: boolean = false) => {
     const db = await ensureDb();
-    const timestamp = Date.now();
-    
     await db.withTransactionAsync(async () => {
-        // Add contribution
-        await db.runAsync(
-            'INSERT INTO savings_contributions (goal_id, amount, date, notes, auto_detected, created_at) VALUES (?, ?, ?, ?, ?, ?)',
-            [goalId, amount, new Date().toISOString(), notes, autoDetected ? 1 : 0, timestamp]
-        );
-        
-        // Update goal current amount
-        const goal = await db.getFirstAsync<SavingsGoal>('SELECT * FROM savings_goals WHERE id = ?', [goalId]);
-        if (goal) {
-            const newAmount = goal.current_amount + amount;
-            const isComplete = newAmount >= goal.target_amount ? 1 : 0;
-            await db.runAsync(
-                'UPDATE savings_goals SET current_amount = ?, is_completed = ?, last_updated = ? WHERE id = ?',
-                [newAmount, isComplete, timestamp, goalId]
-            );
-        }
+        await addContributionWithinTx(db, goalId, amount, notes, autoDetected);
     });
 };
 

@@ -20,8 +20,8 @@ import { ExpenseBook, BookItem } from './books';
 import { BillGroup, BillGroupMember, BillExpense, BillExpenseSplit } from './billSplitter';
 
 // Schema Versioning to ensure backward/forward compatibility in future
-const CURRENT_SCHEMA_VERSION = 2;
-const EXPORT_APP_VERSION = '3.2.0';
+const CURRENT_SCHEMA_VERSION = 3;
+const EXPORT_APP_VERSION = '4.2.0';
 
 interface BackupData {
     metadata: {
@@ -60,6 +60,17 @@ interface BackupData {
         categories: any[];
         categorySubcategories: any[];
         incomeSourceSubcategories?: any[];
+        // v4.2.0 modules
+        investments?: any[];
+        investmentTransactions?: any[];
+        sipPlans?: any[];
+        investmentValuations?: any[];
+        salaryProfile?: any[];
+        salaryRuleSets?: any[];
+        salaryRuleItems?: any[];
+        salaryRuleRuns?: any[];
+        salaryRuleRunItems?: any[];
+        salaryCycles?: any[];
     };
 }
 
@@ -68,6 +79,10 @@ const AccountSchema = z.object({
     name: z.string(),
     balance: z.number(),
     type: z.string(),
+    purpose: z.string().nullish().transform(val => val ?? 'general'),
+    exclude_from_main_balance: z.number().nullish().transform(val => val ?? 0),
+    target_amount: z.number().nullish().transform(val => val ?? null),
+    is_system: z.number().nullish().transform(val => val ?? 0),
 });
 
 const TransactionSchema = z.object({
@@ -83,6 +98,10 @@ const TransactionSchema = z.object({
         if (typeof val === 'string') return Date.parse(val) || Date.now();
         return Date.now();
     }),
+    source: z.string().nullish().transform(val => val ?? 'manual'),
+    type: z.enum(['expense', 'income', 'transfer', 'debt']).nullish().transform(val => val ?? undefined),
+    bucket_override: z.string().nullish().transform(val => val ?? null),
+    investment_id: z.number().nullish().transform(val => val ?? null),
 });
 
 const IncomeSourceSchema = z.object({
@@ -403,6 +422,16 @@ const BackupDataSchema = z.object({
         categories: z.array(z.any()).optional().default([]),
         categorySubcategories: z.array(z.any()).optional().default([]),
         incomeSourceSubcategories: z.array(IncomeSourceSubcategorySchema).optional().default([]),
+        investments: z.array(z.any()).optional().default([]),
+        investmentTransactions: z.array(z.any()).optional().default([]),
+        sipPlans: z.array(z.any()).optional().default([]),
+        investmentValuations: z.array(z.any()).optional().default([]),
+        salaryProfile: z.array(z.any()).optional().default([]),
+        salaryRuleSets: z.array(z.any()).optional().default([]),
+        salaryRuleItems: z.array(z.any()).optional().default([]),
+        salaryRuleRuns: z.array(z.any()).optional().default([]),
+        salaryRuleRunItems: z.array(z.any()).optional().default([]),
+        salaryCycles: z.array(z.any()).optional().default([]),
     }),
 });
 
@@ -446,10 +475,20 @@ export const exportData = async () => {
             dailyReportCache,
             categories,
             categorySubcategories,
-            incomeSourceSubcategories
+            incomeSourceSubcategories,
+            investments,
+            investmentTransactions,
+            sipPlans,
+            investmentValuations,
+            salaryProfile,
+            salaryRuleSets,
+            salaryRuleItems,
+            salaryRuleRuns,
+            salaryRuleRunItems,
+            salaryCycles,
         ] = await Promise.all([
             db.getAllAsync<Transaction>('SELECT * FROM transactions'),
-            db.getAllAsync<Account>('SELECT * FROM accounts'), // Includes meta categories
+            db.getAllAsync<Account>('SELECT * FROM accounts'), // Includes meta & system accounts
             db.getAllAsync<IncomeSource>('SELECT * FROM income_sources'),
             db.getAllAsync<Debt>('SELECT * FROM debts'),
             db.getAllAsync<DebtHistory>('SELECT * FROM debt_history'),
@@ -475,6 +514,16 @@ export const exportData = async () => {
             db.getAllAsync<any>('SELECT * FROM categories'),
             db.getAllAsync<any>('SELECT * FROM category_subcategories'),
             db.getAllAsync<any>('SELECT * FROM income_source_subcategories'),
+            db.getAllAsync<any>('SELECT * FROM investments'),
+            db.getAllAsync<any>('SELECT * FROM investment_transactions'),
+            db.getAllAsync<any>('SELECT * FROM sip_plans'),
+            db.getAllAsync<any>('SELECT * FROM investment_valuations'),
+            db.getAllAsync<any>('SELECT * FROM salary_profile'),
+            db.getAllAsync<any>('SELECT * FROM salary_rule_sets'),
+            db.getAllAsync<any>('SELECT * FROM salary_rule_items'),
+            db.getAllAsync<any>('SELECT * FROM salary_rule_runs'),
+            db.getAllAsync<any>('SELECT * FROM salary_rule_run_items'),
+            db.getAllAsync<any>('SELECT * FROM salary_cycles'),
         ]);
 
         // 2. Construct Backup Object
@@ -513,7 +562,17 @@ export const exportData = async () => {
                 dailyReportCache,
                 categories,
                 categorySubcategories,
-                incomeSourceSubcategories
+                incomeSourceSubcategories,
+                investments,
+                investmentTransactions,
+                sipPlans,
+                investmentValuations,
+                salaryProfile,
+                salaryRuleSets,
+                salaryRuleItems,
+                salaryRuleRuns,
+                salaryRuleRunItems,
+                salaryCycles,
             }
         };
 
@@ -699,7 +758,16 @@ const performRestore = async (data: BackupData['data']) => {
         const db = getDatabase();
 
         await db.withTransactionAsync(async () => {
-            // 1. Wipe All Tables (Reverse Sequence)
+            // 1. Wipe All Tables (Reverse Sequence respecting PRAGMA foreign_keys = ON)
+            await db.runAsync('DELETE FROM salary_rule_run_items');
+            await db.runAsync('DELETE FROM salary_rule_runs');
+            await db.runAsync('DELETE FROM salary_cycles');
+            await db.runAsync('DELETE FROM salary_rule_items');
+            await db.runAsync('DELETE FROM salary_rule_sets');
+            await db.runAsync('DELETE FROM salary_profile');
+            await db.runAsync('DELETE FROM sip_plans');
+            await db.runAsync('DELETE FROM investment_transactions');
+            await db.runAsync('DELETE FROM investment_valuations');
             await db.runAsync('DELETE FROM bill_expense_splits');
             await db.runAsync('DELETE FROM bill_expenses');
             await db.runAsync('DELETE FROM bill_group_members');
@@ -724,17 +792,38 @@ const performRestore = async (data: BackupData['data']) => {
             await db.runAsync('DELETE FROM notification_schedules');
             await db.runAsync('DELETE FROM daily_report_cache');
             await db.runAsync('DELETE FROM transactions');
+            await db.runAsync('DELETE FROM investments');
             await db.runAsync('DELETE FROM category_subcategories');
             await db.runAsync('DELETE FROM categories');
             await db.runAsync('DELETE FROM accounts');
 
             // 2. Insert Data (Strict Order)
 
-            // Accounts (restore IDs to maintain relationships)
+            // Accounts (restore IDs & new purpose/system columns)
             for (const acc of data.accounts) {
                 await db.runAsync(
-                    'INSERT INTO accounts (id, name, balance, type) VALUES (?, ?, ?, ?)',
-                    [acc.id, acc.name, acc.balance, acc.type]
+                    'INSERT INTO accounts (id, name, balance, type, purpose, exclude_from_main_balance, target_amount, is_system) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+                    [
+                        acc.id,
+                        acc.name,
+                        acc.balance,
+                        acc.type,
+                        acc.purpose ?? 'general',
+                        acc.exclude_from_main_balance ?? 0,
+                        acc.target_amount ?? null,
+                        acc.is_system ?? 0,
+                    ]
+                );
+            }
+
+            // Ensure hidden Investment Portfolio system account exists when restoring pre-v3 backups
+            const sysExists = await db.getFirstAsync<{ id: number }>(
+                `SELECT id FROM accounts WHERE is_system = 1 AND name = 'Investment Portfolio' LIMIT 1`
+            );
+            if (!sysExists) {
+                await db.runAsync(
+                    `INSERT INTO accounts (name, balance, type, purpose, exclude_from_main_balance, target_amount, is_system)
+                     VALUES ('Investment Portfolio', 0, 'investment', 'investment', 1, NULL, 1)`
                 );
             }
 
@@ -742,8 +831,8 @@ const performRestore = async (data: BackupData['data']) => {
             if (data.categories) {
                 for (const cat of data.categories) {
                     await db.runAsync(
-                        'INSERT INTO categories (id, name, is_recurring, default_validity, sort_order) VALUES (?, ?, ?, ?, ?)',
-                        [cat.id, cat.name, cat.is_recurring, cat.default_validity, cat.sort_order]
+                        'INSERT INTO categories (id, name, is_recurring, default_validity, sort_order, bucket_type) VALUES (?, ?, ?, ?, ?, ?)',
+                        [cat.id, cat.name, cat.is_recurring, cat.default_validity, cat.sort_order, cat.bucket_type ?? null]
                     );
                 }
             }
@@ -752,8 +841,30 @@ const performRestore = async (data: BackupData['data']) => {
             if (data.categorySubcategories) {
                 for (const subcat of data.categorySubcategories) {
                     await db.runAsync(
-                        'INSERT INTO category_subcategories (id, category_id, name, is_recurring, default_validity) VALUES (?, ?, ?, ?, ?)',
-                        [subcat.id, subcat.category_id, subcat.name, subcat.is_recurring, subcat.default_validity]
+                        'INSERT INTO category_subcategories (id, category_id, name, is_recurring, default_validity, bucket_type) VALUES (?, ?, ?, ?, ?, ?)',
+                        [subcat.id, subcat.category_id, subcat.name, subcat.is_recurring, subcat.default_validity, subcat.bucket_type ?? null]
+                    );
+                }
+            }
+
+            // Investments (insert before transactions because transactions.investment_id references investments)
+            if (data.investments) {
+                for (const inv of data.investments) {
+                    await db.runAsync(
+                        `INSERT INTO investments
+                         (id, name, type, asset_class, symbol_or_code, isin, scheme_category, folio_number, account_id,
+                          total_units, avg_buy_price, invested_amount, current_price, current_value,
+                          interest_rate, compounding_freq, monthly_installment, start_date, maturity_date, last_nav_date,
+                          tax_section, notes, is_archived, created_at, updated_at)
+                         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                        [
+                            inv.id, inv.name, inv.type, inv.asset_class ?? 'equity', inv.symbol_or_code ?? null,
+                            inv.isin ?? null, inv.scheme_category ?? null, inv.folio_number ?? null, inv.account_id ?? null,
+                            inv.total_units ?? 0, inv.avg_buy_price ?? 0, inv.invested_amount ?? 0, inv.current_price ?? 0, inv.current_value ?? 0,
+                            inv.interest_rate ?? null, inv.compounding_freq ?? 'quarterly', inv.monthly_installment ?? null,
+                            inv.start_date ?? null, inv.maturity_date ?? null, inv.last_nav_date ?? null,
+                            inv.tax_section ?? null, inv.notes ?? null, inv.is_archived ?? 0, inv.created_at ?? Date.now(), inv.updated_at ?? Date.now()
+                        ]
                     );
                 }
             }
@@ -788,9 +899,23 @@ const performRestore = async (data: BackupData['data']) => {
 
             // Transactions
             for (const tx of data.transactions) {
+                const resolvedType = tx.type ?? (tx.category === 'Income' ? 'income' : tx.category === 'Transfer' ? 'transfer' : tx.category === 'Debt/Credit' ? 'debt' : 'expense');
                 await db.runAsync(
-                    'INSERT INTO transactions (id, amount, category, subcategory, account_id, date, description, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-                    [tx.id, tx.amount, tx.category, tx.subcategory, tx.account_id, tx.date, tx.description, tx.created_at]
+                    'INSERT INTO transactions (id, amount, category, subcategory, account_id, date, description, created_at, source, type, bucket_override, investment_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                    [
+                        tx.id,
+                        tx.amount,
+                        tx.category,
+                        tx.subcategory,
+                        tx.account_id,
+                        tx.date,
+                        tx.description,
+                        tx.created_at,
+                        tx.source ?? 'manual',
+                        resolvedType,
+                        tx.bucket_override ?? null,
+                        tx.investment_id ?? null,
+                    ]
                 );
             }
 
@@ -975,6 +1100,101 @@ const performRestore = async (data: BackupData['data']) => {
                     await db.runAsync(
                         'INSERT INTO daily_report_cache (id, report_date, total_expense, total_income, top_category, top_category_amount, transaction_count, month_expense_to_date, current_balance, last_updated) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
                         [dr.id, dr.report_date, dr.total_expense, dr.total_income, dr.top_category, dr.top_category_amount, dr.transaction_count, dr.month_expense_to_date, dr.current_balance, dr.last_updated]
+                    );
+                }
+            }
+
+            // --- v4.2.0 Restore: Investments & Salary Hub ---
+            if (data.investmentTransactions) {
+                for (const it of data.investmentTransactions) {
+                    await db.runAsync(
+                        `INSERT INTO investment_transactions
+                         (id, investment_id, type, units, price_per_unit, amount, fees, date, account_id, transaction_id, paired_tx_id, status, realized_gain, tax_deduction_id, notes, created_at)
+                         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                        [it.id, it.investment_id, it.type, it.units ?? 0, it.price_per_unit ?? 0, it.amount, it.fees ?? 0, it.date, it.account_id ?? null, it.transaction_id ?? null, it.paired_tx_id ?? null, it.status ?? 'settled', it.realized_gain ?? null, it.tax_deduction_id ?? null, it.notes ?? null, it.created_at ?? Date.now()]
+                    );
+                }
+            }
+
+            if (data.sipPlans) {
+                for (const sp of data.sipPlans) {
+                    await db.runAsync(
+                        `INSERT INTO sip_plans
+                         (id, investment_id, amount, frequency, day_of_month, start_date, end_date, step_up_percent, last_step_up_year, account_id, auto_mode, last_run_date, next_due_date, is_active, created_at, updated_at)
+                         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                        [sp.id, sp.investment_id, sp.amount, sp.frequency ?? 'monthly', sp.day_of_month ?? 5, sp.start_date, sp.end_date ?? null, sp.step_up_percent ?? 0, sp.last_step_up_year ?? null, sp.account_id ?? null, sp.auto_mode ?? 'confirm', sp.last_run_date ?? null, sp.next_due_date, sp.is_active ?? 1, sp.created_at ?? Date.now(), sp.updated_at ?? Date.now()]
+                    );
+                }
+            }
+
+            if (data.investmentValuations) {
+                for (const iv of data.investmentValuations) {
+                    await db.runAsync(
+                        'INSERT INTO investment_valuations (id, date, total_invested, total_value, created_at) VALUES (?, ?, ?, ?, ?)',
+                        [iv.id, iv.date, iv.total_invested, iv.total_value, iv.created_at ?? Date.now()]
+                    );
+                }
+            }
+
+            if (data.salaryProfile) {
+                for (const sp of data.salaryProfile) {
+                    await db.runAsync(
+                        `INSERT INTO salary_profile
+                         (id, monthly_salary, salary_day, income_source_ids, primary_account_id, auto_detect_enabled, min_salary_amount, last_known_salary, is_setup_complete, created_at, updated_at)
+                         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                        [sp.id, sp.monthly_salary ?? 0, sp.salary_day ?? 1, sp.income_source_ids ?? '[]', sp.primary_account_id ?? null, sp.auto_detect_enabled ?? 1, sp.min_salary_amount ?? 5000, sp.last_known_salary ?? 0, sp.is_setup_complete ?? 0, sp.created_at ?? Date.now(), sp.updated_at ?? Date.now()]
+                    );
+                }
+            }
+
+            if (data.salaryRuleSets) {
+                for (const rs of data.salaryRuleSets) {
+                    await db.runAsync(
+                        `INSERT INTO salary_rule_sets
+                         (id, name, template_key, is_active, income_basis, manual_income, income_category_ids, trigger_min_amount, created_at, updated_at)
+                         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                        [rs.id, rs.name, rs.template_key ?? 'custom', rs.is_active ?? 0, rs.income_basis ?? 'received', rs.manual_income ?? 0, rs.income_category_ids ?? '[]', rs.trigger_min_amount ?? 5000, rs.created_at ?? Date.now(), rs.updated_at ?? Date.now()]
+                    );
+                }
+            }
+
+            if (data.salaryRuleItems) {
+                for (const ri of data.salaryRuleItems) {
+                    await db.runAsync(
+                        `INSERT INTO salary_rule_items (id, rule_set_id, bucket_type, label, mode, value, dest_type, dest_id, order_index)
+                         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                        [ri.id, ri.rule_set_id, ri.bucket_type, ri.label, ri.mode ?? 'percent', ri.value ?? 0, ri.dest_type ?? 'none', ri.dest_id ?? null, ri.order_index ?? 0]
+                    );
+                }
+            }
+
+            if (data.salaryRuleRuns) {
+                for (const rr of data.salaryRuleRuns) {
+                    await db.runAsync(
+                        `INSERT INTO salary_rule_runs (id, rule_set_id, cycle_start, cycle_end, income_amount, status, created_at)
+                         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+                        [rr.id, rr.rule_set_id, rr.cycle_start, rr.cycle_end, rr.income_amount, rr.status ?? 'pending', rr.created_at ?? Date.now()]
+                    );
+                }
+            }
+
+            if (data.salaryRuleRunItems) {
+                for (const rri of data.salaryRuleRunItems) {
+                    await db.runAsync(
+                        `INSERT INTO salary_rule_run_items (id, run_id, rule_item_id, planned_amount, moved_amount, transaction_id)
+                         VALUES (?, ?, ?, ?, ?, ?)`,
+                        [rri.id, rri.run_id, rri.rule_item_id, rri.planned_amount, rri.moved_amount ?? 0, rri.transaction_id ?? null]
+                    );
+                }
+            }
+
+            if (data.salaryCycles) {
+                for (const sc of data.salaryCycles) {
+                    await db.runAsync(
+                        `INSERT INTO salary_cycles
+                         (id, cycle_start, cycle_end, expected_salary, actual_salary, income_transaction_id, rule_set_id, run_id, planned_allocation_json, actual_allocation_json, adherence_score, surplus_amount, surplus_swept, status, created_at, updated_at)
+                         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                        [sc.id, sc.cycle_start, sc.cycle_end, sc.expected_salary ?? 0, sc.actual_salary ?? 0, sc.income_transaction_id ?? null, sc.rule_set_id ?? null, sc.run_id ?? null, sc.planned_allocation_json ?? null, sc.actual_allocation_json ?? null, sc.adherence_score ?? null, sc.surplus_amount ?? 0, sc.surplus_swept ?? 0, sc.status ?? 'active', sc.created_at ?? Date.now(), sc.updated_at ?? Date.now()]
                     );
                 }
             }

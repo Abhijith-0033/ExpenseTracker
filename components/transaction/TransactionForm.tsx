@@ -27,6 +27,10 @@ import { ConfirmActionSheet } from '../ConfirmActionSheet';
 import { ConfirmSheet } from '../shared/ConfirmSheet';
 
 import { Colors, Typography, Layout } from '../../constants/Theme';
+import { BucketType, getBucketMeta } from '../../constants/bucketTypes';
+import { getInheritedBucketForCategoryName } from '../../services/bucketQueries';
+import { BucketIcon } from '../buckets/BucketIcon';
+import { BucketOverrideSheet } from '../buckets/BucketOverrideSheet';
 
 export type RecurrencePeriodType = 'weekly' | 'monthly' | 'yearly' | 'custom';
 export type RecurrenceUnitType = 'days' | 'weeks' | 'months';
@@ -86,6 +90,10 @@ export interface TransactionFormProps {
   // Smart suggestions
   suggestions?: any[];
   onSelectSuggestion?: (sug: any) => void;
+
+  // Category Bucket Override (optional for single transaction)
+  bucketOverride?: BucketType | null;
+  setBucketOverride?: (val: BucketType | null) => void;
 
   // Recurring Expense State
   isRecurring?: boolean;
@@ -149,6 +157,8 @@ export const TransactionForm: React.FC<TransactionFormProps> = ({
   setIncomeSubcategory,
   suggestions = [],
   onSelectSuggestion,
+  bucketOverride = null,
+  setBucketOverride,
   isRecurring,
   setIsRecurring,
   recurrencePeriod,
@@ -502,6 +512,16 @@ export const TransactionForm: React.FC<TransactionFormProps> = ({
             onIncomeSourcePress={() => setShowIncomeSourceSheet(true)}
           />
 
+          {/* Subtle Category Bucket Type Line (uncrowded secondary indicator) */}
+          {activeType === 'expense' && !!category && (
+            <BucketSubtleRow
+              category={category}
+              subcategory={subcategory}
+              bucketOverride={bucketOverride}
+              onChangeOverride={setBucketOverride}
+            />
+          )}
+
           {/* Recurring Expense Checkbox & Period Selector (Expense Only) */}
           {activeType === 'expense' && (
             <View style={styles.recurringContainer}>
@@ -832,6 +852,82 @@ export const TransactionForm: React.FC<TransactionFormProps> = ({
     </SafeAreaView>
   );
 };
+
+interface BucketSubtleRowProps {
+  category: string;
+  subcategory: string;
+  bucketOverride: BucketType | null;
+  onChangeOverride?: (val: BucketType | null) => void;
+}
+
+const BucketSubtleRow: React.FC<BucketSubtleRowProps> = ({
+  category,
+  subcategory,
+  bucketOverride,
+  onChangeOverride,
+}) => {
+  const [inherited, setInherited] = useState<BucketType>('unassigned');
+  const [sheetVisible, setSheetVisible] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    getInheritedBucketForCategoryName(category, subcategory).then((b) => {
+      if (active) setInherited(b);
+    });
+    return () => {
+      active = false;
+    };
+  }, [category, subcategory]);
+
+  const effective = bucketOverride || inherited;
+  const meta = getBucketMeta(effective);
+  const isOverridden = bucketOverride !== null && bucketOverride !== inherited;
+
+  return (
+    <View style={bucketRowStyles.wrapper}>
+      <Pressable
+        onPress={() => onChangeOverride && setSheetVisible(true)}
+        style={({ pressed }) => [bucketRowStyles.pill, pressed && { opacity: 0.75 }]}
+        hitSlop={6}
+      >
+        <BucketIcon bucket={meta.key} size={12} color={meta.color} />
+        <Text style={[bucketRowStyles.label, { color: isOverridden ? meta.color : Colors.gray[500] }]}>
+          Rule Bucket: {meta.label}{isOverridden ? ' (This expense only)' : ''}
+        </Text>
+      </Pressable>
+
+      {onChangeOverride && (
+        <BucketOverrideSheet
+          visible={sheetVisible}
+          inheritedBucket={inherited}
+          selectedOverride={bucketOverride}
+          onSelect={(val) => onChangeOverride(val)}
+          onClose={() => setSheetVisible(false)}
+        />
+      )}
+    </View>
+  );
+};
+
+const bucketRowStyles = StyleSheet.create({
+  wrapper: {
+    alignItems: 'center',
+    marginTop: 4,
+    marginBottom: 4,
+  },
+  pill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+    borderRadius: 999,
+  },
+  label: {
+    fontSize: 11,
+    fontFamily: Typography.family.medium,
+  },
+});
 
 const styles = StyleSheet.create({
   safeArea: {

@@ -7,10 +7,11 @@ import { useRouter } from 'expo-router';
 import { 
   ArrowLeft, ChevronDown, ChevronUp, Lock, HelpCircle, 
   Wallet, Target, Clock, PiggyBank, Calendar, FileText, Send, Sparkles,
-  BookOpen, CreditCard, Users, RefreshCw, CalendarClock, Tag, Search, Mail, PieChart, ShieldCheck, FileSpreadsheet
+  BookOpen, CreditCard, Users, RefreshCw, CalendarClock, Tag, Search, Mail, PieChart, ShieldCheck, FileSpreadsheet, Briefcase, TrendingUp
 } from 'lucide-react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Colors, Typography, Layout } from '../constants/Theme';
+import { DisclaimerFooter } from '../components/shared/DisclaimerFooter';
 import { LinearGradient } from 'expo-linear-gradient';
 import { getUserDisplayName, getCertificateNumber } from '../services/onboardingState';
 
@@ -413,6 +414,42 @@ export default function QuickGuideScreen() {
       ]
     },
     {
+      id: 'salary-hub-rules',
+      title: 'Salary Hub, Category Buckets & Rules',
+      icon: <Briefcase size={20} color="#059669" />,
+      tagline: 'Turn every payday into an automated 50/30/20 budget with Safe-to-Spend runway.',
+      content: [
+        'Map categories to buckets like Essentials, Lifestyle, Investing, Savings, and Debt, then let Salary Hub track adherence automatically every pay cycle.'
+      ],
+      steps: [
+        '1. Review Categories: Visit Settings → Review Category Types (or Manage Categories) to verify bucket types.',
+        '2. Hide Savings Accounts: In Manage Accounts, tag Emergency or Savings accounts and toggle "Hide from Main Balance" to protect them from daily spend totals.',
+        '3. Setup Payday: Open Side Panel → Salary Hub → Settings to set your Salary Day (1–28) and rule template.',
+        '4. Allocate on Payday: Whenever salary income is recorded, the Allocation Wizard offers 1-tap transfers & tracking.'
+      ],
+      tips: [
+        'Use the per-transaction Rule Bucket line inside Add Expense to override a single purchase without changing the entire category.'
+      ]
+    },
+    {
+      id: 'investments-tracker',
+      title: 'Investment Tracker & Offline AMFI Sync',
+      icon: <TrendingUp size={20} color="#0284C7" />,
+      tagline: 'Track Mutual Funds, Stocks, FDs, RDs, PPF & Gold with FIFO cost basis and XIRR.',
+      content: [
+        'All investment entries stay offline on your device. Buying or redeeming optionally creates clean Transfers from your bank account without distorting monthly expense charts.'
+      ],
+      steps: [
+        '1. Open Side Panel → Investment Tracker and tap + to add a Mutual Fund, Stock, FD, RD, PPF, or Gold holding.',
+        '2. Mutual Fund Lookup: Tap "Search & Auto-Fill from AMFI Directory" and sync NAVs once (~1.5 MB) for offline code lookup.',
+        '3. Automate SIPs: Attach SIP schedules with annual step-ups and choose offline approval or auto-NAV logging.',
+        '4. Resolve Units Anytime: SIP entries logged while offline can be settled with allotment NAV in one tap.'
+      ],
+      tips: [
+        'Section 80C / 80CCD investments like ELSS, PPF, and NPS can auto-sync directly to your Tax Planner.'
+      ]
+    },
+    {
       id: 'backup-export',
       title: 'Data Backup, CSV Export & Restore',
       icon: <FileSpreadsheet size={20} color="#0284C7" />,
@@ -526,7 +563,7 @@ export default function QuickGuideScreen() {
         {filteredSections.length === 0 ? (
           <View style={styles.emptySearchState}>
             <Text style={styles.emptySearchTitle}>No matching features found</Text>
-            <Text style={styles.emptySearchSub}>Try searching with a different keyword like "EMI", "Budget", "Debt", or "Export".</Text>
+            <Text style={styles.emptySearchSub}>Try searching with a different keyword like &quot;EMI&quot;, &quot;Budget&quot;, &quot;Debt&quot;, or &quot;Export&quot;.</Text>
           </View>
         ) : (
           filteredSections.map((section) => {
@@ -611,6 +648,8 @@ export default function QuickGuideScreen() {
             <Text style={styles.supportBtnText}>Email Support</Text>
           </TouchableOpacity>
         </View>
+
+        <DisclaimerFooter />
 
       </ScrollView>
     </SafeAreaView>

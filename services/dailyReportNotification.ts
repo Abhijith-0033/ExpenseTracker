@@ -47,8 +47,10 @@ export const scheduleOrUpdateDailyReport = async (): Promise<void> => {
       }
     }
 
-    // Get current balance
-    const accounts = await db.getAllAsync<{ balance: number }>("SELECT balance FROM accounts WHERE type != 'meta_categories'");
+    // Get current balance (exclude hidden system accounts)
+    const accounts = await db.getAllAsync<{ balance: number }>(
+      "SELECT balance FROM accounts WHERE type != 'meta_categories' AND COALESCE(is_system, 0) = 0"
+    );
     const currentBalance = accounts.reduce((sum, acc) => sum + acc.balance, 0);
 
     // Month expense to date

@@ -11,6 +11,7 @@ import { format, addDays, addMonths, addYears } from 'date-fns';
 import DateTimePicker from '@react-native-community/datetimepicker';
 
 import { Colors, Layout, Typography } from '../../constants/Theme';
+import { BucketType } from '../../constants/bucketTypes';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Keypad } from '../../components/ui/Keypad';
 import { CategoryPicker } from '../../components/CategoryPicker';
@@ -63,6 +64,7 @@ function AddTransactionContent() {
     const [showSMSModal, setShowSMSModal] = useState(false);
     const [smsText, setSmsText] = useState('');
     const [errors, setErrors] = useState<Record<string, string>>({});
+    const [bucketOverride, setBucketOverride] = useState<BucketType | null>(null);
     const [suggestions, setSuggestions] = useState<SmartSuggestion[]>([]);
     const [lastUsedHint, setLastUsedHint] = useState<string>('');
 
@@ -349,7 +351,8 @@ function AddTransactionContent() {
                 subcategory,
                 account_id: selectedAccount.id,
                 date: date.toISOString(),
-                description
+                description,
+                bucket_override: bucketOverride,
             });
 
             // Handle Recurring Expense -> Auto add to Upcoming Bills
@@ -464,6 +467,20 @@ function AddTransactionContent() {
             await refreshData();
             DeviceEventEmitter.emit('RECOMPUTE_SATISFACTION');
 
+            if (category === 'Income') {
+                try {
+                    const { detectSalaryCredit } = await import('../../services/salary/salaryEngine');
+                    await detectSalaryCredit({
+                        txId,
+                        amount: finalAmount,
+                        category,
+                        subcategory,
+                        accountId: selectedAccount.id,
+                        date: date.toISOString(),
+                    });
+                } catch {}
+            }
+
             // Trigger Daily Report Update
             try {
                 const { scheduleOrUpdateDailyReport } = await import('../../services/dailyReportNotification');
@@ -552,6 +569,8 @@ function AddTransactionContent() {
             customRecurrenceUnit={customRecurrenceUnit}
             setCustomRecurrenceUnit={setCustomRecurrenceUnit}
             suggestions={suggestions}
+            bucketOverride={bucketOverride}
+            setBucketOverride={setBucketOverride}
             onSelectSuggestion={(sug) => {
                 if (sug.category) setCategory(sug.category);
                 if (sug.subcategory) setSubcategory(sug.subcategory);

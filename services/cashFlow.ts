@@ -95,8 +95,10 @@ export const detectRecurringTransactions = async (daysWindow: number): Promise<{
 export const generateCashFlowForecast = async (days: number = 30): Promise<CashFlowDay[]> => {
     const db = await ensureDb();
     
-    // 1. Get current balance
-    const accounts = await db.getAllAsync<{balance: number}>("SELECT balance FROM accounts WHERE type != 'meta_categories'");
+    // 1. Get current balance (exclude hidden system accounts and accounts excluded from main balance)
+    const accounts = await db.getAllAsync<{balance: number}>(
+      "SELECT balance FROM accounts WHERE type != 'meta_categories' AND COALESCE(is_system, 0) = 0 AND COALESCE(exclude_from_main_balance, 0) = 0"
+    );
     const startBalance = accounts.reduce((sum, acc) => sum + acc.balance, 0);
     
     // 2. Fetch all upcoming data sources

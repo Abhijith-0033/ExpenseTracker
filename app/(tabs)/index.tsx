@@ -190,7 +190,18 @@ function DashboardContent() {
     fetchSummaries();
   }, [dataVersion]);
 
-  const totalBalance = useMemo(() => accounts.reduce((sum, acc) => sum + acc.balance, 0), [accounts]);
+  const mainAccounts = useMemo(
+    () => accounts.filter(acc => (acc.exclude_from_main_balance ?? 0) === 0),
+    [accounts]
+  );
+  const excludedSavingsBalance = useMemo(
+    () => accounts.filter(acc => (acc.exclude_from_main_balance ?? 0) === 1).reduce((sum, acc) => sum + acc.balance, 0),
+    [accounts]
+  );
+  const totalBalance = useMemo(
+    () => mainAccounts.reduce((sum, acc) => sum + acc.balance, 0),
+    [mainAccounts]
+  );
 
   const userInitials = useMemo(() => {
     if (!userName || !userName.trim()) return 'ME';
@@ -266,10 +277,17 @@ function DashboardContent() {
           </View>
 
           <TouchableOpacity activeOpacity={0.9} onPress={flipCard} style={styles.balanceContainer}>
-            <Text style={styles.balanceSubhead}>TOTAL NET WORTH</Text>
+            <Text style={styles.balanceSubhead}>
+              {excludedSavingsBalance > 0 ? 'SPENDABLE BALANCE' : 'TOTAL NET WORTH'}
+            </Text>
             <Text style={styles.balanceMainValue} numberOfLines={1}>
               {hideBalance ? '••••••••' : formatCurrency(totalBalance)}
             </Text>
+            {excludedSavingsBalance > 0 && (
+              <Text style={{ color: 'rgba(255,255,255,0.68)', fontSize: 11, marginTop: 2, fontFamily: Typography.family.medium }}>
+                {hideBalance ? '+ ••••• Saved & Goals' : `+ ${formatCurrency(excludedSavingsBalance)} in Savings & Goals`}
+              </Text>
+            )}
           </TouchableOpacity>
 
           <View style={styles.cardFooterMetrics}>
@@ -443,7 +461,7 @@ function DashboardContent() {
                 <View style={styles.accountCardTop}>
                   <View style={[styles.accountTypePill, { backgroundColor: colors.gray[100] }]}>
                     <Text style={[styles.accountTypeText, { color: colors.gray[600] }]}>
-                      {acc.type ? acc.type.toUpperCase() : 'SAVINGS'}
+                      {(acc.purpose && acc.purpose !== 'general' ? acc.purpose.replace('_', ' ') : acc.type || 'SAVINGS').toUpperCase()}
                     </Text>
                   </View>
                   <Wallet size={16} color={colors.primary[500]} />
@@ -518,7 +536,7 @@ function DashboardContent() {
                   idx !== recentTransactions.length - 1 && styles.statementRowBorder
                 ]}
                 activeOpacity={0.7}
-                onPress={() => router.push({ pathname: '/edit-transaction', params: { id: tx.id } })}
+                onPress={() => router.push({ pathname: '/transaction-detail' as any, params: { id: tx.id } })}
               >
                 <View style={[styles.statementIconCircle, { backgroundColor: iconBg }]}>
                   {isIncome ? (
@@ -985,6 +1003,52 @@ function DashboardContent() {
           </PressableScale>
         </View>
       </View>
+    ),
+    salary_cycle_pulse: () => (
+      <PressableScale
+        key="salary_cycle_pulse"
+        style={[styles.proDebtCard, { backgroundColor: colors.white, borderRadius: radius.xl, marginBottom: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }]}
+        onPress={() => router.push('/salary-hub' as any)}
+      >
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 }}>
+          <View style={[styles.debtIconBox, { backgroundColor: '#ECFDF5' }]}>
+            <TrendingUp size={18} color="#059669" />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.debtTypeCaps, { color: colors.gray[400] }]}>SALARY HUB & RULES</Text>
+            <Text style={[{ fontSize: 15, fontFamily: Typography.family.bold, color: colors.gray[900] }]}>
+              Payday Journey & Adherence
+            </Text>
+            <Text style={[styles.debtStatusSub, { color: colors.gray[500] }]}>
+              Tap to view Safe-to-Spend & bucket tracking
+            </Text>
+          </View>
+        </View>
+        <ArrowRight size={16} color={colors.gray[400]} />
+      </PressableScale>
+    ),
+    investments_snapshot: () => (
+      <PressableScale
+        key="investments_snapshot"
+        style={[styles.proDebtCard, { backgroundColor: colors.white, borderRadius: radius.xl, marginBottom: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }]}
+        onPress={() => router.push('/investments' as any)}
+      >
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 }}>
+          <View style={[styles.debtIconBox, { backgroundColor: '#EFF6FF' }]}>
+            <TrendingUp size={18} color="#0284C7" />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.debtTypeCaps, { color: colors.gray[400] }]}>INVESTMENT TRACKER</Text>
+            <Text style={[{ fontSize: 15, fontFamily: Typography.family.bold, color: colors.gray[900] }]}>
+              Portfolio, SIPs & AMFI NAVs
+            </Text>
+            <Text style={[styles.debtStatusSub, { color: colors.gray[500] }]}>
+              Track Mutual Funds, Stocks, FD/RD & XIRR
+            </Text>
+          </View>
+        </View>
+        <ArrowRight size={16} color={colors.gray[400]} />
+      </PressableScale>
     ),
   };
 

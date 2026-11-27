@@ -56,7 +56,7 @@ function UpcomingBillsContent() {
       // Resolve account names
       const db = getDatabase();
       const userAccounts = await db.getAllAsync<{ id: number; name: string }>(
-        'SELECT id, name FROM accounts'
+        "SELECT id, name FROM accounts WHERE COALESCE(is_system, 0) = 0"
       );
       const accountMap = new Map(userAccounts.map(a => [a.id, a.name]));
 

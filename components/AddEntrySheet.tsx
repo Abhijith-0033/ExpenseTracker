@@ -51,7 +51,10 @@ export function AddEntrySheet({ visible, bookId, bookColor, existingSections, ed
   const loadAccounts = async () => {
     await initDatabase();
     const db = getDatabase();
-    const accs = await db.getAllAsync<any>('SELECT * FROM accounts WHERE type != ? ORDER BY balance DESC', ['meta_categories']);
+    const accs = await db.getAllAsync<any>(
+      'SELECT * FROM accounts WHERE type != ? AND COALESCE(is_system, 0) = 0 ORDER BY balance DESC',
+      ['meta_categories']
+    );
     setAccounts(accs);
     if (accs.length > 0 && !selectedAccountId) {
       setSelectedAccountId(accs[0].id);

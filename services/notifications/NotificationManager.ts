@@ -28,6 +28,10 @@ export const NOTIFICATION_IDS = {
   SCHED_REJECTED_PREFIX: 'sched_rejected_',
   SCHED_TRIGGER_PREFIX: 'sched_trigger_',
   UPCOMING_BILL_PREFIX: 'ubill_',
+  SALARY_CREDITED_PREFIX: 'salary_credited_',
+  SALARY_PENDING_PREFIX: 'salary_pending_',
+  SALARY_SWEEP_PREFIX: 'salary_sweep_',
+  SIP_DUE_PREFIX: 'sip_due_',
 };
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -53,6 +57,8 @@ export const SETTINGS_KEYS = {
   NOTIF_TELEGRAM: 'notif_telegram',
   NOTIF_SCHED_AUTO_CONFIRM: 'notif_sched_auto_confirm',
   NOTIF_SCHED_APPROVAL: 'notif_sched_approval',
+  NOTIF_SALARY_ALERTS: 'notif_salary_alerts',
+  NOTIF_SIP_REMINDERS: 'notif_sip_reminders',
   NOTIF_UPCOMING_BILLS_TIME: 'notif_upcoming_bills_time',
   NOTIF_RECURRING_TIME: 'notif_recurring_time',
   NOTIF_DEBT_REMINDERS_TIME: 'notif_debt_reminders_time',
@@ -270,6 +276,22 @@ export const setupNotificationCategories = async (): Promise<void> => {
       { identifier: 'SNOOZE_1H', buttonTitle: '⏰ Snooze 1 Hour', options: { opensAppToForeground: false } },
     ]);
 
+    // SIP Due Approval Actions (v4.2.0)
+    await Notifications.setNotificationCategoryAsync('SIP_DUE_ACTIONS', [
+      { identifier: 'SIP_APPROVE_FETCH', buttonTitle: '📈 Fetch NAV & Log', options: { opensAppToForeground: true } },
+      { identifier: 'SIP_APPROVE_OFFLINE', buttonTitle: '✅ Log (Units Later)', options: { opensAppToForeground: false } },
+      { identifier: 'SIP_SKIP', buttonTitle: '⏭️ Skip Cycle', options: { opensAppToForeground: false } },
+    ]);
+
+    // Salary Hub Actions (v4.2.0)
+    await Notifications.setNotificationCategoryAsync('SALARY_ALLOCATION_ACTIONS', [
+      { identifier: 'SALARY_OPEN_WIZARD', buttonTitle: '💼 Allocate Now', options: { opensAppToForeground: true } },
+    ]);
+
+    await Notifications.setNotificationCategoryAsync('SALARY_SWEEP_ACTIONS', [
+      { identifier: 'SALARY_OPEN_SWEEP', buttonTitle: '🐷 Sweep Surplus', options: { opensAppToForeground: true } },
+    ]);
+
   } catch (error) {
     console.warn('Failed to setup notification categories:', error);
   }
@@ -437,9 +459,9 @@ export const updateDailyReportContent = async (): Promise<void> => {
       [`${currentMonth}-%`, 'expense']
     );
 
-    // Get total balance
+    // Get total balance (exclude system accounts)
     const balance = await db.getFirstAsync<{ total: number }>(
-      'SELECT COALESCE(SUM(balance), 0) as total FROM accounts'
+      "SELECT COALESCE(SUM(balance), 0) as total FROM accounts WHERE type != 'meta_categories' AND COALESCE(is_system, 0) = 0"
     );
 
     // Update notification content

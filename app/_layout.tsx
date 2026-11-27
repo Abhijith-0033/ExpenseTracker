@@ -10,6 +10,7 @@ import 'react-native-reanimated';
 import { useColorScheme, View, AppState, AppStateStatus, LogBox } from 'react-native';
 import { AppProvider } from '../context/AppContext';
 import { ThemeProvider as CustomThemeProvider } from '../context/ThemeContext';
+import { SubscriptionProvider } from '../context/SubscriptionContext';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ErrorBoundary } from 'react-error-boundary';
@@ -113,8 +114,10 @@ export default function RootLayout() {
         try {
           const { checkAndProcessScheduled } = await import('../src/scheduled/ScheduledExpenseEngine');
           await checkAndProcessScheduled();
+          const { checkDueSips } = await import('../services/investments/sipEngine');
+          await checkDueSips();
         } catch (e) {
-          console.warn('Failed to process scheduled expenses on foreground:', e);
+          console.warn('Failed to process scheduled tasks on foreground:', e);
         }
       }
     });
@@ -126,6 +129,8 @@ export default function RootLayout() {
       // 1. Critical Database Initialization
       try {
         await initDatabase();
+        const { runOneTimeBucketAutoSuggest } = await import('../services/bucketAutoSuggest');
+        await runOneTimeBucketAutoSuggest();
       } catch (e) {
         console.error('Critical Database initialization error:', e);
       }
@@ -144,8 +149,9 @@ export default function RootLayout() {
 
         // Register and run scheduled expense check immediately
         try {
-          const { registerScheduledExpenseTask, checkAndProcessScheduled } = await import('../src/scheduled/ScheduledExpenseEngine');
+          const { registerScheduledExpenseTask, registerBackgroundNotificationTask, checkAndProcessScheduled } = await import('../src/scheduled/ScheduledExpenseEngine');
           await registerScheduledExpenseTask();
+          await registerBackgroundNotificationTask();
           await checkAndProcessScheduled();
           
           // Foreground polling for scheduled expenses
@@ -153,7 +159,7 @@ export default function RootLayout() {
             if (appStateRef.current === 'active') {
               try {
                 await checkAndProcessScheduled();
-              } catch (e) {}
+              } catch {}
             }
           }, 60000);
         } catch (e) {
@@ -164,8 +170,10 @@ export default function RootLayout() {
         try {
           const { checkAndFireGrowthNotifications } = await import('../services/notifications/GrowthNotifications');
           await checkAndFireGrowthNotifications();
+          const { checkDueSips } = await import('../services/investments/sipEngine');
+          await checkDueSips();
         } catch (e) {
-          console.warn('Failed to setup growth notifications:', e);
+          console.warn('Failed to setup growth/sip notifications:', e);
         }
       } catch (e) {
         console.warn('Error initializing non-critical app services:', e);
@@ -318,12 +326,50 @@ export default function RootLayout() {
         routerRef.current.push('/(tabs)/add');
         break;
 
+      case 'SIP_APPROVE_FETCH':
+        if (data?.investmentId) {
+          try {
+            const { executeSipInstallment } = await import('../services/investments/sipEngine');
+            if (data?.sipId) {
+              await executeSipInstallment(Number(data.sipId), { useCachedNavIfAvailable: true });
+            }
+          } catch {}
+          routerRef.current.push({
+            pathname: '/investments/[id]',
+            params: { id: String(data.investmentId) },
+          } as any);
+        }
+        break;
+
+      case 'SIP_APPROVE_OFFLINE':
+        if (data?.sipId) {
+          try {
+            const { executeSipInstallment } = await import('../services/investments/sipEngine');
+            await executeSipInstallment(Number(data.sipId), { forcePending: true });
+          } catch {}
+        }
+        break;
+
+      case 'SIP_SKIP':
+        if (data?.sipId) {
+          try {
+            const { skipSipCycle } = await import('../services/investments/sipEngine');
+            await skipSipCycle(Number(data.sipId));
+          } catch {}
+        }
+        break;
+
+      case 'SALARY_OPEN_WIZARD':
+      case 'SALARY_OPEN_SWEEP':
+        routerRef.current.push('/salary-hub' as any);
+        break;
+
       default:
         if (data?.type === 'sched_trigger') {
           try {
             const { checkAndProcessScheduled } = await import('../src/scheduled/ScheduledExpenseEngine');
             await checkAndProcessScheduled();
-          } catch (e) {}
+          } catch {}
           routerRef.current.push('/scheduled-expenses');
           break;
         }
@@ -338,6 +384,13 @@ export default function RootLayout() {
   // This ensures action buttons (approve/reject) work during cold-start.
   useEffect(() => {
     const notifSub = Notifications.addNotificationResponseReceivedListener(handleNotificationResponse);
+    // Process any response that opened the app from killed/suspended state
+    Notifications.getLastNotificationResponseAsync().then(response => {
+      if (response) {
+        handleNotificationResponse(response);
+      }
+    }).catch(() => {});
+
     return () => {
       notifSub.remove();
     };
@@ -364,6 +417,7 @@ export default function RootLayout() {
     <GestureHandlerRootView style={{ flex: 1, backgroundColor: Colors.gray[50] }}>
       <QueryClientProvider client={queryClient}>
         <AppProvider>
+        <SubscriptionProvider>
           <CustomThemeProvider>
             <SafeAreaProvider style={{ flex: 1, backgroundColor: Colors.gray[50] }}>
             {/* Force DefaultTheme per absolute rules (light theme only) */}
@@ -383,6 +437,7 @@ export default function RootLayout() {
                     <Stack.Screen name="add-transfer" options={{ headerShown: false, gestureEnabled: false }} />
                     <Stack.Screen name="add-income" options={{ headerShown: false, gestureEnabled: false }} />
                     <Stack.Screen name="edit-transaction" options={{ headerShown: false, gestureEnabled: false }} />
+                    <Stack.Screen name="transaction-detail" options={{ headerShown: false }} />
                   <Stack.Screen name="manage-categories" options={{ headerShown: false }} />
                   <Stack.Screen name="manage-income-sources" options={{ headerShown: false }} />
                   <Stack.Screen name="data-cleanup" options={{ headerShown: false }} />
@@ -433,6 +488,20 @@ export default function RootLayout() {
                   <Stack.Screen name="upcoming-bills/index" options={{ headerShown: false }} />
                   <Stack.Screen name="upcoming-bills/add" options={{ headerShown: false }} />
                   <Stack.Screen name="quick-guide" options={{ headerShown: false }} />
+                  <Stack.Screen name="categories/review-buckets" options={{ headerShown: false }} />
+                  <Stack.Screen name="salary-hub/index" options={{ headerShown: false }} />
+                  <Stack.Screen name="salary-hub/setup" options={{ headerShown: false }} />
+                  <Stack.Screen name="salary-hub/rules" options={{ headerShown: false }} />
+                  <Stack.Screen name="salary-hub/history" options={{ headerShown: false }} />
+                  <Stack.Screen name="salary-hub/cycle/[id]" options={{ headerShown: false }} />
+                  <Stack.Screen name="investments/index" options={{ headerShown: false }} />
+                  <Stack.Screen name="investments/add" options={{ headerShown: false }} />
+                  <Stack.Screen name="investments/[id]" options={{ headerShown: false }} />
+                  <Stack.Screen name="investments/transactions/add" options={{ headerShown: false }} />
+                  <Stack.Screen name="investments/sip-plans" options={{ headerShown: false }} />
+                  <Stack.Screen name="investments/sip-plans/add" options={{ headerShown: false }} />
+                  <Stack.Screen name="investments/analytics" options={{ headerShown: false }} />
+                  <Stack.Screen name="investments/amfi-search" options={{ headerShown: false }} />
                   <Stack.Screen name="user-name" options={{ headerShown: false }} />
                   <Stack.Screen name="certificate" options={{ headerShown: false }} />
                   <Stack.Screen name="+not-found" />
@@ -457,7 +526,8 @@ export default function RootLayout() {
           </ThemeProvider>
         </SafeAreaProvider>
       </CustomThemeProvider>
-    </AppProvider>
+    </SubscriptionProvider>
+  </AppProvider>
   </QueryClientProvider>
 </GestureHandlerRootView>
 );

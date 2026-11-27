@@ -78,3 +78,60 @@ export function calculateSimpleInterest(P: number, r: number, t: number): number
     const amount = P * (1 + rateDecimal * t);
     return roundToDecimal(amount);
 }
+
+/**
+ * Calculates future value of a monthly SIP (investments made at start of each period).
+ * @param monthlyAmount Monthly SIP installment
+ * @param annualRate Annual expected return in percentage (e.g., 12 for 12%)
+ * @param months Number of monthly installments
+ */
+export function sipFutureValue(monthlyAmount: number, annualRate: number, months: number): number {
+    if (monthlyAmount <= 0 || months <= 0) return 0;
+    const monthlyRate = annualRate / 1200;
+    if (monthlyRate <= 0 || isNaN(monthlyRate)) {
+        return roundToDecimal(monthlyAmount * months);
+    }
+    const factor = (Math.pow(1 + monthlyRate, months) - 1) / monthlyRate;
+    const fv = monthlyAmount * factor * (1 + monthlyRate);
+    return isNaN(fv) || !isFinite(fv) ? 0 : roundToDecimal(fv);
+}
+
+/**
+ * Calculates Fixed Deposit maturity / accrued value using standard Indian quarterly compounding.
+ */
+export function fdMaturityValue(
+    principal: number,
+    annualRate: number,
+    years: number,
+    compoundingPerYear: number = 4
+): number {
+    if (principal <= 0 || years <= 0) return Math.max(0, roundToDecimal(principal));
+    if (compoundingPerYear <= 0) {
+        return calculateSimpleInterest(principal, annualRate, years);
+    }
+    return calculateCompoundInterest(principal, annualRate, compoundingPerYear, years);
+}
+
+/**
+ * Calculates Recurring Deposit maturity using standard Indian bank quarterly compounding
+ * over monthly installments.
+ */
+export function rdMaturityValue(
+    monthlyInstallment: number,
+    annualRate: number,
+    months: number
+): number {
+    if (monthlyInstallment <= 0 || months <= 0) return 0;
+    const wholeMonths = Math.floor(months);
+    if (annualRate <= 0) {
+        return roundToDecimal(monthlyInstallment * wholeMonths);
+    }
+    const qRate = annualRate / 400;
+    let total = 0;
+    for (let i = 1; i <= wholeMonths; i++) {
+        const remainingMonths = wholeMonths - i + 1;
+        const quarters = remainingMonths / 3;
+        total += monthlyInstallment * Math.pow(1 + qRate, quarters);
+    }
+    return roundToDecimal(total);
+}

@@ -41,6 +41,8 @@ export default function NotificationSettingsScreen() {
   const [scheduledAutoConfirmEnabled, setScheduledAutoConfirmEnabled] = useState(true);
   const [scheduledApprovalEnabled, setScheduledApprovalEnabled] = useState(true);
   const [growthNotifsEnabled, setGrowthNotifsEnabled] = useState(true);
+  const [salaryAlertsEnabled, setSalaryAlertsEnabled] = useState(true);
+  const [sipRemindersEnabled, setSipRemindersEnabled] = useState(true);
   
   // Custom time states
   const [upcomingBillsTime, setUpcomingBillsTime] = useState('09:00');
@@ -94,6 +96,8 @@ export default function NotificationSettingsScreen() {
         chitMonthlyTime,
         emiRemindersTime,
         growthNotifs,
+        salaryAlerts,
+        sipReminders,
       ] = await Promise.all([
         AsyncStorage.getItem(SETTINGS_KEYS.NOTIF_MASTER_ENABLED),
         AsyncStorage.getItem(SETTINGS_KEYS.NOTIF_DAILY_REMINDER),
@@ -120,6 +124,8 @@ export default function NotificationSettingsScreen() {
         AsyncStorage.getItem(SETTINGS_KEYS.NOTIF_CHIT_MONTHLY_TIME),
         AsyncStorage.getItem(SETTINGS_KEYS.NOTIF_EMI_REMINDERS_TIME),
         AsyncStorage.getItem(SETTINGS_KEYS.NOTIF_GROWTH_ENABLED || 'growth_notif_enabled'),
+        AsyncStorage.getItem(SETTINGS_KEYS.NOTIF_SALARY_ALERTS),
+        AsyncStorage.getItem(SETTINGS_KEYS.NOTIF_SIP_REMINDERS),
       ]);
 
       setMasterEnabled(master !== 'false');
@@ -148,6 +154,8 @@ export default function NotificationSettingsScreen() {
       setChitMonthlyTime(chitMonthlyTime || '09:00');
       setEMIRemindersTime(emiRemindersTime || '09:00');
       setGrowthNotifsEnabled(growthNotifs !== 'false');
+      setSalaryAlertsEnabled(salaryAlerts !== 'false');
+      setSipRemindersEnabled(sipReminders !== 'false');
     } catch (error) {
       console.error('Failed to load notification settings:', error);
     }
@@ -664,6 +672,33 @@ export default function NotificationSettingsScreen() {
             onToggle={(value) => {
               setScheduledApprovalEnabled(value);
               updateSetting(SETTINGS_KEYS.NOTIF_SCHED_APPROVAL, value);
+            }}
+            disabled={!masterEnabled}
+          />
+        </View>
+
+        {/* Salary Hub & Investments Section */}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>SALARY & INVESTMENTS</Text>
+
+          <ToggleRow
+            title="Salary Cycle & Rule Alerts"
+            subtitle="Alerts on payday detection, allocation reminders & surplus sweeps"
+            value={salaryAlertsEnabled}
+            onToggle={(value) => {
+              setSalaryAlertsEnabled(value);
+              updateSetting(SETTINGS_KEYS.NOTIF_SALARY_ALERTS, value);
+            }}
+            disabled={!masterEnabled}
+          />
+
+          <ToggleRow
+            title="SIP Due & Settlement Reminders"
+            subtitle="Due date reminders with offline Log or Skip actions"
+            value={sipRemindersEnabled}
+            onToggle={(value) => {
+              setSipRemindersEnabled(value);
+              updateSetting(SETTINGS_KEYS.NOTIF_SIP_REMINDERS, value);
             }}
             disabled={!masterEnabled}
           />

@@ -14,6 +14,10 @@ import { format } from 'date-fns';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { safeBack } from '../utils/navigation';
 import { Colors, Typography, Layout } from '../constants/Theme';
+import { BucketType, getBucketMeta } from '../constants/bucketTypes';
+import { getInheritedBucketForCategoryName } from '../services/bucketQueries';
+import { BucketIcon } from '../components/buckets/BucketIcon';
+import { BucketOverrideSheet } from '../components/buckets/BucketOverrideSheet';
 
 function evaluateExpression(expr: string): number {
     const safe = expr.replace(/[^0-9+\-*/.]/g, '');
@@ -55,7 +59,16 @@ export default function EditTransactionScreen() {
 
     const [showCategoryPicker, setShowCategoryPicker] = useState(false);
     const [showDatePicker, setShowDatePicker] = useState(false);
+    const [showBucketSheet, setShowBucketSheet] = useState(false);
+    const [bucketOverride, setBucketOverride] = useState<BucketType | null>(null);
+    const [inheritedBucket, setInheritedBucket] = useState<BucketType>('unassigned');
     const [errors, setErrors] = useState<Record<string, string>>({});
+
+    useEffect(() => {
+        if (category && category !== 'Income' && category !== 'Transfer' && category !== 'Debt/Credit') {
+            getInheritedBucketForCategoryName(category, subcategory).then(setInheritedBucket);
+        }
+    }, [category, subcategory]);
 
     useEffect(() => {
         if (id) {
@@ -67,6 +80,7 @@ export default function EditTransactionScreen() {
                     setCategory(tx.category);
                     setSubcategory(tx.subcategory);
                     setDate(new Date(tx.date));
+                    setBucketOverride((tx.bucket_override as BucketType) ?? null);
                     const acc = accounts.find(a => a.id === tx.account_id);
                     setSelectedAccount(acc || accounts[0]);
                     setLoading(false);
@@ -130,7 +144,8 @@ export default function EditTransactionScreen() {
                         subcategory,
                         account_id: selectedAccount.id,
                         date: date.toISOString(),
-                        description
+                        description,
+                        bucket_override: bucketOverride,
                     });
                     await refreshData();
                     DeviceEventEmitter.emit('RECOMPUTE_SATISFACTION');
@@ -241,6 +256,20 @@ export default function EditTransactionScreen() {
                                 style={styles.input}
                             />
                         </View>
+                        {category !== 'Income' && category !== 'Transfer' && category !== 'Debt/Credit' && (
+                            <View style={styles.row}>
+                                <TouchableOpacity
+                                    style={[styles.selector, { flex: 1 }]}
+                                    onPress={() => setShowBucketSheet(true)}
+                                >
+                                    <BucketIcon bucket={bucketOverride || inheritedBucket} size={18} />
+                                    <Text style={styles.selectorText}>
+                                        Bucket: {getBucketMeta(bucketOverride || inheritedBucket).label}
+                                        {bucketOverride && bucketOverride !== inheritedBucket ? ' (Custom)' : ''}
+                                    </Text>
+                                </TouchableOpacity>
+                            </View>
+                        )}
                     </View>
 
                     <Keypad 
@@ -275,6 +304,14 @@ export default function EditTransactionScreen() {
                     }}
                 />
             )}
+
+            <BucketOverrideSheet
+                visible={showBucketSheet}
+                inheritedBucket={inheritedBucket}
+                selectedOverride={bucketOverride}
+                onSelect={setBucketOverride}
+                onClose={() => setShowBucketSheet(false)}
+            />
 
             {confirmSheet && (
                 <ConfirmActionSheet

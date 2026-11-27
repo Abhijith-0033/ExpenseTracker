@@ -47,15 +47,24 @@ export const getFundContributions = async (fundId: number): Promise<SinkingFundC
   return await db.getAllAsync<SinkingFundContribution>('SELECT * FROM sinking_fund_contributions WHERE fund_id = ? ORDER BY contribution_date DESC', [fundId]);
 };
 
-export const addContribution = async (contribution: Omit<SinkingFundContribution, 'id' | 'created_at'>): Promise<void> => {
-  const db = await ensureDb();
+export const addContributionWithinTx = async (
+  db: Awaited<ReturnType<typeof ensureDb>>,
+  contribution: Omit<SinkingFundContribution, 'id' | 'created_at'>
+): Promise<void> => {
   await db.runAsync(
     `INSERT INTO sinking_fund_contributions (fund_id, amount, contribution_date, account_id, transaction_id, notes) VALUES (?,?,?,?,?,?)`,
     [contribution.fund_id, contribution.amount, contribution.contribution_date,
      contribution.account_id || null, contribution.transaction_id || null, contribution.notes || null]
   );
-  // Update current_saved on parent fund
-  await db.runAsync('UPDATE sinking_funds SET current_saved = current_saved + ?, updated_at = datetime(\'now\') WHERE id = ?', [contribution.amount, contribution.fund_id]);
+  await db.runAsync(
+    'UPDATE sinking_funds SET current_saved = current_saved + ?, updated_at = datetime(\'now\') WHERE id = ?',
+    [contribution.amount, contribution.fund_id]
+  );
+};
+
+export const addContribution = async (contribution: Omit<SinkingFundContribution, 'id' | 'created_at'>): Promise<void> => {
+  const db = await ensureDb();
+  await addContributionWithinTx(db, contribution);
 };
 
 export const getTotalSaved = async (fundId: number): Promise<number> => {

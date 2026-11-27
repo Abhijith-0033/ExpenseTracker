@@ -15,6 +15,8 @@ export interface Transaction {
   created_at: number;
   source?: string; // 'manual' | 'telegram'
   type?: 'expense' | 'income' | 'transfer' | 'debt';
+  bucket_override?: string | null;
+  investment_id?: number | null;
 }
 
 export interface Account {
@@ -22,6 +24,10 @@ export interface Account {
   name: string;
   balance: number;
   type: string;
+  purpose?: string;
+  exclude_from_main_balance?: number;
+  target_amount?: number | null;
+  is_system?: number;
 }
 
 export const CATEGORY_META_TYPE = 'meta_categories';
@@ -32,9 +38,11 @@ export interface CategoryNode {
   subcategories: string[];
   is_recurring?: boolean;
   default_validity?: number;
+  bucket_type?: string | null;
   subcategory_settings?: Record<string, {
     is_recurring: boolean;
     default_validity?: number;
+    bucket_type?: string | null;
   }>;
 }
 
@@ -884,6 +892,274 @@ const runMigrations = async (db: SQLite.SQLiteDatabase) => {
     await setDbVersion(db, version);
   }
 
+  if (version < 17) {
+    // Version 17: Bill Splitter enhancements - Group emoji, member UPI ID, settlement payments table
+    try {
+      await db.execAsync(`ALTER TABLE bill_groups ADD COLUMN emoji TEXT DEFAULT '🧾';`);
+    } catch (_e) {}
+    try {
+      await db.execAsync(`ALTER TABLE bill_group_members ADD COLUMN upi_id TEXT DEFAULT NULL;`);
+    } catch (_e) {}
+    await db.execAsync(`
+      CREATE TABLE IF NOT EXISTS bill_settlement_payments (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        group_id INTEGER NOT NULL,
+        from_member_id INTEGER NOT NULL,
+        to_member_id INTEGER NOT NULL,
+        amount_paise INTEGER NOT NULL,
+        method TEXT DEFAULT 'cash',
+        date INTEGER NOT NULL,
+        created_at INTEGER NOT NULL,
+        FOREIGN KEY (group_id) REFERENCES bill_groups(id) ON DELETE CASCADE,
+        FOREIGN KEY (from_member_id) REFERENCES bill_group_members(id) ON DELETE CASCADE,
+        FOREIGN KEY (to_member_id) REFERENCES bill_group_members(id) ON DELETE CASCADE
+      );
+      CREATE INDEX IF NOT EXISTS idx_bill_settlements_group ON bill_settlement_payments(group_id);
+    `);
+
+    version = 17;
+    await setDbVersion(db, version);
+  }
+
+  if (version < 18) {
+    // Version 18: Bill Splitter enhancements - Expense category, split mode, multi-payer JSON
+    try {
+      await db.execAsync(`ALTER TABLE bill_expenses ADD COLUMN category TEXT DEFAULT 'other';`);
+    } catch (_e) {}
+    try {
+      await db.execAsync(`ALTER TABLE bill_expenses ADD COLUMN split_mode TEXT DEFAULT 'equal';`);
+    } catch (_e) {}
+    try {
+      await db.execAsync(`ALTER TABLE bill_expenses ADD COLUMN multi_payer TEXT DEFAULT NULL;`);
+    } catch (_e) {}
+
+    version = 18;
+    await setDbVersion(db, version);
+  }
+
+  if (version < 19) {
+    // Version 19: Account Purposes, Category Bucket Types, Salary Hub & Investment Tracker
+    const hasColumn = async (tableName: string, columnName: string): Promise<boolean> => {
+      const cols = await db.getAllAsync<{ name: string }>(`PRAGMA table_info(${tableName});`);
+      return cols.some((c) => c.name === columnName);
+    };
+
+    const safeAddColumn = async (tableName: string, columnName: string, definition: string) => {
+      if (!(await hasColumn(tableName, columnName))) {
+        await db.execAsync(`ALTER TABLE ${tableName} ADD COLUMN ${columnName} ${definition};`);
+      }
+    };
+
+    // 1. Create all new tables first (so foreign keys are resolvable)
+    await db.execAsync(`
+      CREATE TABLE IF NOT EXISTS investments (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        type TEXT NOT NULL,
+        asset_class TEXT NOT NULL DEFAULT 'equity',
+        symbol_or_code TEXT DEFAULT NULL,
+        isin TEXT DEFAULT NULL,
+        scheme_category TEXT DEFAULT NULL,
+        folio_number TEXT DEFAULT NULL,
+        account_id INTEGER DEFAULT NULL REFERENCES accounts(id) ON DELETE SET NULL,
+        total_units REAL NOT NULL DEFAULT 0,
+        avg_buy_price REAL NOT NULL DEFAULT 0,
+        invested_amount REAL NOT NULL DEFAULT 0,
+        current_price REAL NOT NULL DEFAULT 0,
+        current_value REAL NOT NULL DEFAULT 0,
+        interest_rate REAL DEFAULT NULL,
+        compounding_freq TEXT DEFAULT 'quarterly',
+        monthly_installment REAL DEFAULT NULL,
+        start_date TEXT DEFAULT NULL,
+        maturity_date TEXT DEFAULT NULL,
+        last_nav_date TEXT DEFAULT NULL,
+        tax_section TEXT DEFAULT NULL,
+        notes TEXT DEFAULT NULL,
+        is_archived INTEGER NOT NULL DEFAULT 0,
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS investment_transactions (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        investment_id INTEGER NOT NULL REFERENCES investments(id) ON DELETE CASCADE,
+        type TEXT NOT NULL,
+        units REAL NOT NULL DEFAULT 0,
+        price_per_unit REAL NOT NULL DEFAULT 0,
+        amount REAL NOT NULL,
+        fees REAL NOT NULL DEFAULT 0,
+        date TEXT NOT NULL,
+        account_id INTEGER DEFAULT NULL REFERENCES accounts(id) ON DELETE SET NULL,
+        transaction_id INTEGER DEFAULT NULL REFERENCES transactions(id) ON DELETE SET NULL,
+        paired_tx_id INTEGER DEFAULT NULL REFERENCES transactions(id) ON DELETE SET NULL,
+        status TEXT NOT NULL DEFAULT 'settled',
+        realized_gain REAL DEFAULT NULL,
+        tax_deduction_id INTEGER DEFAULT NULL,
+        notes TEXT DEFAULT NULL,
+        created_at INTEGER NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS sip_plans (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        investment_id INTEGER NOT NULL REFERENCES investments(id) ON DELETE CASCADE,
+        amount REAL NOT NULL,
+        frequency TEXT NOT NULL DEFAULT 'monthly',
+        day_of_month INTEGER NOT NULL DEFAULT 5,
+        start_date TEXT NOT NULL,
+        end_date TEXT DEFAULT NULL,
+        step_up_percent REAL NOT NULL DEFAULT 0,
+        last_step_up_year INTEGER DEFAULT NULL,
+        account_id INTEGER DEFAULT NULL REFERENCES accounts(id) ON DELETE SET NULL,
+        auto_mode TEXT NOT NULL DEFAULT 'confirm',
+        last_run_date TEXT DEFAULT NULL,
+        next_due_date TEXT NOT NULL,
+        is_active INTEGER NOT NULL DEFAULT 1,
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS amfi_nav_cache (
+        scheme_code TEXT PRIMARY KEY,
+        isin_growth TEXT DEFAULT NULL,
+        isin_reinvest TEXT DEFAULT NULL,
+        fund_house TEXT DEFAULT NULL,
+        scheme_name TEXT NOT NULL,
+        scheme_category TEXT DEFAULT NULL,
+        nav REAL NOT NULL,
+        nav_date TEXT NOT NULL,
+        fetched_at INTEGER NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS investment_valuations (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        date TEXT NOT NULL UNIQUE,
+        total_invested REAL NOT NULL,
+        total_value REAL NOT NULL,
+        created_at INTEGER NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS salary_profile (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        monthly_salary REAL NOT NULL DEFAULT 0,
+        salary_day INTEGER NOT NULL DEFAULT 1,
+        income_source_ids TEXT NOT NULL DEFAULT '[]',
+        primary_account_id INTEGER DEFAULT NULL REFERENCES accounts(id) ON DELETE SET NULL,
+        auto_detect_enabled INTEGER NOT NULL DEFAULT 1,
+        min_salary_amount REAL NOT NULL DEFAULT 5000,
+        last_known_salary REAL NOT NULL DEFAULT 0,
+        is_setup_complete INTEGER NOT NULL DEFAULT 0,
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS salary_rule_sets (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        template_key TEXT NOT NULL DEFAULT 'custom',
+        is_active INTEGER NOT NULL DEFAULT 0,
+        income_basis TEXT NOT NULL DEFAULT 'received',
+        manual_income REAL NOT NULL DEFAULT 0,
+        income_category_ids TEXT NOT NULL DEFAULT '[]',
+        trigger_min_amount REAL NOT NULL DEFAULT 5000,
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS salary_rule_items (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        rule_set_id INTEGER NOT NULL REFERENCES salary_rule_sets(id) ON DELETE CASCADE,
+        bucket_type TEXT NOT NULL,
+        label TEXT NOT NULL,
+        mode TEXT NOT NULL DEFAULT 'percent',
+        value REAL NOT NULL DEFAULT 0,
+        dest_type TEXT NOT NULL DEFAULT 'none',
+        dest_id INTEGER DEFAULT NULL,
+        order_index INTEGER NOT NULL DEFAULT 0
+      );
+
+      CREATE TABLE IF NOT EXISTS salary_rule_runs (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        rule_set_id INTEGER NOT NULL REFERENCES salary_rule_sets(id) ON DELETE CASCADE,
+        cycle_start TEXT NOT NULL,
+        cycle_end TEXT NOT NULL,
+        income_amount REAL NOT NULL,
+        status TEXT NOT NULL DEFAULT 'pending',
+        created_at INTEGER NOT NULL,
+        UNIQUE(rule_set_id, cycle_start)
+      );
+
+      CREATE TABLE IF NOT EXISTS salary_rule_run_items (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        run_id INTEGER NOT NULL REFERENCES salary_rule_runs(id) ON DELETE CASCADE,
+        rule_item_id INTEGER NOT NULL REFERENCES salary_rule_items(id) ON DELETE CASCADE,
+        planned_amount REAL NOT NULL,
+        moved_amount REAL NOT NULL DEFAULT 0,
+        transaction_id INTEGER DEFAULT NULL REFERENCES transactions(id) ON DELETE SET NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS salary_cycles (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        cycle_start TEXT NOT NULL UNIQUE,
+        cycle_end TEXT NOT NULL,
+        expected_salary REAL NOT NULL DEFAULT 0,
+        actual_salary REAL NOT NULL DEFAULT 0,
+        income_transaction_id INTEGER DEFAULT NULL REFERENCES transactions(id) ON DELETE SET NULL,
+        rule_set_id INTEGER DEFAULT NULL REFERENCES salary_rule_sets(id) ON DELETE SET NULL,
+        run_id INTEGER DEFAULT NULL REFERENCES salary_rule_runs(id) ON DELETE SET NULL,
+        planned_allocation_json TEXT DEFAULT NULL,
+        actual_allocation_json TEXT DEFAULT NULL,
+        adherence_score REAL DEFAULT NULL,
+        surplus_amount REAL NOT NULL DEFAULT 0,
+        surplus_swept INTEGER NOT NULL DEFAULT 0,
+        status TEXT NOT NULL DEFAULT 'active',
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL
+      );
+    `);
+
+    // 2. Additive column checks on existing tables
+    await safeAddColumn('accounts', 'purpose', "TEXT NOT NULL DEFAULT 'general'");
+    await safeAddColumn('accounts', 'exclude_from_main_balance', 'INTEGER NOT NULL DEFAULT 0');
+    await safeAddColumn('accounts', 'target_amount', 'REAL DEFAULT NULL');
+    await safeAddColumn('accounts', 'is_system', 'INTEGER NOT NULL DEFAULT 0');
+
+    await safeAddColumn('categories', 'bucket_type', 'TEXT DEFAULT NULL');
+    await safeAddColumn('category_subcategories', 'bucket_type', 'TEXT DEFAULT NULL');
+
+    await safeAddColumn('transactions', 'bucket_override', 'TEXT DEFAULT NULL');
+    await safeAddColumn('transactions', 'investment_id', 'INTEGER DEFAULT NULL REFERENCES investments(id) ON DELETE SET NULL');
+
+    // 3. Indexes
+    await db.execAsync(`
+      CREATE INDEX IF NOT EXISTS idx_txn_date ON transactions(date);
+      CREATE INDEX IF NOT EXISTS idx_txn_category ON transactions(category);
+      CREATE INDEX IF NOT EXISTS idx_txn_account ON transactions(account_id);
+      CREATE INDEX IF NOT EXISTS idx_txn_type ON transactions(type);
+      CREATE INDEX IF NOT EXISTS idx_txn_investment ON transactions(investment_id);
+      CREATE INDEX IF NOT EXISTS idx_emi_payments_emi ON emi_payments(emi_id);
+      CREATE INDEX IF NOT EXISTS idx_debt_rep_debt ON debt_repayments(debt_id);
+      CREATE INDEX IF NOT EXISTS idx_chit_rec_chit ON chit_monthly_records(chit_id);
+      CREATE INDEX IF NOT EXISTS idx_inv_tx_inv_date ON investment_transactions(investment_id, date);
+      CREATE INDEX IF NOT EXISTS idx_sip_due ON sip_plans(is_active, next_due_date);
+      CREATE INDEX IF NOT EXISTS idx_amfi_name ON amfi_nav_cache(scheme_name);
+      CREATE INDEX IF NOT EXISTS idx_salary_cycle_dates ON salary_cycles(cycle_start, cycle_end);
+    `);
+
+    // 4. Idempotent hidden system account for Investments ledger transfers
+    const existingSysAcc = await db.getFirstAsync<{ id: number }>(
+      `SELECT id FROM accounts WHERE is_system = 1 AND name = 'Investment Portfolio' LIMIT 1`
+    );
+    if (!existingSysAcc) {
+      await db.runAsync(
+        `INSERT INTO accounts (name, balance, type, purpose, exclude_from_main_balance, target_amount, is_system)
+         VALUES ('Investment Portfolio', 0, 'investment', 'investment', 1, NULL, 1)`
+      );
+    }
+
+    version = 19;
+    await setDbVersion(db, version);
+  }
+
   console.log(`Database migrated successfully to version ${version}`);
 };
 
@@ -964,23 +1240,45 @@ const triggerGrowthEvents = async (tx: Omit<Transaction, 'id' | 'created_at'>) =
   }
 };
 
-// ... Transactions (Unchanged) ...
+export const addTransactionWithinTx = async (
+  database: SQLite.SQLiteDatabase,
+  tx: Omit<Transaction, 'id' | 'created_at'> & { source?: string }
+): Promise<number> => {
+  const timestamp = Date.now();
+  const txType = tx.type || (tx.category === 'Income' ? 'income' : tx.category === 'Transfer' ? 'transfer' : tx.category === 'Debt/Credit' ? 'debt' : 'expense');
+  const result = await database.runAsync(
+    `INSERT INTO transactions (amount, category, subcategory, account_id, date, description, created_at, source, type, bucket_override, investment_id)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [
+      tx.amount,
+      tx.category,
+      tx.subcategory || '',
+      tx.account_id,
+      tx.date,
+      tx.description || '',
+      timestamp,
+      tx.source ?? 'manual',
+      txType,
+      tx.bucket_override ?? null,
+      tx.investment_id ?? null,
+    ]
+  );
+  await database.runAsync(
+    `UPDATE accounts SET balance = balance + ? WHERE id = ?`,
+    [getAccountBalanceDelta(tx), tx.account_id]
+  );
+  return result.lastInsertRowId;
+};
+
+// ... Transactions (Unchanged signatures) ...
 export const addTransaction = async (tx: Omit<Transaction, 'id' | 'created_at'>): Promise<number> => {
   await initDatabase();
   const db = getDatabase();
-  const timestamp = Date.now();
 
   try {
     let insertedId = 0;
-    const txType = tx.type || (tx.category === 'Income' ? 'income' : tx.category === 'Transfer' ? 'transfer' : 'expense');
     await db.withTransactionAsync(async () => {
-      const result = await db.runAsync(
-        `INSERT INTO transactions (amount, category, subcategory, account_id, date, description, created_at, type) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-        [tx.amount, tx.category, tx.subcategory, tx.account_id, tx.date, tx.description, timestamp, txType]
-      );
-      insertedId = result.lastInsertRowId;
-
-      await db.runAsync(`UPDATE accounts SET balance = balance + ? WHERE id = ?`, [getAccountBalanceDelta(tx), tx.account_id]);
+      insertedId = await addTransactionWithinTx(db, tx);
     });
     // Trigger growth checks in background
     setTimeout(() => triggerGrowthEvents(tx), 100);
@@ -998,32 +1296,11 @@ export const addTransactionDirect = async (
 ): Promise<number> => {
   await initDatabase();
   const db = getDatabase();
-  const timestamp = Date.now();
 
   try {
     let insertedId = 0;
-    const txType = tx.type || (tx.category === 'Income' ? 'income' : tx.category === 'Transfer' ? 'transfer' : 'expense');
     await db.withTransactionAsync(async () => {
-      const result = await db.runAsync(
-        `INSERT INTO transactions (amount, category, subcategory, account_id, date, description, created_at, source, type)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [
-          tx.amount,
-          tx.category,
-          tx.subcategory || '',
-          tx.account_id,
-          tx.date,
-          tx.description || '',
-          timestamp,
-          tx.source ?? 'manual',
-          txType
-        ]
-      );
-      insertedId = result.lastInsertRowId;
-      await db.runAsync(
-        `UPDATE accounts SET balance = balance + ? WHERE id = ?`,
-        [getAccountBalanceDelta(tx), tx.account_id]
-      );
+      insertedId = await addTransactionWithinTx(db, tx);
     });
     // Trigger growth checks in background
     setTimeout(() => triggerGrowthEvents(tx), 100);
@@ -1047,7 +1324,6 @@ export const getTransactions = async (): Promise<Transaction[]> => {
 export const updateTransaction = async (id: number, updated: Omit<Transaction, 'id' | 'created_at'>): Promise<void> => {
   await initDatabase();
   const db = getDatabase();
-  const timestamp = Date.now();
 
   try {
     await db.withTransactionAsync(async () => {
@@ -1057,10 +1333,22 @@ export const updateTransaction = async (id: number, updated: Omit<Transaction, '
 
       await db.runAsync(`UPDATE accounts SET balance = balance - ? WHERE id = ?`, [getAccountBalanceDelta(originalTX), originalTX.account_id]);
 
+      const nextType = updated.type || (updated.category === 'Income' ? 'income' : updated.category === 'Transfer' ? 'transfer' : updated.category === 'Debt/Credit' ? 'debt' : 'expense');
+
       // 3. Update transaction record
       await db.runAsync(
-        `UPDATE transactions SET amount = ?, category = ?, subcategory = ?, account_id = ?, date = ?, description = ? WHERE id = ?`,
-        [updated.amount, updated.category, updated.subcategory, updated.account_id, updated.date, updated.description, id]
+        `UPDATE transactions SET amount = ?, category = ?, subcategory = ?, account_id = ?, date = ?, description = ?, type = ?, bucket_override = ? WHERE id = ?`,
+        [
+          updated.amount,
+          updated.category,
+          updated.subcategory,
+          updated.account_id,
+          updated.date,
+          updated.description,
+          nextType,
+          updated.bucket_override !== undefined ? updated.bucket_override : (originalTX.bucket_override ?? null),
+          id,
+        ]
       );
 
       await db.runAsync(`UPDATE accounts SET balance = balance + ? WHERE id = ?`, [getAccountBalanceDelta(updated), updated.account_id]);
@@ -1069,6 +1357,61 @@ export const updateTransaction = async (id: number, updated: Omit<Transaction, '
     console.error("Update Transaction Error", e);
     throw e;
   }
+};
+
+export const addTransferWithinTx = async (
+    database: SQLite.SQLiteDatabase,
+    amount: number,
+    fromAccountId: number,
+    toAccountId: number,
+    date: string,
+    description: string,
+    options?: { allowInsufficientBalance?: boolean; investmentId?: number | null; source?: string }
+): Promise<{ outTxId: number; inTxId: number }> => {
+    if (!options?.allowInsufficientBalance) {
+        const fromAcc = await database.getFirstAsync<{balance: number}>('SELECT balance FROM accounts WHERE id = ?', [fromAccountId]);
+        if (!fromAcc || fromAcc.balance < amount) {
+            throw new Error('INSUFFICIENT_BALANCE');
+        }
+    }
+
+    await database.runAsync('UPDATE accounts SET balance = balance - ? WHERE id = ?', [amount, fromAccountId]);
+    await database.runAsync('UPDATE accounts SET balance = balance + ? WHERE id = ?', [amount, toAccountId]);
+
+    const timestamp = Date.now();
+    const sourceVal = options?.source ?? 'manual';
+    const invId = options?.investmentId ?? null;
+
+    const outRes = await database.runAsync(
+        `INSERT INTO transactions (amount, category, subcategory, account_id, date, description, created_at, source, type, investment_id)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'transfer', ?)`,
+        [amount, 'Transfer', 'Transfer Out', fromAccountId, date, description, timestamp, sourceVal, invId]
+    );
+    const inRes = await database.runAsync(
+        `INSERT INTO transactions (amount, category, subcategory, account_id, date, description, created_at, source, type, investment_id)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'transfer', ?)`,
+        [amount, 'Transfer', 'Transfer In', toAccountId, date, description, timestamp, sourceVal, invId]
+    );
+
+    // Check if toAccountId is linked to any savings goal
+    const linkedGoals = await database.getAllAsync<{id: number, current_amount: number, target_amount: number}>(
+        'SELECT id, current_amount, target_amount FROM savings_goals WHERE linked_account_id = ? AND is_completed = 0',
+        [toAccountId]
+    );
+    for (const goal of linkedGoals) {
+        await database.runAsync(
+            'INSERT INTO savings_contributions (goal_id, amount, date, notes, auto_detected, created_at) VALUES (?, ?, ?, ?, 1, ?)',
+            [goal.id, amount, date, 'Auto-detected from transfer', timestamp]
+        );
+        const newAmount = goal.current_amount + amount;
+        const isComplete = newAmount >= goal.target_amount ? 1 : 0;
+        await database.runAsync(
+            'UPDATE savings_goals SET current_amount = ?, is_completed = ?, last_updated = ? WHERE id = ?',
+            [newAmount, isComplete, timestamp, goal.id]
+        );
+    }
+
+    return { outTxId: outRes.lastInsertRowId, inTxId: inRes.lastInsertRowId };
 };
 
 export const addTransfer = async (
@@ -1081,41 +1424,7 @@ export const addTransfer = async (
     await initDatabase();
     const db = getDatabase();
     await db.withTransactionAsync(async () => {
-        const fromAcc = await db.getFirstAsync<{balance: number}>('SELECT balance FROM accounts WHERE id = ?', [fromAccountId]);
-        if (!fromAcc || fromAcc.balance < amount) {
-            throw new Error('INSUFFICIENT_BALANCE');
-        }
-        
-        await db.runAsync('UPDATE accounts SET balance = balance - ? WHERE id = ?', [amount, fromAccountId]);
-        await db.runAsync('UPDATE accounts SET balance = balance + ? WHERE id = ?', [amount, toAccountId]);
-        
-        const timestamp = Date.now();
-        await db.runAsync(
-            'INSERT INTO transactions (amount, category, subcategory, account_id, date, description, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
-            [amount, 'Transfer', 'Transfer Out', fromAccountId, date, description, timestamp]
-        );
-        await db.runAsync(
-            'INSERT INTO transactions (amount, category, subcategory, account_id, date, description, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
-            [amount, 'Transfer', 'Transfer In', toAccountId, date, description, timestamp]
-        );
-
-        // Check if toAccountId is linked to any savings goal
-        const linkedGoals = await db.getAllAsync<{id: number, current_amount: number, target_amount: number}>(
-            'SELECT id, current_amount, target_amount FROM savings_goals WHERE linked_account_id = ? AND is_completed = 0',
-            [toAccountId]
-        );
-        for (const goal of linkedGoals) {
-            await db.runAsync(
-                'INSERT INTO savings_contributions (goal_id, amount, date, notes, auto_detected, created_at) VALUES (?, ?, ?, ?, 1, ?)',
-                [goal.id, amount, date, 'Auto-detected from transfer', timestamp]
-            );
-            const newAmount = goal.current_amount + amount;
-            const isComplete = newAmount >= goal.target_amount ? 1 : 0;
-            await db.runAsync(
-                'UPDATE savings_goals SET current_amount = ?, is_completed = ?, last_updated = ? WHERE id = ?',
-                [newAmount, isComplete, timestamp, goal.id]
-            );
-        }
+        await addTransferWithinTx(db, amount, fromAccountId, toAccountId, date, description);
     });
 };
 
@@ -1134,23 +1443,50 @@ export const deleteTransaction = async (id: number, accountId: number, amount: n
   } catch (e) { throw e; }
 };
 
-// ... Accounts (Unchanged) ...
+// ... Accounts (Preserved public signatures + Purpose & Hidden System filtering) ...
 export const getAccounts = async (): Promise<Account[]> => {
   await initDatabase();
   const db = getDatabase();
-  return await db.getAllAsync<Account>('SELECT * FROM accounts WHERE type != ?', [CATEGORY_META_TYPE]);
+  return await db.getAllAsync<Account>(
+    'SELECT * FROM accounts WHERE type != ? AND COALESCE(is_system, 0) = 0',
+    [CATEGORY_META_TYPE]
+  );
 };
 
-export const addAccount = async (name: string, balance: number, type: string) => {
+export const addAccount = async (
+  name: string,
+  balance: number,
+  type: string,
+  options?: { purpose?: string; exclude_from_main_balance?: number; target_amount?: number | null }
+) => {
   await initDatabase();
   const db = getDatabase();
-  await db.runAsync('INSERT INTO accounts (name, balance, type) VALUES (?, ?, ?)', name, balance, type);
+  const purpose = options?.purpose ?? 'general';
+  const exclude = options?.exclude_from_main_balance ?? 0;
+  const target = options?.target_amount ?? null;
+  await db.runAsync(
+    'INSERT INTO accounts (name, balance, type, purpose, exclude_from_main_balance, target_amount, is_system) VALUES (?, ?, ?, ?, ?, ?, 0)',
+    [name, balance, type, purpose, exclude, target]
+  );
 };
 
-export const updateAccount = async (id: number, name: string, balance: number, type: string) => {
+export const updateAccount = async (
+  id: number,
+  name: string,
+  balance: number,
+  type: string,
+  options?: { purpose?: string; exclude_from_main_balance?: number; target_amount?: number | null }
+) => {
   await initDatabase();
   const db = getDatabase();
-  await db.runAsync('UPDATE accounts SET name = ?, balance = ?, type = ? WHERE id = ?', name, balance, type, id);
+  if (options) {
+    await db.runAsync(
+      'UPDATE accounts SET name = ?, balance = ?, type = ?, purpose = ?, exclude_from_main_balance = ?, target_amount = ? WHERE id = ?',
+      [name, balance, type, options.purpose ?? 'general', options.exclude_from_main_balance ?? 0, options.target_amount ?? null, id]
+    );
+  } else {
+    await db.runAsync('UPDATE accounts SET name = ?, balance = ?, type = ? WHERE id = ?', name, balance, type, id);
+  }
 }
 
 // ... Categories (Unchanged) ...
@@ -1164,6 +1500,7 @@ export const getCategories = async (): Promise<CategoryNode[]> => {
     name: string;
     is_recurring: number;
     default_validity: number | null;
+    bucket_type: string | null;
   }>('SELECT * FROM categories ORDER BY id ASC');
 
   // Fetch all subcategories
@@ -1173,6 +1510,7 @@ export const getCategories = async (): Promise<CategoryNode[]> => {
     name: string;
     is_recurring: number;
     default_validity: number | null;
+    bucket_type: string | null;
   }>('SELECT * FROM category_subcategories ORDER BY id ASC');
 
   // Map to CategoryNode[]
@@ -1180,11 +1518,12 @@ export const getCategories = async (): Promise<CategoryNode[]> => {
     const catSubs = subcategories.filter(sub => sub.category_id === cat.id);
     const subcategoryNames = catSubs.map(sub => sub.name);
     
-    const subcategorySettings: Record<string, { is_recurring: boolean; default_validity?: number }> = {};
+    const subcategorySettings: Record<string, { is_recurring: boolean; default_validity?: number; bucket_type?: string | null }> = {};
     catSubs.forEach(sub => {
       subcategorySettings[sub.name] = {
         is_recurring: sub.is_recurring === 1,
         default_validity: sub.default_validity !== null ? sub.default_validity : undefined,
+        bucket_type: sub.bucket_type ?? null,
       };
     });
 
@@ -1194,6 +1533,7 @@ export const getCategories = async (): Promise<CategoryNode[]> => {
       subcategories: subcategoryNames,
       is_recurring: cat.is_recurring === 1,
       default_validity: cat.default_validity !== null ? cat.default_validity : undefined,
+      bucket_type: cat.bucket_type ?? null,
       subcategory_settings: subcategorySettings,
     };
   });
@@ -1214,31 +1554,33 @@ export const saveCategories = async (categories: CategoryNode[]) => {
       const numericId = Number(cat.id);
       
       let dbCat = (!isNaN(numericId)) 
-        ? await db.getFirstAsync<{ id: number }>('SELECT id FROM categories WHERE id = ?', [numericId])
+        ? await db.getFirstAsync<{ id: number; bucket_type: string | null }>('SELECT id, bucket_type FROM categories WHERE id = ?', [numericId])
         : null;
         
       if (!dbCat) {
-        dbCat = await db.getFirstAsync<{ id: number }>('SELECT id FROM categories WHERE name = ?', [cat.name]);
+        dbCat = await db.getFirstAsync<{ id: number; bucket_type: string | null }>('SELECT id, bucket_type FROM categories WHERE name = ?', [cat.name]);
       }
+
+      const resolvedCatBucket = cat.bucket_type !== undefined ? cat.bucket_type : (dbCat?.bucket_type ?? null);
 
       if (dbCat) {
         catId = dbCat.id;
         await db.runAsync(
-          'UPDATE categories SET name = ?, is_recurring = ?, default_validity = ? WHERE id = ?',
-          [cat.name, cat.is_recurring ? 1 : 0, cat.default_validity ?? null, catId]
+          'UPDATE categories SET name = ?, is_recurring = ?, default_validity = ?, bucket_type = ? WHERE id = ?',
+          [cat.name, cat.is_recurring ? 1 : 0, cat.default_validity ?? null, resolvedCatBucket, catId]
         );
       } else {
         const result = await db.runAsync(
-          'INSERT INTO categories (name, is_recurring, default_validity) VALUES (?, ?, ?)',
-          [cat.name, cat.is_recurring ? 1 : 0, cat.default_validity ?? null]
+          'INSERT INTO categories (name, is_recurring, default_validity, bucket_type) VALUES (?, ?, ?, ?)',
+          [cat.name, cat.is_recurring ? 1 : 0, cat.default_validity ?? null, resolvedCatBucket]
         );
         catId = result.lastInsertRowId;
       }
       activeIds.push(catId);
 
       // Sync subcategories for this category
-      const dbSubs = await db.getAllAsync<{ id: number; name: string }>(
-        'SELECT id, name FROM category_subcategories WHERE category_id = ?',
+      const dbSubs = await db.getAllAsync<{ id: number; name: string; bucket_type: string | null }>(
+        'SELECT id, name, bucket_type FROM category_subcategories WHERE category_id = ?',
         [catId]
       );
       
@@ -1256,17 +1598,21 @@ export const saveCategories = async (categories: CategoryNode[]) => {
         const subSettings = cat.subcategory_settings?.[subName];
         const isRecur = subSettings?.is_recurring ? 1 : 0;
         const validity = subSettings?.default_validity ?? null;
-        
         const existingSub = dbSubs.find(s => s.name === subName);
+        const resolvedSubBucket =
+          subSettings && subSettings.bucket_type !== undefined
+            ? subSettings.bucket_type
+            : (existingSub?.bucket_type ?? null);
+        
         if (existingSub) {
           await db.runAsync(
-            'UPDATE category_subcategories SET is_recurring = ?, default_validity = ? WHERE id = ?',
-            [isRecur, validity, existingSub.id]
+            'UPDATE category_subcategories SET is_recurring = ?, default_validity = ?, bucket_type = ? WHERE id = ?',
+            [isRecur, validity, resolvedSubBucket, existingSub.id]
           );
         } else {
           await db.runAsync(
-            'INSERT INTO category_subcategories (category_id, name, is_recurring, default_validity) VALUES (?, ?, ?, ?)',
-            [catId, subName, isRecur, validity]
+            'INSERT INTO category_subcategories (category_id, name, is_recurring, default_validity, bucket_type) VALUES (?, ?, ?, ?, ?)',
+            [catId, subName, isRecur, validity, resolvedSubBucket]
           );
         }
       }
@@ -1935,34 +2281,36 @@ export const deleteTransactionsByDateRange = async (startDate: string, endDate: 
   await initDatabase();
   const db = getDatabase();
 
-  // 1. Load all transactions in range to reverse their account effects
-  const txs = await db.getAllAsync<Transaction>(
-    `SELECT * FROM transactions WHERE date >= ? AND date <= ?`,
-    [startDate + 'T00:00:00.000Z', endDate + 'T23:59:59.999Z']
-  );
+  let count = 0;
+  await db.withTransactionAsync(async () => {
+    const startBound = startDate;
+    const endBound = endDate + '\uffff';
 
-  // 2. Reverse each transaction's balance effect
-  for (const tx of txs) {
-    const delta = getAccountBalanceDelta(tx);
-    await db.runAsync(
-      'UPDATE accounts SET balance = balance - ? WHERE id = ?',
-      [delta, tx.account_id]
+    const txs = await db.getAllAsync<Transaction>(
+      `SELECT * FROM transactions WHERE date >= ? AND date <= ?`,
+      [startBound, endBound]
     );
-  }
 
-  // 3. Delete the transactions
-  const result = await db.runAsync(
-    `DELETE FROM transactions WHERE date >= ? AND date <= ?`,
-    [startDate + 'T00:00:00.000Z', endDate + 'T23:59:59.999Z']
-  );
+    for (const tx of txs) {
+      const delta = getAccountBalanceDelta(tx);
+      await db.runAsync(
+        'UPDATE accounts SET balance = balance - ? WHERE id = ?',
+        [delta, tx.account_id]
+      );
+    }
 
-  const count = result.changes;
+    const result = await db.runAsync(
+      `DELETE FROM transactions WHERE date >= ? AND date <= ?`,
+      [startBound, endBound]
+    );
 
-  // 4. Log the deletion
-  await db.runAsync(
-    `INSERT INTO data_deletion_log (start_date, end_date, records_deleted) VALUES (?, ?, ?)`,
-    [startDate, endDate, count]
-  );
+    count = result.changes;
+
+    await db.runAsync(
+      `INSERT INTO data_deletion_log (start_date, end_date, records_deleted) VALUES (?, ?, ?)`,
+      [startDate, endDate, count]
+    );
+  });
 
   return count;
 };

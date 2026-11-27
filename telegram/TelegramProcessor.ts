@@ -112,6 +112,34 @@ export async function processPendingTransaction(transaction: any): Promise<{
       source:      'telegram',
     });
 
+    if (resolvedCategory === 'Income') {
+      try {
+        const { detectSalaryCredit } = await import('../services/salary/salaryEngine');
+        const det = await detectSalaryCredit({
+          txId,
+          amount: transaction.amount,
+          category: resolvedCategory,
+          subcategory: resolvedSubcategory,
+          accountId: account.id,
+          date: transaction.date,
+        });
+        if (det.matched && det.cycleId) {
+          const Notifications = await import('expo-notifications');
+          await Notifications.scheduleNotificationAsync({
+            identifier: `salary_credited_${det.cycleId}`,
+            content: {
+              title: '💼 Salary Credited!',
+              body: `₹${transaction.amount.toLocaleString('en-IN')} detected. Tap to allocate across your salary rule buckets.`,
+              sound: true,
+              categoryIdentifier: 'SALARY_ALLOCATION_ACTIONS',
+              data: { type: 'salary_credited', screen: '/salary-hub' },
+            },
+            trigger: null,
+          });
+        }
+      } catch {}
+    }
+
     return { success: true, transactionId: txId };
   } catch (err) {
     console.error('[Telegram] processPendingTransaction error:', err);

@@ -10,7 +10,7 @@ import Animated, {
     Extrapolate
 } from 'react-native-reanimated';
 import { GestureDetector, Gesture } from 'react-native-gesture-handler';
-import { X, Wallet, PieChart, Target, TrendingUp, Calculator, CreditCard, Users, ChevronRight, Calendar, Clock, BarChart2 } from 'lucide-react-native';
+import { X, Wallet, PieChart, Target, TrendingUp, Calculator, CreditCard, Users, ChevronRight, Calendar, Clock, BarChart2, Briefcase } from 'lucide-react-native';
 import { Colors, Typography } from '../constants/Theme';
 import { useTheme } from '../context/ThemeContext';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -113,6 +113,22 @@ export const SidePanel: React.FC<SidePanelProps> = ({ visible, onClose, onNaviga
             icon: Wallet,
             bgColor: Colors.primary[100],
             iconColor: Colors.primary[600],
+        },
+        {
+            id: 'salary-hub',
+            title: 'Salary Hub & Rules',
+            subtitle: 'Payday journey, 50/30/20 rules & fitness',
+            icon: Briefcase,
+            bgColor: 'rgba(16, 185, 129, 0.14)',
+            iconColor: '#059669',
+        },
+        {
+            id: 'investments',
+            title: 'Investment Tracker',
+            subtitle: 'Mutual funds, stocks, FD/RD & SIPs',
+            icon: TrendingUp,
+            bgColor: 'rgba(14, 165, 233, 0.14)',
+            iconColor: '#0284C7',
         },
         {
             id: 'reports',
@@ -242,7 +258,7 @@ export const SidePanel: React.FC<SidePanelProps> = ({ visible, onClose, onNaviga
                     </ScrollView>
 
                     <View style={[styles.footer, { paddingBottom: insets.bottom + 16 }]}>
-                        <Text style={styles.versionText}>Gastos v3.9.0 (Build 49)</Text>
+                        <Text style={styles.versionText}>Gastos v4.2.0 (Build 50)</Text>
                     </View>
                 </Animated.View>
             </GestureDetector>

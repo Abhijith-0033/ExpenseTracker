@@ -54,7 +54,9 @@ export default function AddEditScheduledExpense() {
   const loadMeta = async () => {
     try {
       const db = getDatabase();
-      const accs = await db.getAllAsync<any>('SELECT * FROM accounts');
+      const accs = await db.getAllAsync<any>(
+        "SELECT * FROM accounts WHERE type != 'meta_categories' AND COALESCE(is_system, 0) = 0"
+      );
       setAccounts(accs);
       
       const cats = await db.getAllAsync<any>("SELECT * FROM categories WHERE name NOT IN ('Transfer')");

@@ -52,7 +52,9 @@ export default function AddEditUpcomingBill() {
       const db = getDatabase();
       
       // Load accounts
-      const accs = await db.getAllAsync<any>('SELECT * FROM accounts');
+      const accs = await db.getAllAsync<any>(
+        "SELECT * FROM accounts WHERE type != 'meta_categories' AND COALESCE(is_system, 0) = 0"
+      );
       setAccounts(accs);
       
       // Load categories is no longer needed here as CategoryPicker uses AppContext categories

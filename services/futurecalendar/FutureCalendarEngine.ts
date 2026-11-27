@@ -3,7 +3,7 @@ import { addDays, addMonths, addYears, addWeeks, format, isBefore, isAfter, pars
 
 export interface FutureEvent {
   date: string;          // YYYY-MM-DD
-  type: 'emi' | 'recurring' | 'debt' | 'chit' | 'sinking_fund' | 'income';
+  type: 'emi' | 'recurring' | 'debt' | 'chit' | 'sinking_fund' | 'income' | 'sip';
   title: string;
   amount: number;
   icon: string;
@@ -123,6 +123,45 @@ export async function getFutureEvents(startDate: Date, endDate: Date): Promise<F
       });
       contribDate = addMonths(contribDate, 1);
     }
+  }
+
+  // SOURCE 6: Active SIP Plans
+  try {
+    const sips = await db.getAllAsync<{
+      id: number;
+      amount: number;
+      frequency: string;
+      next_due_date: string;
+      end_date: string | null;
+      investment_name: string;
+    }>(
+      `SELECT sp.id, sp.amount, sp.frequency, sp.next_due_date, sp.end_date, i.name as investment_name
+       FROM sip_plans sp
+       JOIN investments i ON sp.investment_id = i.id
+       WHERE sp.is_active = 1`
+    );
+    for (const s of sips) {
+      let cur = parseISO(s.next_due_date);
+      const endLimit = s.end_date ? parseISO(s.end_date) : endDate;
+      while (cur <= endDate && cur <= endLimit) {
+        if (cur >= startDate) {
+          events.push({
+            date: format(cur, 'yyyy-MM-dd'),
+            type: 'sip',
+            title: `SIP: ${s.investment_name}`,
+            amount: s.amount,
+            icon: '📈',
+            color: '#059669',
+            sourceId: s.id,
+          });
+        }
+        if (s.frequency === 'weekly') cur = addWeeks(cur, 1);
+        else if (s.frequency === 'quarterly') cur = addMonths(cur, 3);
+        else cur = addMonths(cur, 1);
+      }
+    }
+  } catch (_e) {
+    // sip_plans table not yet populated on pre-v19 call
   }
 
   // Sort by date

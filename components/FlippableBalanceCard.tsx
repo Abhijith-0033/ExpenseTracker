@@ -20,6 +20,8 @@ interface Account {
   name: string;
   balance: number;
   type: string;
+  purpose?: string;
+  exclude_from_main_balance?: number;
 }
 
 interface FlippableBalanceCardProps {
@@ -27,6 +29,8 @@ interface FlippableBalanceCardProps {
   accounts: Account[];
   variant?: BalanceCardVariant;
   hideBalance?: boolean;
+  excludedSavingsBalance?: number;
+  investmentsValue?: number;
 }
 
 export const FlippableBalanceCard: React.FC<FlippableBalanceCardProps> = ({
@@ -34,6 +38,8 @@ export const FlippableBalanceCard: React.FC<FlippableBalanceCardProps> = ({
   accounts,
   variant: propVariant,
   hideBalance = false,
+  excludedSavingsBalance = 0,
+  investmentsValue = 0,
 }) => {
   const { colors, radius, themeConfig } = useTheme();
   const variant = propVariant || themeConfig.balanceCardVariant || 'gradient_flip';
@@ -327,7 +333,14 @@ export const FlippableBalanceCard: React.FC<FlippableBalanceCardProps> = ({
               </View>
 
               <View style={styles.footer}>
-                <Text style={styles.accountCount}>{accounts.length} Active Accounts</Text>
+                <View>
+                  <Text style={styles.accountCount}>
+                    {accounts.length} Active Accounts
+                    {(excludedSavingsBalance > 0 || investmentsValue > 0) && !hideBalance
+                      ? ` · Saved + Inv: ${formatCurrency(excludedSavingsBalance + investmentsValue)}`
+                      : ''}
+                  </Text>
+                </View>
                 <View style={styles.flipIndicator}>
                   <ChevronRight size={16} color="white" />
                 </View>

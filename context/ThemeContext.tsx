@@ -78,11 +78,15 @@ const DEFAULT_DASHBOARD_WIDGETS: DashboardWidget[] = [
   { id: 'cashflow_emi', label: 'Cash Flow & EMI Tracker', description: 'Monthly net cash flow & active EMIs', visible: true, order: 6 },
   { id: 'budget_progress', label: 'Budget Progress', description: 'Active budget progress scroll view', visible: true, order: 7 },
   { id: 'financial_modules', label: 'Financial Modules', description: 'Expense Books, Debts & Receivables', visible: true, order: 8 },
+  { id: 'salary_cycle_pulse', label: 'Salary & Rules Pulse', description: 'Safe-to-Spend & active salary cycle adherence', visible: true, order: 9 },
+  { id: 'investments_snapshot', label: 'Investments Snapshot', description: 'Portfolio valuation, P&L & upcoming SIPs', visible: true, order: 10 },
 ];
 
 const DEFAULT_SIDE_PANEL_ITEMS: SidePanelItemConfig[] = [
   { id: 'account-detail', visible: true },
   { id: 'category-detail', visible: true },
+  { id: 'salary-hub', visible: true },
+  { id: 'investments', visible: true },
   { id: 'budgets', visible: true },
   { id: 'income-breakdown', visible: true },
   { id: 'debt-calculator', visible: true },
