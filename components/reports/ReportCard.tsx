@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { Colors, Typography, Layout } from '../../constants/Theme';
+import { useTheme } from '../../context/ThemeContext';
 
 interface ReportCardProps {
   title: string;
@@ -12,16 +13,17 @@ interface ReportCardProps {
 }
 
 export function ReportCard({ title, subtitle, rightLabel, onRightPress, children, style }: ReportCardProps) {
+  const { colors } = useTheme();
   return (
-    <View style={[styles.card, style]}>
+    <View style={[styles.card, { backgroundColor: colors.white, borderColor: colors.gray[100] }, style]}>
       <View style={styles.header}>
         <View style={{ flex: 1 }}>
-          <Text style={styles.title}>{title}</Text>
-          {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
+          <Text style={[styles.title, { color: colors.gray[900] }]}>{title}</Text>
+          {subtitle ? <Text style={[styles.subtitle, { color: colors.gray[500] }]}>{subtitle}</Text> : null}
         </View>
         {rightLabel && onRightPress ? (
           <TouchableOpacity onPress={onRightPress}>
-            <Text style={styles.rightLabel}>{rightLabel}</Text>
+            <Text style={[styles.rightLabel, { color: colors.primary[600] }]}>{rightLabel}</Text>
           </TouchableOpacity>
         ) : null}
       </View>

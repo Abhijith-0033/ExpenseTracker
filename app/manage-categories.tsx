@@ -1,16 +1,40 @@
 
-import React, { useState } from 'react';
-import { View, Text, StyleSheet, FlatList, TouchableOpacity, TextInput, Alert, Modal, Switch } from 'react-native';
+import React, { useState, useEffect, useCallback } from 'react';
+import { View, Text, StyleSheet, FlatList, Pressable, TextInput, Alert, Modal, Switch, ScrollView } from 'react-native';
+import { useRouter, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useApp } from '../context/AppContext';
-import { saveCategories } from '../services/database';
+import { saveCategories, CategoryNode } from '../services/database';
 import { Plus, X, Trash2 } from 'lucide-react-native';
 import { Colors, Layout, Typography } from '../constants/Theme';
+import { BucketType, getBucketMeta } from '../constants/bucketTypes';
+import { ROUTES } from '../constants/routes';
+import { getBucketReviewBannerState, BucketReviewBannerState } from '../services/bucketAutoSuggest';
+import { ActiveRuleBucketsContext, getActiveRuleBucketsContext } from '../services/salary/salaryEngine';
+import { BucketIcon } from '../components/buckets/BucketIcon';
+import { BucketPickerGrid } from '../components/buckets/BucketPickerGrid';
+import { ReviewCategoryTypesView } from '../components/buckets/ReviewCategoryTypesView';
 import { useTheme } from '../context/ThemeContext';
 import { ConfirmActionSheet, ConfirmActionType } from '../components/ConfirmActionSheet';
 
+const cloneCategories = (cats: CategoryNode[]): CategoryNode[] =>
+    cats.map((cat) => ({
+        ...cat,
+        subcategories: [...cat.subcategories],
+        subcategory_settings: cat.subcategory_settings
+            ? Object.fromEntries(
+                  Object.entries(cat.subcategory_settings).map(([k, v]) => [k, { ...v }])
+              )
+            : undefined,
+    }));
+
 export default function ManageCategoriesScreen() {
+    const router = useRouter();
+    const params = useLocalSearchParams<{ tab?: string }>();
     const { categories, refreshData } = useApp();
-    const { colors } = useTheme();
+    const { colors, radius } = useTheme();
+    const [activeTab, setActiveTab] = useState<'categories' | 'review'>(
+        params.tab === 'review' ? 'review' : 'categories'
+    );
     const [modalVisible, setModalVisible] = useState(false);
 
     // Form
@@ -20,6 +44,41 @@ export default function ManageCategoriesScreen() {
     const [editingSubName, setEditingSubName] = useState<string | null>(null);
     const [isRepetitive, setIsRepetitive] = useState(false);
     const [defaultValidity, setDefaultValidity] = useState('28');
+    const [selectedBucket, setSelectedBucket] = useState<BucketType | null>(null);
+    const [ruleCtx, setRuleCtx] = useState<ActiveRuleBucketsContext>({
+        hasActiveRule: false,
+        ruleSetId: null,
+        ruleSetName: null,
+        allowedBuckets: [],
+    });
+    const [bannerState, setBannerState] = useState<BucketReviewBannerState>({
+        showBanner: false,
+        suggestedCount: 0,
+        unassignedCount: 0,
+        outOfRuleCount: 0,
+        suggestedIds: [],
+    });
+
+    useEffect(() => {
+        if (params.tab === 'review') {
+            setActiveTab('review');
+        }
+    }, [params.tab]);
+
+    const loadBannerState = useCallback(async () => {
+        const [state, ctx] = await Promise.all([
+            getBucketReviewBannerState(),
+            getActiveRuleBucketsContext(),
+        ]);
+        setBannerState(state);
+        setRuleCtx(ctx);
+    }, []);
+
+    useFocusEffect(
+        useCallback(() => {
+            loadBannerState();
+        }, [loadBannerState, categories])
+    );
 
     const [confirmSheet, setConfirmSheet] = useState<{
         title: string;
@@ -50,7 +109,7 @@ export default function ManageCategoriesScreen() {
     const handleSave = async () => {
         if (!newCatName.trim()) return;
 
-        const updatedCats = [...categories];
+        const updatedCats = cloneCategories(categories);
 
         if (editingCatId) {
             // Edit existing category
@@ -59,6 +118,7 @@ export default function ManageCategoriesScreen() {
                 cat.name = newCatName;
                 cat.is_recurring = isRepetitive;
                 cat.default_validity = isRepetitive ? parseInt(defaultValidity) : undefined;
+                cat.bucket_type = selectedBucket;
             }
         } else if (parentCat) {
             // Add or Edit subcategory
@@ -81,20 +141,20 @@ export default function ManageCategoriesScreen() {
 
                         parent.subcategory_settings[newCatName] = {
                             is_recurring: isRepetitive,
-                            default_validity: isRepetitive ? parseInt(defaultValidity) : undefined
+                            default_validity: isRepetitive ? parseInt(defaultValidity) : undefined,
+                            bucket_type: selectedBucket,
                         };
                     }
                 } else {
                     // Add new sub
                     if (!parent.subcategories.includes(newCatName)) {
                         parent.subcategories.push(newCatName);
-                        if (isRepetitive) {
-                            if (!parent.subcategory_settings) parent.subcategory_settings = {};
-                            parent.subcategory_settings[newCatName] = {
-                                is_recurring: true,
-                                default_validity: parseInt(defaultValidity)
-                            };
-                        }
+                        if (!parent.subcategory_settings) parent.subcategory_settings = {};
+                        parent.subcategory_settings[newCatName] = {
+                            is_recurring: isRepetitive,
+                            default_validity: isRepetitive ? parseInt(defaultValidity) : undefined,
+                            bucket_type: selectedBucket,
+                        };
                     } else {
                         Alert.alert('Duplicate', 'Subcategory already exists');
                         return;
@@ -109,7 +169,8 @@ export default function ManageCategoriesScreen() {
                     name: newCatName,
                     subcategories: [],
                     is_recurring: isRepetitive,
-                    default_validity: isRepetitive ? parseInt(defaultValidity) : undefined
+                    default_validity: isRepetitive ? parseInt(defaultValidity) : undefined,
+                    bucket_type: selectedBucket,
                 });
             } else {
                 Alert.alert('Duplicate', 'Category already exists');
@@ -120,19 +181,21 @@ export default function ManageCategoriesScreen() {
         try {
             await saveCategories(updatedCats);
             await refreshData();
+            await loadBannerState();
             setModalVisible(false);
             setNewCatName('');
             setEditingCatId(null);
             setEditingSubName(null);
             setIsRepetitive(false);
             setDefaultValidity('28');
+            setSelectedBucket(null);
         } catch (_e) {
             Alert.alert('Error', 'Failed to save');
         }
     };
 
     const handleDelete = async (catName: string, subName?: string) => {
-        const updatedCats = [...categories];
+        const updatedCats = cloneCategories(categories);
         if (subName) {
             const parent = updatedCats.find(c => c.name === catName);
             if (parent) {
@@ -143,8 +206,13 @@ export default function ManageCategoriesScreen() {
             const idx = updatedCats.findIndex(c => c.name === catName);
             if (idx !== -1) updatedCats.splice(idx, 1);
         }
-        await saveCategories(updatedCats);
-        await refreshData();
+        try {
+            await saveCategories(updatedCats);
+            await refreshData();
+            await loadBannerState();
+        } catch (_e) {
+            Alert.alert('Error', 'Failed to delete category');
+        }
     };
 
     const requestDelete = (catName: string, subName?: string) => {
@@ -160,69 +228,167 @@ export default function ManageCategoriesScreen() {
         });
     };
 
+    const reviewPendingCount =
+        bannerState.unassignedCount + bannerState.outOfRuleCount + bannerState.suggestedCount;
+
     return (
         <View style={[styles.container, { backgroundColor: colors.gray[50] }]}>
             <View style={[styles.header, { backgroundColor: colors.white, borderBottomColor: colors.gray[100] }]}>
                 <Text style={[styles.title, { color: colors.gray[900] }]}>Categories</Text>
-                <TouchableOpacity onPress={() => { setParentCat(null); setEditingCatId(null); setEditingSubName(null); setModalVisible(true); }} style={[styles.addBtn, { backgroundColor: colors.primary[50] }]}>
-                    <Text style={[styles.addBtnText, { color: colors.primary[600] }]}>+ New Category</Text>
-                </TouchableOpacity>
+                {activeTab === 'categories' ? (
+                    <Pressable
+                        onPress={() => {
+                            setParentCat(null);
+                            setEditingCatId(null);
+                            setEditingSubName(null);
+                            setNewCatName('');
+                            setSelectedBucket(null);
+                            setModalVisible(true);
+                        }}
+                        style={({ pressed }) => [styles.addBtn, { backgroundColor: colors.primary[50] }, pressed && styles.pressed]}
+                    >
+                        <Text style={[styles.addBtnText, { color: colors.primary[600] }]}>+ New Category</Text>
+                    </Pressable>
+                ) : (
+                    <View style={{ width: 90 }} />
+                )}
             </View>
 
+            {/* 2-Tab Switcher: Categories | Review Category Types */}
+            <View style={[styles.tabBarWrap, { backgroundColor: colors.white, borderBottomColor: colors.gray[100] }]}>
+                <View style={[styles.tabBar, { backgroundColor: colors.gray[100], borderRadius: radius.full }]}>
+                    <Pressable
+                        onPress={() => setActiveTab('categories')}
+                        style={({ pressed }) => [
+                            styles.tabItem,
+                            { backgroundColor: activeTab === 'categories' ? colors.white : 'transparent', borderRadius: radius.full },
+                            activeTab === 'categories' && Layout.shadows.sm,
+                            pressed && { opacity: 0.9 },
+                        ]}
+                    >
+                        <Text style={[styles.tabText, { color: activeTab === 'categories' ? colors.primary[600] : colors.gray[600] }]}>
+                            Categories
+                        </Text>
+                    </Pressable>
+
+                    <Pressable
+                        onPress={() => setActiveTab('review')}
+                        style={({ pressed }) => [
+                            styles.tabItem,
+                            { backgroundColor: activeTab === 'review' ? colors.white : 'transparent', borderRadius: radius.full },
+                            activeTab === 'review' && Layout.shadows.sm,
+                            pressed && { opacity: 0.9 },
+                        ]}
+                    >
+                        <View style={styles.tabBadgeRow}>
+                            <Text style={[styles.tabText, { color: activeTab === 'review' ? colors.primary[600] : colors.gray[600] }]}>
+                                Review Types
+                            </Text>
+                            {reviewPendingCount > 0 && (
+                                <View style={[styles.tabBadge, { backgroundColor: colors.warning[500] }]}>
+                                    <Text style={styles.tabBadgeText}>{reviewPendingCount}</Text>
+                                </View>
+                            )}
+                        </View>
+                    </Pressable>
+                </View>
+            </View>
+
+            {activeTab === 'review' ? (
+                <ReviewCategoryTypesView onStatusChange={loadBannerState} />
+            ) : (
             <FlatList
                 data={categories}
                 keyExtractor={(item) => item.id}
                 contentContainerStyle={{ padding: 16 }}
-                renderItem={({ item }) => (
+                renderItem={({ item }) => {
+                    const catBucket = getBucketMeta(item.bucket_type);
+                    return (
                     <View style={[styles.catCard, { backgroundColor: colors.white }]}>
                         <View style={styles.catHeader}>
-                            <Text style={[styles.catTitle, { color: colors.gray[900] }]}>{item.name}</Text>
-                            <View style={{ flexDirection: 'row' }}>
-                                <TouchableOpacity onPress={() => { setParentCat(item.name); setEditingCatId(null); setEditingSubName(null); setModalVisible(true); }} style={{ marginRight: 16 }}>
+                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1, marginRight: 8 }}>
+                                <Text style={[styles.catTitle, { color: colors.gray[900] }]} numberOfLines={1}>{item.name}</Text>
+                                <View style={[styles.bucketPill, { backgroundColor: `${catBucket.color}1A` }]}>
+                                    <BucketIcon bucket={catBucket.key} size={11} color={catBucket.color} />
+                                    <Text style={[styles.bucketPillText, { color: catBucket.color }]}>
+                                        {catBucket.shortLabel}
+                                    </Text>
+                                </View>
+                            </View>
+                            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                                <Pressable
+                                    onPress={() => {
+                                        setParentCat(item.name);
+                                        setEditingCatId(null);
+                                        setEditingSubName(null);
+                                        setNewCatName('');
+                                        setSelectedBucket(null);
+                                        setModalVisible(true);
+                                    }}
+                                    style={({ pressed }) => [{ marginRight: 16 }, pressed && styles.pressed]}
+                                >
                                     <Plus size={20} color={colors.primary[600]} />
-                                </TouchableOpacity>
-                                <TouchableOpacity onPress={() => {
-                                    setEditingCatId(item.id);
-                                    setNewCatName(item.name);
-                                    setIsRepetitive(!!item.is_recurring);
-                                    setDefaultValidity(item.default_validity?.toString() || '28');
-                                    setParentCat(null);
-                                    setModalVisible(true);
-                                }} style={{ marginRight: 16 }}>
+                                </Pressable>
+                                <Pressable
+                                    onPress={() => {
+                                        setEditingCatId(item.id);
+                                        setNewCatName(item.name);
+                                        setIsRepetitive(!!item.is_recurring);
+                                        setDefaultValidity(item.default_validity?.toString() || '28');
+                                        setSelectedBucket((item.bucket_type as BucketType) ?? null);
+                                        setParentCat(null);
+                                        setModalVisible(true);
+                                    }}
+                                    style={({ pressed }) => [{ marginRight: 16 }, pressed && styles.pressed]}
+                                >
                                     <Text style={{ color: colors.primary[600], fontFamily: Typography.family.bold, fontSize: Typography.size.sm }}>Edit</Text>
-                                </TouchableOpacity>
-                                <TouchableOpacity onPress={() => requestDelete(item.name)}>
+                                </Pressable>
+                                <Pressable onPress={() => requestDelete(item.name)} style={({ pressed }) => [pressed && styles.pressed]}>
                                     <Trash2 size={20} color={colors.danger[500] || '#ef4444'} />
-                                </TouchableOpacity>
+                                </Pressable>
                             </View>
                         </View>
                         {item.subcategories.map((sub, idx) => {
                             const subSetting = item.subcategory_settings?.[sub];
+                            const effectiveSubBucket = subSetting?.bucket_type || item.bucket_type;
+                            const subBucketMeta = getBucketMeta(effectiveSubBucket);
+                            const isOverridden = Boolean(subSetting?.bucket_type);
                             return (
                                 <View key={idx} style={styles.subCol}>
                                     <View style={styles.subRow}>
-                                        <Text style={[styles.subText, { color: colors.gray[600] }]}>{sub}</Text>
+                                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1 }}>
+                                            <Text style={[styles.subText, { color: colors.gray[600] }]}>{sub}</Text>
+                                            <View style={[styles.subBucketPill, { backgroundColor: isOverridden ? `${subBucketMeta.color}1A` : colors.gray[100] }]}>
+                                                <Text style={[styles.subBucketText, { color: isOverridden ? subBucketMeta.color : colors.gray[500] }]}>
+                                                    {subBucketMeta.shortLabel}
+                                                </Text>
+                                            </View>
+                                        </View>
                                         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                                            <TouchableOpacity onPress={() => {
-                                                setEditingSubName(sub);
-                                                setNewCatName(sub);
-                                                setParentCat(item.name);
-                                                setIsRepetitive(!!subSetting?.is_recurring);
-                                                setDefaultValidity(subSetting?.default_validity?.toString() || '28');
-                                                setModalVisible(true);
-                                            }} style={{ marginRight: 12 }}>
+                                            <Pressable
+                                                onPress={() => {
+                                                    setEditingSubName(sub);
+                                                    setNewCatName(sub);
+                                                    setParentCat(item.name);
+                                                    setIsRepetitive(!!subSetting?.is_recurring);
+                                                    setDefaultValidity(subSetting?.default_validity?.toString() || '28');
+                                                    setSelectedBucket((subSetting?.bucket_type as BucketType) ?? null);
+                                                    setModalVisible(true);
+                                                }}
+                                                style={({ pressed }) => [{ marginRight: 12 }, pressed && styles.pressed]}
+                                            >
                                                 <Text style={{ color: colors.primary[600], fontFamily: Typography.family.medium, fontSize: Typography.size.xs }}>Edit</Text>
-                                            </TouchableOpacity>
-                                            <TouchableOpacity onPress={() => requestDelete(item.name, sub)}>
+                                            </Pressable>
+                                            <Pressable onPress={() => requestDelete(item.name, sub)} style={({ pressed }) => [pressed && styles.pressed]}>
                                                 <X size={16} color={colors.gray[400] || '#9ca3af'} />
-                                            </TouchableOpacity>
+                                            </Pressable>
                                         </View>
                                     </View>
-                                    {subSetting && (
+                                    {subSetting && (subSetting.is_recurring) && (
                                         <View style={styles.subBadgeRow}>
                                             <View style={[styles.repetitiveBadge, { backgroundColor: colors.primary[50], paddingVertical: 2 }]}>
                                                 <Text style={[styles.badgeText, { color: colors.primary[600], fontSize: 10 }]}>
-                                                    {subSetting.is_recurring ? `Repetitive (${subSetting.default_validity}d)` : 'Not Repetitive'}
+                                                    Repetitive ({subSetting.default_validity}d)
                                                 </Text>
                                             </View>
                                         </View>
@@ -238,8 +404,10 @@ export default function ManageCategoriesScreen() {
                             </View>
                         )}
                     </View>
-                )}
+                    );
+                }}
             />
+            )}
 
             <Modal visible={modalVisible} animationType="slide" transparent>
                 <View style={styles.modalOverlay}>
@@ -248,52 +416,72 @@ export default function ManageCategoriesScreen() {
                             <Text style={[styles.modalTitle, { color: colors.gray[900] }]}>
                                 {editingCatId ? `Edit ${newCatName}` : editingSubName ? `Edit ${editingSubName}` : parentCat ? `Add Subcategory to ${parentCat}` : 'New Category'}
                             </Text>
-                            <TouchableOpacity onPress={() => {
+                            <Pressable onPress={() => {
                                 setModalVisible(false);
                                 setEditingCatId(null);
                                 setEditingSubName(null);
                                 setNewCatName('');
+                                setSelectedBucket(null);
                             }}>
                                 <X size={24} color={colors.gray[600] || '#333'} />
-                            </TouchableOpacity>
+                            </Pressable>
                         </View>
 
-                        <TextInput
-                            placeholder="Name"
-                            placeholderTextColor={colors.gray[400]}
-                            value={newCatName}
-                            onChangeText={setNewCatName}
-                            style={[styles.input, { backgroundColor: colors.gray[50], color: colors.gray[900], borderColor: colors.gray[200] }]}
-                            autoFocus
-                        />
-
-                        <View style={styles.switchRow}>
-                            <Text style={[styles.switchLabel, { color: colors.gray[600] }]}>
-                                {parentCat ? "Override repetitive behavior?" : "Is this a repetitive expense?"}
-                            </Text>
-                            <Switch
-                                value={isRepetitive}
-                                onValueChange={setIsRepetitive}
-                                trackColor={{ false: colors.gray[300], true: colors.primary[200] }}
-                                thumbColor={isRepetitive ? colors.primary[600] : colors.gray[100]}
+                        <ScrollView showsVerticalScrollIndicator={false} style={{ maxHeight: 460 }}>
+                            <TextInput
+                                placeholder="Name"
+                                placeholderTextColor={colors.gray[400]}
+                                value={newCatName}
+                                onChangeText={setNewCatName}
+                                style={[styles.input, { backgroundColor: colors.gray[50], color: colors.gray[900], borderColor: colors.gray[200] }]}
+                                autoFocus
                             />
-                        </View>
 
-                        {isRepetitive && (
-                            <View style={styles.validityInputRow}>
-                                <Text style={[styles.validityLabel, { color: colors.gray[500] }]}>Default Validity (Days):</Text>
-                                <TextInput
-                                    value={defaultValidity}
-                                    onChangeText={setDefaultValidity}
-                                    keyboardType="numeric"
-                                    style={[styles.smallInput, { backgroundColor: colors.gray[50], color: colors.gray[900], borderColor: colors.gray[200] }]}
+                            <Text style={[styles.pickerHeading, { color: colors.gray[700] }]}>Salary Rule Bucket</Text>
+                            <BucketPickerGrid
+                                selectedBucket={selectedBucket}
+                                allowInherit={!!parentCat}
+                                inheritFromBucket={(categories.find(c => c.name === parentCat)?.bucket_type as BucketType) ?? 'unassigned'}
+                                hasActiveRule={ruleCtx.hasActiveRule}
+                                allowedBuckets={ruleCtx.allowedBuckets}
+                                onNavigateToRules={() => {
+                                    setModalVisible(false);
+                                    router.push(ROUTES.SALARY_RULES as any);
+                                }}
+                                onSelect={setSelectedBucket}
+                            />
+
+                            <View style={[styles.switchRow, { marginTop: 12 }]}>
+                                <Text style={[styles.switchLabel, { color: colors.gray[600] }]}>
+                                    {parentCat ? "Override repetitive behavior?" : "Is this a repetitive expense?"}
+                                </Text>
+                                <Switch
+                                    value={isRepetitive}
+                                    onValueChange={setIsRepetitive}
+                                    trackColor={{ false: colors.gray[300], true: colors.primary[200] }}
+                                    thumbColor={isRepetitive ? colors.primary[600] : colors.gray[100]}
                                 />
                             </View>
-                        )}
 
-                        <TouchableOpacity style={[styles.saveBtn, { backgroundColor: colors.primary[600] }]} onPress={requestSave}>
+                            {isRepetitive && (
+                                <View style={styles.validityInputRow}>
+                                    <Text style={[styles.validityLabel, { color: colors.gray[500] }]}>Default Validity (Days):</Text>
+                                    <TextInput
+                                        value={defaultValidity}
+                                        onChangeText={setDefaultValidity}
+                                        keyboardType="numeric"
+                                        style={[styles.smallInput, { backgroundColor: colors.gray[50], color: colors.gray[900], borderColor: colors.gray[200] }]}
+                                    />
+                                </View>
+                            )}
+                        </ScrollView>
+
+                        <Pressable
+                            style={({ pressed }) => [styles.saveBtn, { backgroundColor: colors.primary[600] }, pressed && styles.pressed]}
+                            onPress={requestSave}
+                        >
                             <Text style={styles.saveText}>Save</Text>
-                        </TouchableOpacity>
+                        </Pressable>
                     </View>
                 </View>
             </Modal>
@@ -481,5 +669,74 @@ const styles = StyleSheet.create({
     subBadgeRow: {
         paddingLeft: 12,
         paddingBottom: 8,
-    }
+    },
+    tabBarWrap: {
+        paddingHorizontal: 16,
+        paddingBottom: 12,
+        paddingTop: 4,
+        borderBottomWidth: 1,
+    },
+    tabBar: {
+        flexDirection: 'row',
+        padding: 4,
+        gap: 4,
+    },
+    tabItem: {
+        flex: 1,
+        paddingVertical: 8,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    tabText: {
+        fontSize: 13,
+        fontFamily: Typography.family.bold,
+    },
+    tabBadgeRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+    },
+    tabBadge: {
+        minWidth: 18,
+        height: 18,
+        borderRadius: 9,
+        paddingHorizontal: 5,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    tabBadgeText: {
+        color: '#FFFFFF',
+        fontSize: 10,
+        fontFamily: Typography.family.bold,
+    },
+    bucketPill: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 4,
+        paddingHorizontal: 8,
+        paddingVertical: 3,
+        borderRadius: 999,
+    },
+    bucketPillText: {
+        fontSize: 10,
+        fontFamily: Typography.family.bold,
+    },
+    subBucketPill: {
+        paddingHorizontal: 7,
+        paddingVertical: 2,
+        borderRadius: 999,
+    },
+    subBucketText: {
+        fontSize: 10,
+        fontFamily: Typography.family.medium,
+    },
+    pickerHeading: {
+        fontSize: 13,
+        fontFamily: Typography.family.bold,
+        marginBottom: 8,
+    },
+    pressed: {
+        opacity: 0.9,
+        transform: [{ scale: 0.97 }],
+    },
 });

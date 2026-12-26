@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import Animated, { FadeInUp } from 'react-native-reanimated';
 import { Colors, Typography, Layout } from '../constants/Theme';
+import { useTheme } from '../context/ThemeContext';
 
 const screenWidth = Dimensions.get('window').width;
 const CARD_WIDTH = (screenWidth - 48 - 12) / 2; // 2 columns with margins
@@ -34,51 +35,55 @@ export const MetricCard: React.FC<MetricCardProps> = ({
     value,
     subtitle,
     status,
-    statusColor = Colors.primary[500],
+    statusColor,
     onPress,
     index = 0,
-    accentColor = Colors.primary[500],
+    accentColor,
     fullWidth = false,
 }) => {
+    const { colors, radius } = useTheme();
+    const resolvedStatusColor = statusColor ?? colors.primary[500];
+    const resolvedAccentColor = accentColor ?? colors.primary[500];
+
     return (
         <Animated.View
             entering={FadeInUp.delay(index * 80).duration(600)}
             style={[styles.wrapper, fullWidth && styles.fullWidthWrapper]}
         >
             <TouchableOpacity
-                style={[styles.card, fullWidth && styles.fullWidthCard]}
+                style={[styles.card, { backgroundColor: colors.white, borderRadius: radius.lg }, fullWidth && styles.fullWidthCard]}
                 onPress={onPress}
                 activeOpacity={0.85}
             >
                 {/* Top accent bar */}
-                <View style={[styles.accentBar, { backgroundColor: accentColor }]} />
+                <View style={[styles.accentBar, { backgroundColor: resolvedAccentColor, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg }]} />
 
                 {/* Icon */}
                 <Text style={styles.icon}>{icon}</Text>
 
                 {/* Title */}
-                <Text style={styles.title} numberOfLines={2}>{title}</Text>
+                <Text style={[styles.title, { color: colors.gray[500] }]} numberOfLines={2}>{title}</Text>
 
                 {/* Main value */}
-                <Text style={[styles.value, { color: accentColor }]} numberOfLines={1} adjustsFontSizeToFit>
+                <Text style={[styles.value, { color: resolvedAccentColor }]} numberOfLines={1} adjustsFontSizeToFit>
                     {value}
                 </Text>
 
                 {/* Status badge */}
                 {status ? (
-                    <View style={[styles.statusBadge, { backgroundColor: statusColor + '22' }]}>
-                        <View style={[styles.statusDot, { backgroundColor: statusColor }]} />
-                        <Text style={[styles.statusText, { color: statusColor }]}>{status}</Text>
+                    <View style={[styles.statusBadge, { backgroundColor: resolvedStatusColor + '22' }]}>
+                        <View style={[styles.statusDot, { backgroundColor: resolvedStatusColor }]} />
+                        <Text style={[styles.statusText, { color: resolvedStatusColor }]}>{status}</Text>
                     </View>
                 ) : null}
 
                 {/* Subtitle */}
                 {subtitle ? (
-                    <Text style={styles.subtitle} numberOfLines={2}>{subtitle}</Text>
+                    <Text style={[styles.subtitle, { color: colors.gray[400] }]} numberOfLines={2}>{subtitle}</Text>
                 ) : null}
 
                 {/* Tap hint */}
-                <Text style={styles.tapHint}>Tap for details →</Text>
+                <Text style={[styles.tapHint, { color: colors.gray[400] }]}>Tap for details →</Text>
             </TouchableOpacity>
         </Animated.View>
     );

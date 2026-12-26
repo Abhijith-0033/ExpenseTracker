@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useState, useMemo, useCallback } from 'react';
+import React, { createContext, useContext, useEffect, useState, useMemo, useCallback, useRef } from 'react';
 import { useColorScheme } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Colors as DefaultColors, Typography as DefaultTypography, Layout as DefaultLayout } from '../constants/Theme';
@@ -70,19 +70,23 @@ const DEFAULT_THEME_CONFIG: ThemeConfig = {
 
 const DEFAULT_DASHBOARD_WIDGETS: DashboardWidget[] = [
   { id: 'balance_card', label: 'Main Balance Card', description: 'Total account balance & account switcher', visible: true, order: 0, locked: true },
-  { id: 'metrics_grid', label: 'Income & Expense Grid', description: 'Today, Weekly, Yearly stats', visible: true, order: 1 },
-  { id: 'savings_rate_gauge', label: 'Savings Rate Efficiency', description: 'Monthly savings rate & benchmark progress ring', visible: true, order: 2 },
-  { id: 'monthly_spending', label: 'Monthly Breakdown', description: 'This Month spending & mini pie chart', visible: true, order: 3 },
-  { id: 'weekly_chart', label: 'Weekly Spending Velocity', description: '7-day daily spending bar chart', visible: true, order: 4 },
-  { id: 'satisfaction_card', label: 'Financial Satisfaction', description: 'Financial wellness indicator', visible: true, order: 5 },
-  { id: 'cashflow_emi', label: 'Cash Flow & EMI Tracker', description: 'Monthly net cash flow & active EMIs', visible: true, order: 6 },
-  { id: 'budget_progress', label: 'Budget Progress', description: 'Active budget progress scroll view', visible: true, order: 7 },
-  { id: 'financial_modules', label: 'Financial Modules', description: 'Expense Books, Debts & Receivables', visible: true, order: 8 },
+  { id: 'safe_to_spend', label: 'Safe to Spend Today', description: 'Daily allowance from your configured spending pocket', visible: true, order: 1 },
+  { id: 'metrics_grid', label: 'Income & Expense Grid', description: 'Today, Weekly, Yearly stats', visible: true, order: 2 },
+  { id: 'savings_rate_gauge', label: 'Savings Rate Efficiency', description: 'Monthly savings rate & benchmark progress ring', visible: true, order: 3 },
+  { id: 'monthly_spending', label: 'Monthly Breakdown', description: 'This Month spending & mini pie chart', visible: true, order: 4 },
+  { id: 'weekly_chart', label: 'Weekly Spending Velocity', description: '7-day daily spending bar chart', visible: true, order: 5 },
+  { id: 'satisfaction_card', label: 'Financial Satisfaction', description: 'Financial wellness indicator', visible: true, order: 6 },
+  { id: 'cashflow_emi', label: 'Cash Flow & EMI Tracker', description: 'Monthly net cash flow & active EMIs', visible: true, order: 7 },
+  { id: 'budget_progress', label: 'Budget Progress', description: 'Active budget progress scroll view', visible: true, order: 8 },
+  { id: 'financial_modules', label: 'Financial Modules', description: 'Expense Books, Debts & Receivables', visible: true, order: 9 },
+  { id: 'investments_snapshot', label: 'Investments Snapshot', description: 'Portfolio valuation, P&L & upcoming SIPs', visible: true, order: 10 },
 ];
 
 const DEFAULT_SIDE_PANEL_ITEMS: SidePanelItemConfig[] = [
   { id: 'account-detail', visible: true },
   { id: 'category-detail', visible: true },
+  { id: 'salary-hub', visible: true },
+  { id: 'investments', visible: true },
   { id: 'budgets', visible: true },
   { id: 'income-breakdown', visible: true },
   { id: 'debt-calculator', visible: true },
@@ -238,6 +242,10 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [sidePanelItems, setSidePanelItems] = useState<SidePanelItemConfig[]>(DEFAULT_SIDE_PANEL_ITEMS);
   const [loaded, setLoaded] = useState(false);
 
+  const themeConfigRef = useRef<ThemeConfig>(DEFAULT_THEME_CONFIG);
+  const dashboardWidgetsRef = useRef<DashboardWidget[]>(DEFAULT_DASHBOARD_WIDGETS);
+  const sidePanelItemsRef = useRef<SidePanelItemConfig[]>(DEFAULT_SIDE_PANEL_ITEMS);
+
   useEffect(() => {
     const loadStoredTheme = async () => {
       try {
@@ -245,7 +253,9 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         if (json) {
           const parsed = JSON.parse(json);
           if (parsed.themeConfig) {
-            setThemeConfig({ ...DEFAULT_THEME_CONFIG, ...parsed.themeConfig });
+            const loadedConfig = { ...DEFAULT_THEME_CONFIG, ...parsed.themeConfig };
+            themeConfigRef.current = loadedConfig;
+            setThemeConfig(loadedConfig);
           }
           if (Array.isArray(parsed.dashboardWidgets)) {
             // Merge with defaults in case new widgets were added
@@ -253,6 +263,7 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
               const found = parsed.dashboardWidgets.find((w: DashboardWidget) => w.id === def.id);
               return found ? { ...def, visible: found.visible, order: found.order } : def;
             }).sort((a, b) => a.order - b.order);
+            dashboardWidgetsRef.current = mergedWidgets;
             setDashboardWidgets(mergedWidgets);
           }
           if (Array.isArray(parsed.sidePanelItems)) {
@@ -260,6 +271,7 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
               const found = parsed.sidePanelItems.find((i: SidePanelItemConfig) => i.id === def.id);
               return found ? { ...def, visible: found.visible } : def;
             });
+            sidePanelItemsRef.current = mergedPanel;
             setSidePanelItems(mergedPanel);
           }
         }
@@ -272,7 +284,7 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     loadStoredTheme();
   }, []);
 
-  const saveToStorage = async (
+  const saveToStorage = useCallback(async (
     config: ThemeConfig,
     widgets: DashboardWidget[],
     panel: SidePanelItemConfig[]
@@ -285,33 +297,37 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     } catch (e) {
       console.error('Failed to save theme to AsyncStorage:', e);
     }
-  };
+  }, []);
 
   const updateTheme = useCallback(async (partial: Partial<ThemeConfig>) => {
-    setThemeConfig(prev => {
-      const next = { ...prev, ...partial };
-      saveToStorage(next, dashboardWidgets, sidePanelItems);
-      return next;
-    });
-  }, [dashboardWidgets, sidePanelItems]);
+    const next = { ...themeConfigRef.current, ...partial };
+    themeConfigRef.current = next;
+    setThemeConfig(next);
+    await saveToStorage(next, dashboardWidgetsRef.current, sidePanelItemsRef.current);
+  }, [saveToStorage]);
 
   const updateWidgets = useCallback(async (newWidgets: DashboardWidget[]) => {
     const sorted = [...newWidgets].sort((a, b) => a.order - b.order);
+    dashboardWidgetsRef.current = sorted;
     setDashboardWidgets(sorted);
-    await saveToStorage(themeConfig, sorted, sidePanelItems);
-  }, [themeConfig, sidePanelItems]);
+    await saveToStorage(themeConfigRef.current, sorted, sidePanelItemsRef.current);
+  }, [saveToStorage]);
 
   const updateSidePanel = useCallback(async (newItems: SidePanelItemConfig[]) => {
+    sidePanelItemsRef.current = newItems;
     setSidePanelItems(newItems);
-    await saveToStorage(themeConfig, dashboardWidgets, newItems);
-  }, [themeConfig, dashboardWidgets]);
+    await saveToStorage(themeConfigRef.current, dashboardWidgetsRef.current, newItems);
+  }, [saveToStorage]);
 
   const resetAll = useCallback(async () => {
+    themeConfigRef.current = DEFAULT_THEME_CONFIG;
+    dashboardWidgetsRef.current = DEFAULT_DASHBOARD_WIDGETS;
+    sidePanelItemsRef.current = DEFAULT_SIDE_PANEL_ITEMS;
     setThemeConfig(DEFAULT_THEME_CONFIG);
     setDashboardWidgets(DEFAULT_DASHBOARD_WIDGETS);
     setSidePanelItems(DEFAULT_SIDE_PANEL_ITEMS);
     await saveToStorage(DEFAULT_THEME_CONFIG, DEFAULT_DASHBOARD_WIDGETS, DEFAULT_SIDE_PANEL_ITEMS);
-  }, []);
+  }, [saveToStorage]);
 
   const isDark = useMemo(() => {
     if (themeConfig.mode === 'dark') return true;

@@ -2,15 +2,36 @@
  * Validation utilities for forms and models.
  */
 
-export function isValidAmount(value: any): boolean {
-    if (value === null || value === undefined) return false;
+export function isValidAmount(value: unknown): boolean {
+    if (value === null || value === undefined || typeof value === 'boolean') return false;
+    if (typeof value !== 'number' && typeof value !== 'string') return false;
+    if (typeof value === 'string' && value.trim() === '') return false;
     const num = Number(value);
-    return !isNaN(num) && num > 0;
+    return Number.isFinite(num) && num > 0;
 }
 
-export function isValidDate(dateString: string | null | undefined): boolean {
-    if (!dateString) return false;
-    const d = new Date(dateString);
+const BARE_DATE_REGEX = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+export function isValidDate(dateInput: Date | string | null | undefined): boolean {
+    if (!dateInput) return false;
+    if (dateInput instanceof Date) {
+        return !isNaN(dateInput.getTime());
+    }
+    if (typeof dateInput !== 'string') return false;
+    const trimmed = dateInput.trim();
+    if (!trimmed) return false;
+
+    const bareMatch = BARE_DATE_REGEX.exec(trimmed);
+    if (bareMatch) {
+        const year = Number(bareMatch[1]);
+        const month = Number(bareMatch[2]);
+        const day = Number(bareMatch[3]);
+        if (month < 1 || month > 12 || day < 1 || day > 31) return false;
+        const d = new Date(year, month - 1, day);
+        return d.getFullYear() === year && d.getMonth() === month - 1 && d.getDate() === day;
+    }
+
+    const d = new Date(trimmed);
     return !isNaN(d.getTime());
 }
 
@@ -43,7 +64,7 @@ export function validateTransaction(form: TransactionForm): Record<string, strin
     if (!form.accountId) {
         errors.accountId = 'Account is required';
     }
-    if (!isValidDate(form.date as string)) {
+    if (!isValidDate(form.date)) {
         errors.date = 'Valid date is required';
     }
     return errors;

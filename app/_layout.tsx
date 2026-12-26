@@ -1,15 +1,19 @@
-import {  DefaultTheme, ThemeProvider } from '@react-navigation/native';
+import { DarkTheme, DefaultTheme, ThemeProvider } from '@react-navigation/native';
 import { useFonts, DMSans_400Regular, DMSans_500Medium, DMSans_700Bold } from '@expo-google-fonts/dm-sans';
-import { Stack , useRouter } from 'expo-router';
+import { Stack, useRouter, useRootNavigationState } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect, useState, useRef, useCallback } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import LockScreen from './security/lock-screen';
 import { isLockEnabled, shouldLockAfterBackground, recordBackground } from '../services/security/AppLockService';
 import 'react-native-reanimated';
+import '../src/scheduled/ScheduledExpenseEngine';
 import { useColorScheme, View, AppState, AppStateStatus, LogBox } from 'react-native';
-import { AppProvider } from '../context/AppContext';
-import { ThemeProvider as CustomThemeProvider } from '../context/ThemeContext';
+import { AppProvider, useApp } from '../context/AppContext';
+import { AuthProvider, useAuth } from '../context/AuthContext';
+import AuthScreen from './auth';
+import ChangePasswordScreen from './change-password';
+import { ThemeProvider as CustomThemeProvider, useTheme } from '../context/ThemeContext';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ErrorBoundary } from 'react-error-boundary';
@@ -21,11 +25,13 @@ import { initNotifications } from '../services/notifications';
 import { initializeNotificationManager } from '../services/notifications/NotificationManager';
 import * as Notifications from 'expo-notifications';
 import { runAutoPay } from '../services/emitracker/AutoPayEngine';
-import { startPolling, stopPolling, registerBackgroundTask } from '../telegram/TelegramPoller';
+import { startPolling, stopPolling, registerBackgroundTask, setRefreshCallback } from '../telegram/TelegramPoller';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { OnboardingTour } from '../components/OnboardingTour';
+import { InstallAppPrompt } from '../components/web/InstallAppPrompt';
 import { getUserDisplayName } from '../services/onboardingState';
 import FloatingCoffeeButton from '../src/support/FloatingCoffeeButton';
+import { format } from 'date-fns';
 
 // Ignore non-fatal library deprecation / Expo Go environment warnings
 LogBox.ignoreLogs([
@@ -43,12 +49,143 @@ SplashScreen.preventAutoHideAsync();
 
 const queryClient = new QueryClient();
 
+function TelegramRefreshSync() {
+  const { refreshData } = useApp();
+  const { session, isOnline } = useAuth();
+  useEffect(() => {
+    setRefreshCallback(refreshData);
+  }, [refreshData]);
+
+  useEffect(() => {
+    if (!session) return;
+    let mounted = true;
+    import('../services/sync/SyncEngine')
+      .then(({ setSyncRefreshCallback, runSyncNow }) => {
+        if (!mounted) return;
+        setSyncRefreshCallback(refreshData);
+        if (isOnline) {
+          runSyncNow().catch(() => {});
+        }
+      })
+      .catch(() => {});
+    return () => {
+      mounted = false;
+    };
+  }, [session, isOnline, refreshData]);
+  return null;
+}
+
+function LoginSuccessOverlay({ onDone }: { onDone: () => void }) {
+  const LottieView = require('lottie-react-native').default;
+  const { Text } = require('react-native');
+
+  useEffect(() => {
+    const timer = setTimeout(onDone, 2200);
+    return () => clearTimeout(timer);
+  }, [onDone]);
+
+  return (
+    <View
+      style={{
+        flex: 1,
+        backgroundColor: '#141522',
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: 24,
+      }}
+    >
+      <LottieView
+        source={require('../assets/animations/login-success.lottie')}
+        autoPlay
+        loop={false}
+        onAnimationFinish={onDone}
+        style={{ width: 220, height: 220 }}
+      />
+      <Text
+        style={{
+          color: '#FFFFFF',
+          fontSize: 22,
+          fontFamily: 'DMSans_700Bold',
+          marginTop: 8,
+        }}
+      >
+        Welcome to Gastos!
+      </Text>
+      <Text
+        style={{
+          color: 'rgba(255,255,255,0.68)',
+          fontSize: 13,
+          fontFamily: 'DMSans_400Regular',
+          marginTop: 6,
+          textAlign: 'center',
+        }}
+      >
+        Signed in successfully. Syncing your data…
+      </Text>
+    </View>
+  );
+}
+
+function AuthGate({ children }: { children: React.ReactNode }) {
+  const { session, isAuthLoading, isConfigured, mustChangePassword, justLoggedIn, clearJustLoggedIn } = useAuth();
+  // When Supabase env vars aren't configured yet, keep app usable locally so dev/builds never lock out
+  if (!isConfigured) return <>{children}</>;
+  if (isAuthLoading) return null;
+  if (!session) {
+    return (
+      <CustomThemeProvider>
+        <AuthScreen />
+      </CustomThemeProvider>
+    );
+  }
+  if (justLoggedIn) {
+    return (
+      <CustomThemeProvider>
+        <LoginSuccessOverlay onDone={clearJustLoggedIn} />
+      </CustomThemeProvider>
+    );
+  }
+  if (mustChangePassword) {
+    return (
+      <CustomThemeProvider>
+        <ChangePasswordScreen />
+      </CustomThemeProvider>
+    );
+  }
+  return <>{children}</>;
+}
+
+function ThemedLockView({ onUnlock }: { onUnlock: () => Promise<void> }) {
+  const { colors, isDark } = useTheme();
+  return (
+    <GestureHandlerRootView style={{ flex: 1, backgroundColor: colors.gray[50] }}>
+      <ExpoStatusBar style={isDark ? 'light' : 'dark'} translucent backgroundColor="transparent" />
+      <LockScreen onUnlock={onUnlock} />
+    </GestureHandlerRootView>
+  );
+}
+
+function ThemedRootShell({ children }: { children: React.ReactNode }) {
+  const { colors, isDark } = useTheme();
+  return (
+    <SafeAreaProvider style={{ flex: 1, backgroundColor: colors.gray[50] }}>
+      <ThemeProvider value={isDark ? DarkTheme : DefaultTheme}>
+        <View style={{ flex: 1, backgroundColor: colors.gray[50] }}>
+          <ExpoStatusBar style={isDark ? 'light' : 'dark'} translucent backgroundColor="transparent" />
+          {children}
+        </View>
+      </ThemeProvider>
+    </SafeAreaProvider>
+  );
+}
 
 export default function RootLayout() {
   const _colorScheme = useColorScheme();
   const router = useRouter();
+  const rootNavigationState = useRootNavigationState();
+  const isNavReady = Boolean(rootNavigationState?.key);
 
-  const [fontsLoaded] = useFonts({
+  const [fontsLoaded, fontError] = useFonts({
     DMSans_400Regular,
     DMSans_500Medium,
     DMSans_700Bold,
@@ -59,24 +196,37 @@ export default function RootLayout() {
   const [showOnboarding, setShowOnboarding] = useState(false);
   const [showUserName, setShowUserName] = useState(false);
   const appStateRef = useRef<AppStateStatus>('active');
+  const backgroundedAtRef = useRef<number | null>(null);
+  const handledNotifKeysRef = useRef<Set<string>>(new Set());
+  const pendingNotifNavRef = useRef<(() => void) | null>(null);
 
-  // Check lock on mount
+  const readyToRender = lockChecked && (fontsLoaded || Boolean(fontError));
+
+  // Check lock on mount (always resolves lockChecked even if SecureStore fails on cold start)
   useEffect(() => {
+    let cancelled = false;
     const checkLock = async () => {
-      const enabled = await isLockEnabled();
-      if (enabled) {
-        setIsLocked(true);
+      try {
+        const enabled = await isLockEnabled();
+        if (!cancelled && enabled) {
+          setIsLocked(true);
+        }
+      } catch (e) {
+        console.warn('Failed to check app lock state:', e);
+      } finally {
+        if (!cancelled) {
+          setLockChecked(true);
+        }
       }
-      setLockChecked(true);
 
       try {
         const complete = await AsyncStorage.getItem('onboarding_complete_v1');
         if (complete !== 'true') {
-          setShowOnboarding(true);
+          if (!cancelled) setShowOnboarding(true);
         } else {
           // Onboarding already done — check if user has entered their name
           const existingName = await getUserDisplayName();
-          if (!existingName) {
+          if (!cancelled && !existingName) {
             setShowUserName(true);
           }
         }
@@ -85,15 +235,25 @@ export default function RootLayout() {
       }
     };
     checkLock();
+    return () => { cancelled = true; };
+  }, []);
+
+  // Safety backstop: never stay stuck behind splash/null if lock/fonts take too long on cold start
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setLockChecked(true);
+      SplashScreen.hideAsync().catch(() => {});
+    }, 4000);
+    return () => clearTimeout(timer);
   }, []);
 
   // Navigate to user-name screen if needed
   useEffect(() => {
-    if (showUserName && lockChecked && fontsLoaded) {
+    if (showUserName && readyToRender && isNavReady && !isLocked) {
       router.push('/user-name' as any);
       setShowUserName(false); // prevent re-navigation
     }
-  }, [showUserName, lockChecked, fontsLoaded, router]);
+  }, [showUserName, readyToRender, isNavReady, isLocked, router]);
 
   // AppState listener
   useEffect(() => {
@@ -101,12 +261,15 @@ export default function RootLayout() {
       const prev = appStateRef.current;
       appStateRef.current = nextState;
 
-      if (nextState === 'background' || nextState === 'inactive') {
-        await recordBackground();
+      if (prev === 'active' && (nextState === 'background' || nextState === 'inactive')) {
+        const now = Date.now();
+        backgroundedAtRef.current = now;
+        await recordBackground(now);
       }
 
       if (nextState === 'active' && (prev === 'background' || prev === 'inactive')) {
-        const shouldLock = await shouldLockAfterBackground();
+        const shouldLock = await shouldLockAfterBackground(backgroundedAtRef.current);
+        backgroundedAtRef.current = null;
         if (shouldLock) {
           setIsLocked(true);
         }
@@ -114,8 +277,14 @@ export default function RootLayout() {
         try {
           const { checkAndProcessScheduled } = await import('../src/scheduled/ScheduledExpenseEngine');
           await checkAndProcessScheduled();
+          const { checkDueSips } = await import('../services/investments/sipEngine');
+          await checkDueSips();
+          const { scheduleDailySpendNotification } = await import('../services/notifications/NotificationManager');
+          await scheduleDailySpendNotification();
+          const { syncAndRefreshHomeWidgets } = await import('../widgets/widgetTaskHandler');
+          await syncAndRefreshHomeWidgets();
         } catch (e) {
-          console.warn('Failed to process scheduled expenses on foreground:', e);
+          console.warn('Failed to process scheduled tasks on foreground:', e);
         }
       }
     });
@@ -123,13 +292,20 @@ export default function RootLayout() {
   }, []);
 
   useEffect(() => {
+    let cancelled = false;
+    let schedInterval: ReturnType<typeof setInterval> | null = null;
+
     async function prepare() {
       // 1. Critical Database Initialization
       try {
         await initDatabase();
+        const { runOneTimeBucketAutoSuggest } = await import('../services/bucketAutoSuggest');
+        await runOneTimeBucketAutoSuggest();
       } catch (e) {
         console.error('Critical Database initialization error:', e);
       }
+
+      if (cancelled) return;
 
       // 2. Non-Critical Service Initializations
       try {
@@ -137,6 +313,8 @@ export default function RootLayout() {
         await initializeNotificationManager();
         // Run AutoPay for EMI payments
         await runAutoPay();
+
+        if (cancelled) return;
 
         // Start Telegram polling (silently fails if not linked)
         startPolling();
@@ -151,23 +329,31 @@ export default function RootLayout() {
           await checkAndProcessScheduled();
           
           // Foreground polling for scheduled expenses
-          setInterval(async () => {
-            if (appStateRef.current === 'active') {
-              try {
-                await checkAndProcessScheduled();
-              } catch (e) {}
-            }
-          }, 60000);
+          if (!cancelled) {
+            schedInterval = setInterval(async () => {
+              if (appStateRef.current === 'active') {
+                try {
+                  await checkAndProcessScheduled();
+                } catch {}
+              }
+            }, 60000);
+          }
         } catch (e) {
           console.warn('Failed to register scheduled expense task:', e);
         }
+
+        if (cancelled) return;
 
         // Check and fire growth notifications (payday/month-end only)
         try {
           const { checkAndFireGrowthNotifications } = await import('../services/notifications/GrowthNotifications');
           await checkAndFireGrowthNotifications();
+          const { checkDueSips } = await import('../services/investments/sipEngine');
+          await checkDueSips();
+          const { syncAndRefreshHomeWidgets } = await import('../widgets/widgetTaskHandler');
+          await syncAndRefreshHomeWidgets();
         } catch (e) {
-          console.warn('Failed to setup growth notifications:', e);
+          console.warn('Failed to setup growth/sip notifications:', e);
         }
       } catch (e) {
         console.warn('Error initializing non-critical app services:', e);
@@ -177,40 +363,73 @@ export default function RootLayout() {
     prepare();
 
     return () => {
+      cancelled = true;
+      if (schedInterval) {
+        clearInterval(schedInterval);
+        schedInterval = null;
+      }
       stopPolling();
     };
   }, []);
 
-  // ── Splash screen hide (font-dependent) ──────────────────────────────────
+  // ── Splash screen hide (wait until both lock check & fonts are ready) ───
   useEffect(() => {
-    const prepare = async () => {
-      try {
-        // Initialize notifications
-      } catch (e) {
-        console.warn(e);
-      } finally {
-        if (fontsLoaded) {
-          await SplashScreen.hideAsync();
-        }
-      }
-    };
-
-    if (fontsLoaded) {
-      prepare();
+    if (readyToRender) {
+      SplashScreen.hideAsync().catch(() => {});
     }
-  }, [fontsLoaded]);
+  }, [readyToRender]);
 
   // ── Notification response handler ─────────────────────────────────────────
-  // IMPORTANT: Registered with [] dependency — NOT gated on fontsLoaded.
-  // This ensures approve/reject actions work even during cold-start before
-  // fonts finish loading. A routerRef is used to safely access the latest
-  // router instance without creating a stale closure.
+  // Background actions (approve/reject/snooze) run immediately even on cold start.
+  // Navigation actions are queued until the Stack navigator is mounted & unlocked
+  // so cold-starting from a notification tap never freezes on the splash screen.
   const routerRef = useRef(router);
+  const canNavigateRef = useRef(false);
   useEffect(() => { routerRef.current = router; }, [router]);
+  useEffect(() => {
+    canNavigateRef.current = readyToRender && isNavReady && !isLocked;
+  }, [readyToRender, isNavReady, isLocked]);
+
+  const navigateFromNotification = useCallback((navFn: () => void) => {
+    if (canNavigateRef.current) {
+      setTimeout(() => {
+        try {
+          navFn();
+        } catch (e) {
+          console.warn('Notification navigation failed:', e);
+        }
+      }, 0);
+    } else {
+      pendingNotifNavRef.current = navFn;
+    }
+  }, []);
+
+  // Flush any queued cold-start notification navigation once navigator is ready & unlocked
+  useEffect(() => {
+    if (readyToRender && isNavReady && !isLocked && pendingNotifNavRef.current) {
+      const fn = pendingNotifNavRef.current;
+      pendingNotifNavRef.current = null;
+      const timer = setTimeout(() => {
+        try {
+          fn();
+        } catch (e) {
+          console.warn('Queued notification navigation failed:', e);
+        }
+      }, 150);
+      return () => clearTimeout(timer);
+    }
+  }, [readyToRender, isNavReady, isLocked]);
 
   const handleNotificationResponse = useCallback(async (response: Notifications.NotificationResponse) => {
-    const data = response.notification.request.content.data as any;
-    const actionId = response.actionIdentifier;
+    const notifId = response.notification.request.identifier || '';
+    const actionId = response.actionIdentifier || '';
+    const dedupeKey = `${notifId}:${actionId}`;
+    if (handledNotifKeysRef.current.has(dedupeKey)) {
+      return;
+    }
+    handledNotifKeysRef.current.add(dedupeKey);
+
+    const data = (response.notification.request.content.data || {}) as any;
 
     // Handle quick-add inline reply (Android)
     if (actionId === 'QUICK_ADD') {
@@ -219,12 +438,14 @@ export default function RootLayout() {
       if (match) {
         const amount = match[1];
         const categoryHint = (match[2] || '').trim();
-        routerRef.current.push({
-          pathname: '/(tabs)/add',
-          params: { prefill_amount: amount, prefill_description: categoryHint }
+        navigateFromNotification(() => {
+          routerRef.current.push({
+            pathname: '/(tabs)/add',
+            params: { prefill_amount: amount, prefill_description: categoryHint },
+          });
         });
       } else {
-        routerRef.current.push('/(tabs)/add');
+        navigateFromNotification(() => routerRef.current.push('/(tabs)/add'));
       }
       return;
     }
@@ -233,7 +454,7 @@ export default function RootLayout() {
     if (actionId.startsWith('SCHED_APPROVE') || actionId === 'SCHED_APPROVE') {
       const logId = data.logId || null;
       const schedId = data.schedId;
-      const dateISO = data.scheduledDate || new Date().toISOString().split('T')[0];
+      const dateISO = data.scheduledDate || format(new Date(), 'yyyy-MM-dd');
       try {
         const { approveScheduled } = await import('../src/scheduled/ScheduledExpenseEngine');
         await approveScheduled(logId, schedId, dateISO);
@@ -246,7 +467,7 @@ export default function RootLayout() {
     if (actionId.startsWith('SCHED_REJECT') || actionId === 'SCHED_REJECT') {
       const logId = data.logId || null;
       const schedId = data.schedId;
-      const dateISO = data.scheduledDate || new Date().toISOString().split('T')[0];
+      const dateISO = data.scheduledDate || format(new Date(), 'yyyy-MM-dd');
       try {
         const { rejectScheduled } = await import('../src/scheduled/ScheduledExpenseEngine');
         await rejectScheduled(logId, schedId, dateISO);
@@ -260,11 +481,13 @@ export default function RootLayout() {
       const schedId = data.schedId;
       const logId = data.logId || null;
       if (schedId) {
-        routerRef.current.push(`/scheduled-expenses/add?id=${schedId}` as any);
+        navigateFromNotification(() => routerRef.current.push(`/scheduled-expenses/add?id=${schedId}` as any));
       } else if (logId) {
-        routerRef.current.push({
-          pathname: '/(tabs)/add',
-          params: { sched_log_id: String(logId) }
+        navigateFromNotification(() => {
+          routerRef.current.push({
+            pathname: '/(tabs)/add',
+            params: { sched_log_id: String(logId) },
+          });
         });
       }
       return;
@@ -272,17 +495,19 @@ export default function RootLayout() {
 
     switch (actionId) {
       case 'MARK_PAID':
-        routerRef.current.push({
-          pathname: '/(tabs)/add',
-          params: {
-            prefill_amount: data.itemAmount ? String(data.itemAmount) : '',
-            prefill_category: data.itemCategory ? String(data.itemCategory) : 'Other',
-            prefill_description: data.itemName ? String(data.itemName) : '',
-            prefill_account_id: data.itemAccountId ? String(data.itemAccountId) : '',
-            from_notification: 'mark_paid',
-            item_id: data.itemId ? String(data.itemId) : '',
-            item_type: data.itemType ? String(data.itemType) : '',
-          }
+        navigateFromNotification(() => {
+          routerRef.current.push({
+            pathname: '/(tabs)/add',
+            params: {
+              prefill_amount: data.itemAmount ? String(data.itemAmount) : '',
+              prefill_category: data.itemCategory ? String(data.itemCategory) : 'Other',
+              prefill_description: data.itemName ? String(data.itemName) : '',
+              prefill_account_id: data.itemAccountId ? String(data.itemAccountId) : '',
+              from_notification: 'mark_paid',
+              item_id: data.itemId ? String(data.itemId) : '',
+              item_type: data.itemType ? String(data.itemType) : '',
+            },
+          });
         });
         break;
 
@@ -301,23 +526,63 @@ export default function RootLayout() {
         break;
 
       case 'ADD_EXPENSE':
-        routerRef.current.push('/(tabs)/add');
+        navigateFromNotification(() => routerRef.current.push('/(tabs)/add'));
         break;
 
       case 'ADD_INCOME':
-        routerRef.current.push('/add-income');
+        navigateFromNotification(() => routerRef.current.push('/add-income'));
         break;
 
       case 'VIEW_TODAY':
-        routerRef.current.push('/(tabs)/calendar');
+        navigateFromNotification(() => routerRef.current.push('/(tabs)/calendar'));
         break;
 
       case 'FULL_REPORT':
-        routerRef.current.push('/(tabs)/analytics');
+        navigateFromNotification(() => routerRef.current.push('/(tabs)/analytics'));
         break;
 
       case 'ADD_MISSING':
-        routerRef.current.push('/(tabs)/add');
+        navigateFromNotification(() => routerRef.current.push('/(tabs)/add'));
+        break;
+
+      case 'SIP_APPROVE_FETCH':
+        if (data?.investmentId) {
+          try {
+            const { executeSipInstallment } = await import('../services/investments/sipEngine');
+            if (data?.sipId) {
+              await executeSipInstallment(Number(data.sipId), { useCachedNavIfAvailable: true });
+            }
+          } catch {}
+          navigateFromNotification(() => {
+            routerRef.current.push({
+              pathname: '/investments/[id]',
+              params: { id: String(data.investmentId) },
+            } as any);
+          });
+        }
+        break;
+
+      case 'SIP_APPROVE_OFFLINE':
+        if (data?.sipId) {
+          try {
+            const { executeSipInstallment } = await import('../services/investments/sipEngine');
+            await executeSipInstallment(Number(data.sipId), { forcePending: true });
+          } catch {}
+        }
+        break;
+
+      case 'SIP_SKIP':
+        if (data?.sipId) {
+          try {
+            const { skipSipCycle } = await import('../services/investments/sipEngine');
+            await skipSipCycle(Number(data.sipId));
+          } catch {}
+        }
+        break;
+
+      case 'SALARY_OPEN_WIZARD':
+      case 'SALARY_OPEN_SWEEP':
+        navigateFromNotification(() => routerRef.current.push('/salary-hub' as any));
         break;
 
       default:
@@ -325,19 +590,22 @@ export default function RootLayout() {
           try {
             const { checkAndProcessScheduled } = await import('../src/scheduled/ScheduledExpenseEngine');
             await checkAndProcessScheduled();
-          } catch (e) {}
-          routerRef.current.push('/scheduled-expenses');
+          } catch {}
+          navigateFromNotification(() => routerRef.current.push('/scheduled-expenses'));
           break;
         }
-        if (typeof data?.screen === 'string') {
-          // @ts-ignore
-          routerRef.current.push(data.screen);
+        if (typeof data?.screen === 'string' && data.screen.startsWith('/')) {
+          const targetScreen = data.screen;
+          navigateFromNotification(() => {
+            // @ts-ignore
+            routerRef.current.push(targetScreen);
+          });
         }
     }
-  }, []);
+  }, [navigateFromNotification]);
 
   // Register notification response listener EARLY — no font dependency.
-  // This ensures action buttons (approve/reject) work during cold-start.
+  // Background actions execute right away; navigation is safely queued until mounted.
   useEffect(() => {
     const notifSub = Notifications.addNotificationResponseReceivedListener(handleNotificationResponse);
     // Process any response that opened the app from killed/suspended state
@@ -352,42 +620,47 @@ export default function RootLayout() {
     };
   }, [handleNotificationResponse]);
 
-  if (!lockChecked || !fontsLoaded) {
+  if (!readyToRender) {
     return null;
   }
 
   if (isLocked) {
     return (
-      <GestureHandlerRootView style={{ flex: 1, backgroundColor: Colors.gray[50] }}>
-        <ExpoStatusBar style="dark" translucent backgroundColor="transparent" />
-        <LockScreen onUnlock={async () => {
-          const { recordUnlock } = await import('../services/security/AppLockService');
-          await recordUnlock();
-          setIsLocked(false);
-        }} />
-      </GestureHandlerRootView>
+      <CustomThemeProvider>
+        <ThemedLockView
+          onUnlock={async () => {
+            const { recordUnlock } = await import('../services/security/AppLockService');
+            await recordUnlock();
+            setIsLocked(false);
+          }}
+        />
+      </CustomThemeProvider>
     );
   }
 
   return (
-    <GestureHandlerRootView style={{ flex: 1, backgroundColor: Colors.gray[50] }}>
+    <GestureHandlerRootView style={{ flex: 1 }}>
       <QueryClientProvider client={queryClient}>
-        <AppProvider>
-          <CustomThemeProvider>
-            <SafeAreaProvider style={{ flex: 1, backgroundColor: Colors.gray[50] }}>
-            {/* Force DefaultTheme per absolute rules (light theme only) */}
-            <ThemeProvider value={DefaultTheme}>
-              <View style={{ flex: 1, backgroundColor: Colors.gray[50] }}>
-                <ExpoStatusBar style="dark" translucent backgroundColor="transparent" />
-                <ErrorBoundary
-                  FallbackComponent={RootErrorFallback}
-                  onReset={() => {
-                    router.replace('/');
-                  }}
-                >
-                  <Stack screenOptions={{ headerShown: false, animation: 'none', gestureEnabled: true }}>
-                    <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <AuthProvider>
+          <InstallAppPrompt />
+          <AuthGate>
+            <AppProvider>
+              <TelegramRefreshSync />
+              <CustomThemeProvider>
+                <ThemedRootShell>
+                  <ErrorBoundary
+                    FallbackComponent={RootErrorFallback}
+                    onReset={() => {
+                      router.replace('/');
+                    }}
+                  >
+                      <Stack screenOptions={{ headerShown: false, animation: 'none', gestureEnabled: true }}>
+                        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+                        <Stack.Screen name="auth" options={{ headerShown: false }} />
+                        <Stack.Screen name="change-password" options={{ headerShown: false }} />
+                        <Stack.Screen name="cloud-sync-settings" options={{ headerShown: false }} />
                     <Stack.Screen name="theme-settings" options={{ headerShown: false }} />
+                    <Stack.Screen name="widget-settings" options={{ headerShown: false }} />
                     <Stack.Screen name="budgets" options={{ headerShown: false }} />
                     <Stack.Screen name="add-transfer" options={{ headerShown: false, gestureEnabled: false }} />
                     <Stack.Screen name="add-income" options={{ headerShown: false, gestureEnabled: false }} />
@@ -443,6 +716,20 @@ export default function RootLayout() {
                   <Stack.Screen name="upcoming-bills/index" options={{ headerShown: false }} />
                   <Stack.Screen name="upcoming-bills/add" options={{ headerShown: false }} />
                   <Stack.Screen name="quick-guide" options={{ headerShown: false }} />
+                  <Stack.Screen name="categories/review-buckets" options={{ headerShown: false }} />
+                  <Stack.Screen name="salary-hub/index" options={{ headerShown: false }} />
+                  <Stack.Screen name="salary-hub/setup" options={{ headerShown: false }} />
+                  <Stack.Screen name="salary-hub/rules" options={{ headerShown: false }} />
+                  <Stack.Screen name="salary-hub/history" options={{ headerShown: false }} />
+                  <Stack.Screen name="salary-hub/cycle/[id]" options={{ headerShown: false }} />
+                  <Stack.Screen name="investments/index" options={{ headerShown: false }} />
+                  <Stack.Screen name="investments/add" options={{ headerShown: false }} />
+                  <Stack.Screen name="investments/[id]" options={{ headerShown: false }} />
+                  <Stack.Screen name="investments/transactions/add" options={{ headerShown: false }} />
+                  <Stack.Screen name="investments/sip-plans" options={{ headerShown: false }} />
+                  <Stack.Screen name="investments/sip-plans/add" options={{ headerShown: false }} />
+                  <Stack.Screen name="investments/analytics" options={{ headerShown: false }} />
+                  <Stack.Screen name="investments/amfi-search" options={{ headerShown: false }} />
                   <Stack.Screen name="user-name" options={{ headerShown: false }} />
                   <Stack.Screen name="certificate" options={{ headerShown: false }} />
                   <Stack.Screen name="support/coffee" options={{ headerShown: false }} />
@@ -464,14 +751,14 @@ export default function RootLayout() {
                     }
                   }} 
                 />
-                <FloatingCoffeeButton forceHide={showOnboarding} />
-              </ErrorBoundary>
-            </View>
-          </ThemeProvider>
-        </SafeAreaProvider>
-      </CustomThemeProvider>
-    </AppProvider>
-  </QueryClientProvider>
-</GestureHandlerRootView>
-);
+                    <FloatingCoffeeButton forceHide={showOnboarding} />
+                  </ErrorBoundary>
+                </ThemedRootShell>
+              </CustomThemeProvider>
+            </AppProvider>
+          </AuthGate>
+        </AuthProvider>
+      </QueryClientProvider>
+    </GestureHandlerRootView>
+  );
 }

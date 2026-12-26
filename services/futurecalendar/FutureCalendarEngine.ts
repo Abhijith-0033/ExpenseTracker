@@ -1,9 +1,10 @@
 import { initDatabase, getDatabase } from '../database';
-import { addDays, addMonths, addYears, addWeeks, format, isBefore, isAfter, parseISO } from 'date-fns';
+import { addDays, addMonths, addWeeks, format, startOfWeek, differenceInCalendarDays } from 'date-fns';
+import { parseDate } from '../../utils/dateUtils';
 
 export interface FutureEvent {
   date: string;          // YYYY-MM-DD
-  type: 'emi' | 'recurring' | 'debt' | 'chit' | 'sinking_fund' | 'income';
+  type: 'emi' | 'recurring' | 'debt' | 'chit' | 'sinking_fund' | 'income' | 'sip';
   title: string;
   amount: number;
   icon: string;
@@ -54,14 +55,18 @@ export async function getFutureEvents(startDate: Date, endDate: Date): Promise<F
       'SELECT payment_date FROM debt_repayments WHERE debt_id = ? ORDER BY payment_date DESC LIMIT 1',
       [d.id]
     );
-    let lastDate = repayments.length > 0 ? new Date(repayments[0].payment_date) : new Date(d.start_date);
+    const lastDateRaw = repayments.length > 0 ? repayments[0].payment_date : d.start_date;
+    const lastDate = parseDate(lastDateRaw);
+    if (!lastDate) continue;
+
+    const stepDays = d.custom_freq_days && d.custom_freq_days > 0 ? d.custom_freq_days : 30;
 
     let nextDue: Date;
     switch (d.repayment_freq) {
       case 'daily':   nextDue = addDays(lastDate, 1); break;
       case 'weekly':  nextDue = addDays(lastDate, 7); break;
       case 'monthly': nextDue = addMonths(lastDate, 1); break;
-      case 'custom':  nextDue = addDays(lastDate, d.custom_freq_days || 30); break;
+      case 'custom':  nextDue = addDays(lastDate, stepDays); break;
       default:        nextDue = addMonths(lastDate, 1);
     }
 
@@ -78,7 +83,7 @@ export async function getFutureEvents(startDate: Date, endDate: Date): Promise<F
         case 'daily':   nextDue = addDays(nextDue, 1); break;
         case 'weekly':  nextDue = addDays(nextDue, 7); break;
         case 'monthly': nextDue = addMonths(nextDue, 1); break;
-        case 'custom':  nextDue = addDays(nextDue, d.custom_freq_days || 30); break;
+        case 'custom':  nextDue = addDays(nextDue, stepDays); break;
         default:        nextDue = addMonths(nextDue, 1);
       }
     }
@@ -112,10 +117,14 @@ export async function getFutureEvents(startDate: Date, endDate: Date): Promise<F
     `SELECT id, name, monthly_contribution, start_date, target_date FROM sinking_funds WHERE status = 'active'`
   );
   for (const sf of sinkingFunds) {
-    let contribDate = new Date(sf.start_date);
+    const parsedStart = parseDate(sf.start_date);
+    const parsedTarget = parseDate(sf.target_date);
+    if (!parsedStart || !parsedTarget) continue;
+
+    let contribDate = parsedStart;
     // Advance to first occurrence on/after startDate
     while (contribDate < startDate) { contribDate = addMonths(contribDate, 1); }
-    while (contribDate <= endDate && contribDate <= new Date(sf.target_date)) {
+    while (contribDate <= endDate && contribDate <= parsedTarget) {
       events.push({
         date: format(contribDate, 'yyyy-MM-dd'), type: 'sinking_fund',
         title: `${sf.name} contribution`, amount: sf.monthly_contribution,
@@ -123,6 +132,47 @@ export async function getFutureEvents(startDate: Date, endDate: Date): Promise<F
       });
       contribDate = addMonths(contribDate, 1);
     }
+  }
+
+  // SOURCE 6: Active SIP Plans
+  try {
+    const sips = await db.getAllAsync<{
+      id: number;
+      amount: number;
+      frequency: string;
+      next_due_date: string;
+      end_date: string | null;
+      investment_name: string;
+    }>(
+      `SELECT sp.id, sp.amount, sp.frequency, sp.next_due_date, sp.end_date, i.name as investment_name
+       FROM sip_plans sp
+       JOIN investments i ON sp.investment_id = i.id
+       WHERE sp.is_active = 1`
+    );
+    for (const s of sips) {
+      const initialCur = parseDate(s.next_due_date);
+      if (!initialCur) continue;
+      let cur: Date = initialCur;
+      const endLimit = s.end_date ? (parseDate(s.end_date) ?? endDate) : endDate;
+      while (cur <= endDate && cur <= endLimit) {
+        if (cur >= startDate) {
+          events.push({
+            date: format(cur, 'yyyy-MM-dd'),
+            type: 'sip',
+            title: `SIP: ${s.investment_name}`,
+            amount: s.amount,
+            icon: '📈',
+            color: '#059669',
+            sourceId: s.id,
+          });
+        }
+        if (s.frequency === 'weekly') cur = addWeeks(cur, 1);
+        else if (s.frequency === 'quarterly') cur = addMonths(cur, 3);
+        else cur = addMonths(cur, 1);
+      }
+    }
+  } catch (_e) {
+    // sip_plans table not yet populated on pre-v19 call
   }
 
   // Sort by date
@@ -141,19 +191,20 @@ export function groupEventsByDate(events: FutureEvent[]): Record<string, FutureE
 
 export function groupEventsByWeek(events: FutureEvent[]): { weekLabel: string; weekStart: Date; total: number; events: FutureEvent[] }[] {
   const weeks: { weekLabel: string; weekStart: Date; total: number; events: FutureEvent[] }[] = [];
+  const thisMonday = startOfWeek(new Date(), { weekStartsOn: 1 });
+
   for (const e of events) {
-    const date = new Date(e.date);
-    const monday = new Date(date);
-    monday.setDate(date.getDate() - date.getDay() + 1);
+    const date = parseDate(e.date);
+    if (!date) continue;
+    const monday = startOfWeek(date, { weekStartsOn: 1 });
     const weekKey = format(monday, 'yyyy-MM-dd');
 
     let week = weeks.find(w => format(w.weekStart, 'yyyy-MM-dd') === weekKey);
     if (!week) {
-      const now = new Date();
-      const diffDays = Math.floor((monday.getTime() - now.getTime()) / 86400000);
+      const diffWeeks = Math.round(differenceInCalendarDays(monday, thisMonday) / 7);
       let weekLabel = `Week of ${format(monday, 'MMM dd')}`;
-      if (diffDays < 7 && diffDays >= 0) weekLabel = 'This Week';
-      else if (diffDays < 14) weekLabel = 'Next Week';
+      if (diffWeeks === 0) weekLabel = 'This Week';
+      else if (diffWeeks === 1) weekLabel = 'Next Week';
       week = { weekLabel, weekStart: monday, total: 0, events: [] };
       weeks.push(week);
     }

@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Colors, Typography, Layout } from '../constants/Theme';
+import { useTheme } from '../context/ThemeContext';
 import { ArrowLeft, FileText, ChevronLeft, ChevronRight } from 'lucide-react-native';
 import { router } from 'expo-router';
 import { Card } from '../components/ui/Card';
@@ -15,6 +16,7 @@ export default function FinancialReportScreen() {
 }
 
 function FinancialReportContent() {
+    const { colors, typography, radius, isDark } = useTheme();
     const [selectedMonth, setSelectedMonth] = useState(new Date());
     const [report, setReport] = useState<MonthlyReport | null>(null);
     const [loading, setLoading] = useState(true);
@@ -55,64 +57,72 @@ function FinancialReportContent() {
     };
 
     const renderMetricRow = (label: string, value: string, isBold: boolean = false) => (
-        <View style={styles.metricRow}>
-            <Text style={[styles.metricLabel, isBold && {fontFamily: Typography.family.bold, color: Colors.gray[900]}]}>{label}</Text>
-            <Text style={[styles.metricValue, isBold && {fontFamily: Typography.family.bold}]}>{value}</Text>
+        <View style={[styles.metricRow, { borderBottomColor: colors.gray[100] }]}>
+            <Text style={[styles.metricLabel, { color: colors.gray[600] }, isBold && {fontFamily: Typography.family.bold, color: colors.gray[900]}]}>{label}</Text>
+            <Text style={[styles.metricValue, { color: colors.gray[900] }, isBold && {fontFamily: Typography.family.bold}]}>{value}</Text>
         </View>
     );
 
+    const piePalette = [
+        colors.primary[600],
+        colors.primary[500],
+        colors.primary[400],
+        colors.primary[300],
+        colors.primary[200],
+    ];
+
     return (
-        <SafeAreaView style={styles.container} edges={['top']}>
+        <SafeAreaView style={[styles.container, { backgroundColor: colors.gray[50] }]} edges={['top']}>
             <View style={styles.header}>
                 <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
-                    <ArrowLeft size={24} color={Colors.gray[800]} />
+                    <ArrowLeft size={24} color={colors.gray[800]} />
                 </TouchableOpacity>
-                <Text style={styles.headerTitle}>Financial Report</Text>
+                <Text style={[styles.headerTitle, { color: colors.gray[900], fontSize: typography.size.xl }]}>Financial Report</Text>
             </View>
 
-            <View style={styles.monthSelector}>
+            <View style={[styles.monthSelector, { backgroundColor: colors.white, borderBottomColor: colors.gray[200] }]}>
                 <TouchableOpacity onPress={handlePrevMonth} style={styles.monthArrow}>
-                    <ChevronLeft size={24} color={Colors.gray[700]} />
+                    <ChevronLeft size={24} color={colors.gray[700]} />
                 </TouchableOpacity>
-                <Text style={styles.monthText}>{format(selectedMonth, 'MMMM yyyy')}</Text>
+                <Text style={[styles.monthText, { color: colors.gray[900], fontSize: typography.size.lg }]}>{format(selectedMonth, 'MMMM yyyy')}</Text>
                 <TouchableOpacity onPress={handleNextMonth} style={[styles.monthArrow, selectedMonth.getMonth() === new Date().getMonth() && selectedMonth.getFullYear() === new Date().getFullYear() && {opacity: 0.3}]} disabled={selectedMonth.getMonth() === new Date().getMonth() && selectedMonth.getFullYear() === new Date().getFullYear()}>
-                    <ChevronRight size={24} color={Colors.gray[700]} />
+                    <ChevronRight size={24} color={colors.gray[700]} />
                 </TouchableOpacity>
             </View>
 
             {loading ? (
                 <View style={[styles.content, {justifyContent: 'center', alignItems: 'center'}]}>
-                    <ActivityIndicator size="large" color={Colors.primary[500]} />
+                    <ActivityIndicator size="large" color={colors.primary[500]} />
                 </View>
             ) : report ? (
                 <ScrollView contentContainerStyle={styles.content}>
                     
-                    <Card style={styles.summaryCard}>
-                        <View style={styles.summaryIcon}>
-                            <FileText size={24} color={Colors.primary[600]} />
+                    <Card style={[styles.summaryCard, { backgroundColor: colors.white, borderRadius: radius.lg }]}>
+                        <View style={[styles.summaryIcon, { backgroundColor: isDark ? `${colors.primary[500]}22` : colors.primary[50] }]}>
+                            <FileText size={24} color={colors.primary[600]} />
                         </View>
                         <View>
-                            <Text style={styles.summaryTitle}>Monthly Summary</Text>
-                            <Text style={styles.summarySub}>Your snapshot for {report.monthStr}</Text>
+                            <Text style={[styles.summaryTitle, { color: colors.gray[900] }]}>Monthly Summary</Text>
+                            <Text style={[styles.summarySub, { color: colors.gray[500] }]}>Your snapshot for {report.monthStr}</Text>
                         </View>
                     </Card>
 
                     <View style={styles.gridRow}>
-                        <Card style={[styles.gridCard, {backgroundColor: Colors.accent.mint}]}>
-                            <Text style={[styles.gridLabel, {color: Colors.success[800]}]}>Income</Text>
-                            <Text style={[styles.gridVal, {color: Colors.success[900]}]}>{formatCurrency(report.incomeTotal)}</Text>
+                        <Card style={[styles.gridCard, {backgroundColor: colors.accent.mint, borderRadius: radius.lg}]}>
+                            <Text style={[styles.gridLabel, {color: isDark ? colors.success[300] : colors.success[800]}]}>Income</Text>
+                            <Text style={[styles.gridVal, {color: isDark ? colors.success[400] : colors.success[900]}]}>{formatCurrency(report.incomeTotal)}</Text>
                         </Card>
-                        <Card style={[styles.gridCard, {backgroundColor: '#FCE4EC'}]}>
-                            <Text style={[styles.gridLabel, {color: Colors.danger[800]}]}>Expense</Text>
-                            <Text style={[styles.gridVal, {color: Colors.danger[900]}]}>{formatCurrency(report.expenseTotal)}</Text>
+                        <Card style={[styles.gridCard, {backgroundColor: isDark ? colors.accent.rose : '#FCE4EC', borderRadius: radius.lg}]}>
+                            <Text style={[styles.gridLabel, {color: isDark ? colors.danger[300] : colors.danger[800]}]}>Expense</Text>
+                            <Text style={[styles.gridVal, {color: isDark ? colors.danger[400] : colors.danger[900]}]}>{formatCurrency(report.expenseTotal)}</Text>
                         </Card>
                     </View>
 
-                    <Card style={[styles.detailsCard, { alignItems: 'center', paddingVertical: 32 }]}>
+                    <Card style={[styles.detailsCard, { alignItems: 'center', paddingVertical: 32, backgroundColor: colors.white, borderRadius: radius.lg }]}>
                         <BarChart
                             data={[
-                                { value: report.incomeTotal, label: 'In', frontColor: Colors.success[500] },
-                                { value: report.expenseTotal, label: 'Out', frontColor: Colors.danger[500] }
+                                { value: report.incomeTotal, label: 'In', frontColor: colors.success[500] },
+                                { value: report.expenseTotal, label: 'Out', frontColor: colors.danger[500] }
                             ]}
                             barWidth={40}
                             spacing={40}
@@ -120,33 +130,35 @@ function FinancialReportContent() {
                             hideRules
                             xAxisThickness={0}
                             yAxisThickness={0}
-                            yAxisTextStyle={{color: Colors.gray[500], fontSize: 10}}
+                            xAxisLabelTextStyle={{ color: colors.gray[500], fontSize: 12 }}
+                            yAxisTextStyle={{color: colors.gray[500], fontSize: 10}}
                             noOfSections={3}
                             maxValue={Math.max(report.incomeTotal, report.expenseTotal) * 1.2 || 100}
                             isAnimated
                         />
                     </Card>
 
-                    <Card style={styles.detailsCard}>
-                        <Text style={styles.sectionTitle}>Key Metrics</Text>
+                    <Card style={[styles.detailsCard, { backgroundColor: colors.white, borderRadius: radius.lg }]}>
+                        <Text style={[styles.sectionTitle, { color: colors.gray[900] }]}>Key Metrics</Text>
                         {renderMetricRow('Savings Rate', `${report.savingsRate.toFixed(1)}%`)}
                         {renderMetricRow('Health Score', `${report.satisfactionScore}/100`)}
                         {renderMetricRow('Net Flow', formatCurrency(report.incomeTotal - report.expenseTotal), true)}
                     </Card>
 
-                    <Card style={styles.detailsCard}>
-                        <Text style={styles.sectionTitle}>Top Categories</Text>
+                    <Card style={[styles.detailsCard, { backgroundColor: colors.white, borderRadius: radius.lg }]}>
+                        <Text style={[styles.sectionTitle, { color: colors.gray[900] }]}>Top Categories</Text>
                         {report.categoryBreakdown.length === 0 ? (
-                            <Text style={styles.emptyText}>No expenses this month</Text>
+                            <Text style={[styles.emptyText, { color: colors.gray[500] }]}>No expenses this month</Text>
                         ) : (
                             <View>
                                 <View style={{ alignItems: 'center', marginBottom: 24 }}>
                                     <PieChart
                                         data={report.categoryBreakdown.slice(0, 5).map((c, i) => ({
                                             value: c.total,
-                                            color: [Colors.primary[600], Colors.primary[500], Colors.primary[400], Colors.primary[300], Colors.primary[200]][i % 5]
+                                            color: piePalette[i % 5]
                                         }))}
                                         donut
+                                        innerCircleColor={colors.white}
                                         radius={70}
                                         innerRadius={35}
                                     />
@@ -154,10 +166,10 @@ function FinancialReportContent() {
                                 {report.categoryBreakdown.slice(0, 5).map((cat, i) => (
                                     <View key={i} style={styles.catRow}>
                                         <View style={{flexDirection: 'row', alignItems: 'center'}}>
-                                            <View style={{width: 10, height: 10, borderRadius: 5, backgroundColor: [Colors.primary[600], Colors.primary[500], Colors.primary[400], Colors.primary[300], Colors.primary[200]][i % 5], marginRight: 8}} />
-                                            <Text style={styles.catName}>{cat.category}</Text>
+                                            <View style={{width: 10, height: 10, borderRadius: 5, backgroundColor: piePalette[i % 5], marginRight: 8}} />
+                                            <Text style={[styles.catName, { color: colors.gray[700] }]}>{cat.category}</Text>
                                         </View>
-                                        <Text style={styles.catVal}>{formatCurrency(cat.total)}</Text>
+                                        <Text style={[styles.catVal, { color: colors.gray[900] }]}>{formatCurrency(cat.total)}</Text>
                                     </View>
                                 ))}
                             </View>
@@ -168,14 +180,14 @@ function FinancialReportContent() {
                 </ScrollView>
             ) : null}
 
-            <View style={styles.footer}>
+            <View style={[styles.footer, { backgroundColor: colors.white, borderTopColor: colors.gray[200] }]}>
                 <Button 
                     title={exporting ? "Generating PDF..." : "Export PDF Report"} 
                     onPress={handleExport}
                     disabled={loading || exporting || !report}
                     style={styles.exportBtn}
                 />
-                <Text style={styles.autoNote}>Reports auto-generate on the 1st of each month.</Text>
+                <Text style={[styles.autoNote, { color: colors.gray[500] }]}>Reports auto-generate on the 1st of each month.</Text>
             </View>
         </SafeAreaView>
     );

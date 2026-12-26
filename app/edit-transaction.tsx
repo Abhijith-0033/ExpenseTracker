@@ -1,5 +1,3 @@
-
-
 import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, TextInput, Alert, ActivityIndicator, ScrollView, KeyboardAvoidingView, Platform, DeviceEventEmitter } from 'react-native';
 import DateTimePicker from '@react-native-community/datetimepicker';
@@ -14,6 +12,11 @@ import { format } from 'date-fns';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { safeBack } from '../utils/navigation';
 import { Colors, Typography, Layout } from '../constants/Theme';
+import { useTheme } from '../context/ThemeContext';
+import { BucketType, getBucketMeta } from '../constants/bucketTypes';
+import { getInheritedBucketForCategoryName } from '../services/bucketQueries';
+import { BucketIcon } from '../components/buckets/BucketIcon';
+import { BucketOverrideSheet } from '../components/buckets/BucketOverrideSheet';
 
 function evaluateExpression(expr: string): number {
     const safe = expr.replace(/[^0-9+\-*/.]/g, '');
@@ -37,14 +40,17 @@ function evaluateExpression(expr: string): number {
 export default function EditTransactionScreen() {
     const router = useRouter();
     const insets = useSafeAreaInsets();
+    const { colors, typography, radius, isDark } = useTheme();
     const { id } = useLocalSearchParams();
     const { accounts, refreshData } = useApp();
 
     // State
     const [loading, setLoading] = useState(true);
+    const [loadError, setLoadError] = useState<string | null>(null);
     const [originalTx, setOriginalTx] = useState<any>(null);
 
     const isSubmittingRef = React.useRef(false);
+    const hasMatchedAccountRef = React.useRef(false);
 
     const [amount, setAmount] = useState('0');
     const [description, setDescription] = useState('');
@@ -55,28 +61,77 @@ export default function EditTransactionScreen() {
 
     const [showCategoryPicker, setShowCategoryPicker] = useState(false);
     const [showDatePicker, setShowDatePicker] = useState(false);
+    const [showBucketSheet, setShowBucketSheet] = useState(false);
+    const [bucketOverride, setBucketOverride] = useState<BucketType | null>(null);
+    const [inheritedBucket, setInheritedBucket] = useState<BucketType>('unassigned');
     const [errors, setErrors] = useState<Record<string, string>>({});
 
     useEffect(() => {
-        if (id) {
-            getTransactionById(Number(id)).then(tx => {
-                if (tx) {
-                    setOriginalTx(tx);
-                    setAmount(tx.amount.toString());
-                    setDescription(tx.description || '');
-                    setCategory(tx.category);
-                    setSubcategory(tx.subcategory);
-                    setDate(new Date(tx.date));
-                    const acc = accounts.find(a => a.id === tx.account_id);
-                    setSelectedAccount(acc || accounts[0]);
+        if (category && category !== 'Income' && category !== 'Transfer' && category !== 'Debt/Credit') {
+            getInheritedBucketForCategoryName(category, subcategory).then(setInheritedBucket);
+        }
+    }, [category, subcategory]);
+
+    useEffect(() => {
+        let cancelled = false;
+        hasMatchedAccountRef.current = false;
+
+        if (!id) {
+            setLoadError('Transaction ID is missing.');
+            setLoading(false);
+            return;
+        }
+
+        const numericId = Number(id);
+        if (isNaN(numericId) || numericId <= 0) {
+            setLoadError('Invalid transaction ID.');
+            setLoading(false);
+            return;
+        }
+
+        setLoading(true);
+        setLoadError(null);
+
+        getTransactionById(numericId)
+            .then(tx => {
+                if (cancelled) return;
+                if (!tx) {
+                    setLoadError('Transaction not found.');
+                    return;
+                }
+                setOriginalTx(tx);
+                setAmount(tx.amount.toString());
+                setDescription(tx.description || '');
+                setCategory(tx.category);
+                setSubcategory(tx.subcategory);
+                const parsedDate = tx.date ? new Date(tx.date) : new Date();
+                setDate(!isNaN(parsedDate.getTime()) ? parsedDate : new Date());
+                setBucketOverride((tx.bucket_override as BucketType) ?? null);
+            })
+            .catch(err => {
+                if (cancelled) return;
+                console.error("Failed to load transaction", err);
+                setLoadError('Failed to load transaction details.');
+            })
+            .finally(() => {
+                if (!cancelled) {
                     setLoading(false);
                 }
-            }).catch(err => {
-                console.error("Failed to load transaction", err);
-                Alert.alert("Error", "Failed to load transaction details.");
             });
+
+        return () => {
+            cancelled = true;
+        };
+    }, [id]);
+
+    useEffect(() => {
+        if (!originalTx || hasMatchedAccountRef.current || accounts.length === 0) return;
+        const acc = accounts.find(a => a.id === originalTx.account_id);
+        if (acc) {
+            setSelectedAccount(acc);
         }
-    }, [id, accounts]);
+        hasMatchedAccountRef.current = true;
+    }, [originalTx, accounts]);
 
     const handleKeyPress = (val: string) => {
         const operators = ['+', '-', '*', '/'];
@@ -121,6 +176,7 @@ export default function EditTransactionScreen() {
             confirmLabel: 'Edit',
             actionType: 'edit',
             onConfirm: async () => {
+                if (!originalTx || !selectedAccount || isSubmittingRef.current) return;
                 setConfirmSheet(null);
                 try {
                     isSubmittingRef.current = true;
@@ -130,7 +186,8 @@ export default function EditTransactionScreen() {
                         subcategory,
                         account_id: selectedAccount.id,
                         date: date.toISOString(),
-                        description
+                        description,
+                        bucket_override: bucketOverride,
                     });
                     await refreshData();
                     DeviceEventEmitter.emit('RECOMPUTE_SATISFACTION');
@@ -153,26 +210,52 @@ export default function EditTransactionScreen() {
     } | null>(null);
 
     const handleDeleteTx = async () => {
+        if (isSubmittingRef.current || !originalTx) return;
         setConfirmSheet({
             title: 'Delete Transaction?',
             description: 'This transaction will be permanently removed and your account balance adjusted.',
             confirmLabel: 'Delete',
             actionType: 'delete',
             onConfirm: async () => {
+                if (isSubmittingRef.current || !originalTx) return;
                 setConfirmSheet(null);
-                // Include category to ensure proper balance reversal
-                await deleteTransaction(originalTx.id, originalTx.account_id, originalTx.amount, originalTx.category);
-                await refreshData();
-                DeviceEventEmitter.emit('RECOMPUTE_SATISFACTION');
-                safeBack(router);
+                try {
+                    isSubmittingRef.current = true;
+                    // Include category to ensure proper balance reversal
+                    await deleteTransaction(originalTx.id, originalTx.account_id, originalTx.amount, originalTx.category);
+                    await refreshData();
+                    DeviceEventEmitter.emit('RECOMPUTE_SATISFACTION');
+                    safeBack(router);
+                } catch (_e) {
+                    Alert.alert('Error', 'Failed to delete transaction');
+                } finally {
+                    isSubmittingRef.current = false;
+                }
             }
         });
     };
 
-    if (loading) return <ActivityIndicator style={{ marginTop: 50 }} />;
+    if (loading) {
+        return (
+            <SafeAreaView style={[styles.container, styles.centerState, { backgroundColor: colors.gray[50] }]} edges={['left', 'right', 'bottom']}>
+                <ActivityIndicator size="large" color={colors.primary[500]} />
+            </SafeAreaView>
+        );
+    }
+
+    if (loadError || !originalTx) {
+        return (
+            <SafeAreaView style={[styles.container, styles.centerState, { backgroundColor: colors.gray[50] }]} edges={['left', 'right', 'bottom']}>
+                <Text style={[styles.errorTitle, { color: colors.gray[700] }]}>{loadError || 'Transaction not found.'}</Text>
+                <TouchableOpacity style={[styles.backFallbackBtn, { backgroundColor: colors.primary[600], borderRadius: radius.md }]} onPress={() => safeBack(router)}>
+                    <Text style={[styles.backFallbackBtnText, { color: '#FFFFFF' }]}>Go Back</Text>
+                </TouchableOpacity>
+            </SafeAreaView>
+        );
+    }
 
     return (
-        <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
+        <SafeAreaView style={[styles.container, { backgroundColor: colors.gray[50] }]} edges={['left', 'right', 'bottom']}>
             <KeyboardAvoidingView
                 style={{ flex: 1 }}
                 behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -182,31 +265,38 @@ export default function EditTransactionScreen() {
                     showsVerticalScrollIndicator={false}
                 >
                     <View style={[styles.header, { paddingTop: insets.top || 16 }]}>
-                        <Text style={styles.title}>{category === 'Income' ? 'Edit Income' : 'Edit Expense'}</Text>
+                        <Text style={[styles.title, { color: colors.gray[900], fontSize: typography.size.xl }]}>{category === 'Income' ? 'Edit Income' : 'Edit Expense'}</Text>
                         <TouchableOpacity onPress={handleDeleteTx}>
-                            <Trash2 size={24} color="#ef4444" />
+                            <Trash2 size={24} color={isDark ? colors.danger[400] : '#ef4444'} />
                         </TouchableOpacity>
                     </View>
 
                     <View style={styles.display}>
-                        <Text style={[styles.currency, errors.amount && { color: Colors.danger[400] }]}>₹</Text>
-                        <Text style={[styles.amount, errors.amount && { color: Colors.danger[600] }]}>{amount}</Text>
+                        <Text style={[styles.currency, { color: colors.gray[400] }, errors.amount && { color: colors.danger[400] }]}>₹</Text>
+                        <Text style={[styles.amount, { color: colors.gray[900] }, errors.amount && { color: colors.danger[600] }]}>{amount}</Text>
                         {errors.amount && <Text style={styles.inlineError}>{errors.amount}</Text>}
                     </View>
 
                     <View style={styles.formContainer}>
                         {/* Date Row */}
                         <View style={styles.row}>
-                            <TouchableOpacity style={styles.selector} onPress={() => setShowDatePicker(true)}>
-                                <CalendarIcon size={20} color="#6b7280" />
-                                <Text style={styles.selectorText}>{format(date, 'MMM dd, yyyy')}</Text>
+                            <TouchableOpacity style={[styles.selector, { backgroundColor: colors.white, borderRadius: radius.lg }]} onPress={() => setShowDatePicker(true)}>
+                                <CalendarIcon size={20} color={colors.gray[500]} />
+                                <Text style={[styles.selectorText, { color: colors.gray[800] }]}>{format(date, 'MMM dd, yyyy')}</Text>
                             </TouchableOpacity>
                         </View>
                         {/* Category Row */}
                         <View style={styles.row}>
-                            <TouchableOpacity style={[styles.selector, { flex: 1 }, errors.category && { borderColor: Colors.danger[300] }]} onPress={() => setShowCategoryPicker(true)}>
-                                <TagIcon size={20} color={errors.category ? Colors.danger[600] : "#6b7280"} />
-                                <Text style={[styles.selectorText, errors.category && { color: Colors.danger[600] }]}>
+                            <TouchableOpacity
+                                style={[
+                                    styles.selector,
+                                    { flex: 1, backgroundColor: colors.white, borderRadius: radius.lg },
+                                    errors.category && { borderColor: colors.danger[300], borderWidth: 1 },
+                                ]}
+                                onPress={() => setShowCategoryPicker(true)}
+                            >
+                                <TagIcon size={20} color={errors.category ? colors.danger[600] : colors.gray[500]} />
+                                <Text style={[styles.selectorText, { color: colors.gray[800] }, errors.category && { color: colors.danger[600] }]}>
                                     {category ? (subcategory ? `${category} - ${subcategory}` : category) : 'Select Category'}
                                 </Text>
                             </TouchableOpacity>
@@ -215,7 +305,11 @@ export default function EditTransactionScreen() {
                         {/* Account Row */}
                         <View style={styles.row}>
                             <TouchableOpacity
-                                style={[styles.selector, { flex: 1 }, errors.account && { borderColor: Colors.danger[300] }]}
+                                style={[
+                                    styles.selector,
+                                    { flex: 1, backgroundColor: colors.white, borderRadius: radius.lg },
+                                    errors.account && { borderColor: colors.danger[300], borderWidth: 1 },
+                                ]}
                                 onPress={() => {
                                     if (accounts.length > 0) {
                                         const idx = accounts.findIndex(a => a.id === selectedAccount?.id);
@@ -225,8 +319,8 @@ export default function EditTransactionScreen() {
                                     }
                                 }}
                             >
-                                <WalletIcon size={20} color={errors.account ? Colors.danger[600] : "#6b7280"} />
-                                <Text style={[styles.selectorText, errors.account && { color: Colors.danger[600] }]}>
+                                <WalletIcon size={20} color={errors.account ? colors.danger[600] : colors.gray[500]} />
+                                <Text style={[styles.selectorText, { color: colors.gray[800] }, errors.account && { color: colors.danger[600] }]}>
                                     {selectedAccount ? selectedAccount.name : 'Select Account'}
                                 </Text>
                             </TouchableOpacity>
@@ -236,11 +330,35 @@ export default function EditTransactionScreen() {
                         <View style={styles.row}>
                             <TextInput
                                 placeholder="Add a note (optional)"
+                                placeholderTextColor={colors.gray[400]}
                                 value={description}
                                 onChangeText={setDescription}
-                                style={styles.input}
+                                style={[
+                                    styles.input,
+                                    {
+                                        flex: 1,
+                                        backgroundColor: colors.white,
+                                        color: colors.gray[900],
+                                        borderColor: colors.gray[200],
+                                        borderRadius: radius.lg,
+                                    },
+                                ]}
                             />
                         </View>
+                        {category !== 'Income' && category !== 'Transfer' && category !== 'Debt/Credit' && (
+                            <View style={styles.row}>
+                                <TouchableOpacity
+                                    style={[styles.selector, { flex: 1, backgroundColor: colors.white, borderRadius: radius.lg }]}
+                                    onPress={() => setShowBucketSheet(true)}
+                                >
+                                    <BucketIcon bucket={bucketOverride || inheritedBucket} size={18} />
+                                    <Text style={[styles.selectorText, { color: colors.gray[800] }]}>
+                                        Bucket: {getBucketMeta(bucketOverride || inheritedBucket).label}
+                                        {bucketOverride && bucketOverride !== inheritedBucket ? ' (Custom)' : ''}
+                                    </Text>
+                                </TouchableOpacity>
+                            </View>
+                        )}
                     </View>
 
                     <Keypad 
@@ -275,6 +393,14 @@ export default function EditTransactionScreen() {
                     }}
                 />
             )}
+
+            <BucketOverrideSheet
+                visible={showBucketSheet}
+                inheritedBucket={inheritedBucket}
+                selectedOverride={bucketOverride}
+                onSelect={setBucketOverride}
+                onClose={() => setShowBucketSheet(false)}
+            />
 
             {confirmSheet && (
                 <ConfirmActionSheet
@@ -332,5 +458,29 @@ const styles = StyleSheet.create({
         marginTop: -8,
         marginBottom: 12,
         marginLeft: 16,
+    },
+    centerState: {
+        flex: 1,
+        justifyContent: 'center',
+        alignItems: 'center',
+        padding: 24,
+    },
+    errorTitle: {
+        fontSize: Typography.size.md,
+        fontFamily: Typography.family.bold,
+        color: Colors.gray[700],
+        textAlign: 'center',
+        marginBottom: 16,
+    },
+    backFallbackBtn: {
+        backgroundColor: Colors.primary[600],
+        paddingHorizontal: 20,
+        paddingVertical: 12,
+        borderRadius: Layout.radius.md,
+    },
+    backFallbackBtnText: {
+        color: Colors.white,
+        fontSize: Typography.size.sm,
+        fontFamily: Typography.family.bold,
     },
 });

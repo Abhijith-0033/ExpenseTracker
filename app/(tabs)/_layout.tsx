@@ -4,7 +4,7 @@ import { Platform, View, StyleSheet, Modal, Text, TouchableOpacity, Dimensions, 
 import { LayoutDashboard, Calendar, Plus, PieChart, Settings, X, ArrowUpCircle, ArrowDownCircle, ArrowDownUp } from 'lucide-react-native';
 import { Colors, Layout } from '../../constants/Theme';
 import { useTheme } from '../../context/ThemeContext';
-import { PanGestureHandler, State, GestureHandlerRootView } from 'react-native-gesture-handler';
+import { PanGestureHandler, State } from 'react-native-gesture-handler';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const ROUTES = ['/(tabs)/', '/(tabs)/calendar', '/(tabs)/analytics', '/(tabs)/settings'];
@@ -119,7 +119,7 @@ export default function TabLayout() {
   const isAddScreen = cleanPath === '/(tabs)/add' || cleanPath === '/add' || pathname.includes('/add');
 
   return (
-    <GestureHandlerRootView style={{ flex: 1 }}>
+    <View style={{ flex: 1 }}>
       <PanGestureHandler
         enabled={!isAddScreen}
         activeOffsetX={[-20, 20]}
@@ -130,9 +130,6 @@ export default function TabLayout() {
         <Animated.View style={{ flex: 1, transform: [{ translateX: clampedTranslateX }] }}>
           <Tabs
             screenOptions={{
-              sceneStyle: {
-                paddingBottom: isStandard ? 0 : (showLabels ? 140 : 130),
-              },
               headerShown: false,
               tabBarStyle: dynamicTabBarStyle,
               tabBarShowLabel: showLabels,
@@ -237,7 +234,7 @@ export default function TabLayout() {
           </View>
         </TouchableOpacity>
       </Modal>
-    </GestureHandlerRootView>
+    </View>
   );
 }
 

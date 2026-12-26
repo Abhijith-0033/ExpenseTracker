@@ -1,6 +1,16 @@
 // Debt Tracker Computation Engine
 // All computations are pure JavaScript - no SQLite writes
-import { calculateSimpleInterest, calculateCompoundInterest } from '../../utils/mathUtils';
+import { format } from 'date-fns';
+import { calculateSimpleInterest, calculateCompoundInterest, roundToDecimal } from '../../utils/mathUtils';
+import { parseDate } from '../../utils/dateUtils';
+
+function parseLocalDate(dateStr: string): Date {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(dateStr.trim());
+  if (m) {
+    return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  }
+  return parseDate(dateStr) || new Date(NaN);
+}
 
 export interface DebtRecord {
   id: number;
@@ -83,26 +93,33 @@ export const computeInterest = (
 export const calculateCurrentBalance = (
   debt: DebtRecord,
   repayments: DebtRepayment[],
-  asOfDate: string = new Date().toISOString().split('T')[0]
+  asOfDate: string = format(new Date(), 'yyyy-MM-dd')
 ): DebtCalculation => {
-  const startDate = new Date(debt.start_date);
-  const currentDate = new Date(asOfDate);
+  const startDate = parseLocalDate(debt.start_date);
+  const currentDate = parseLocalDate(asOfDate);
   
   // Calculate elapsed time
-  const elapsedMs = currentDate.getTime() - startDate.getTime();
+  const elapsedMs =
+    !isNaN(startDate.getTime()) && !isNaN(currentDate.getTime())
+      ? currentDate.getTime() - startDate.getTime()
+      : 0;
   const elapsedDays = Math.max(0, elapsedMs / (1000 * 60 * 60 * 24));
   const elapsedYears = elapsedDays / 365;
   
   // Calculate accrued interest
-  const accruedInterest = computeInterest(debt.principal, debt.interest_rate, debt.interest_type, elapsedYears);
-  const totalAccrued = debt.principal + accruedInterest;
+  const accruedInterest = roundToDecimal(
+    computeInterest(debt.principal, debt.interest_rate, debt.interest_type, elapsedYears)
+  );
+  const totalAccrued = roundToDecimal(debt.principal + accruedInterest);
   
   // Calculate total repaid
-  const totalRepaid = repayments.reduce((sum, payment) => sum + payment.amount, 0);
+  const totalRepaid = roundToDecimal(
+    repayments.reduce((sum, payment) => sum + payment.amount, 0)
+  );
   
   // Calculate current balance
-  const currentBalance = Math.max(0, totalAccrued - totalRepaid);
-  const principalRemaining = Math.max(0, debt.principal - totalRepaid);
+  const currentBalance = roundToDecimal(Math.max(0, totalAccrued - totalRepaid));
+  const principalRemaining = roundToDecimal(Math.max(0, debt.principal - totalRepaid));
   
   // Calculate next due date
   const { nextDueDate, daysOverdue } = calculateNextDueDate(debt, repayments, asOfDate);
@@ -111,7 +128,7 @@ export const calculateCurrentBalance = (
   const payoffProjection = currentBalance > 0 ? calculatePayoffProjection(debt, currentBalance, asOfDate) : undefined;
   
   return {
-    principal: debt.principal,
+    principal: roundToDecimal(debt.principal),
     accruedInterest,
     totalAccrued,
     totalRepaid,
@@ -129,19 +146,25 @@ export const calculateCurrentBalance = (
 export const calculateNextDueDate = (
   debt: DebtRecord,
   repayments: DebtRepayment[],
-  asOfDate: string = new Date().toISOString().split('T')[0]
+  asOfDate: string = format(new Date(), 'yyyy-MM-dd')
 ): { nextDueDate?: string; daysOverdue?: number } => {
-  const startDate = new Date(debt.start_date);
-  const currentDate = new Date(asOfDate);
+  const startDate = parseLocalDate(debt.start_date);
+  const currentDate = parseLocalDate(asOfDate);
+  if (isNaN(startDate.getTime()) || isNaN(currentDate.getTime())) {
+    return {};
+  }
   
   // Get the most recent payment date
   const sortedPayments = [...repayments].sort((a, b) => 
-    new Date(b.payment_date).getTime() - new Date(a.payment_date).getTime()
+    parseLocalDate(b.payment_date).getTime() - parseLocalDate(a.payment_date).getTime()
   );
   
   let lastPaymentDate = startDate;
   if (sortedPayments.length > 0) {
-    lastPaymentDate = new Date(sortedPayments[0].payment_date);
+    const parsedLast = parseLocalDate(sortedPayments[0].payment_date);
+    if (!isNaN(parsedLast.getTime())) {
+      lastPaymentDate = parsedLast;
+    }
   }
   
   let nextDueDate: Date;
@@ -181,7 +204,7 @@ export const calculateNextDueDate = (
   const daysOverdue = Math.floor((currentDate.getTime() - nextDueDate.getTime()) / (1000 * 60 * 60 * 24));
   
   return {
-    nextDueDate: nextDueDate.toISOString().split('T')[0],
+    nextDueDate: format(nextDueDate, 'yyyy-MM-dd'),
     daysOverdue: daysOverdue > 0 ? daysOverdue : undefined
   };
 };
@@ -222,13 +245,16 @@ export const calculatePayoffProjection = (
   let totalInterestPaid = 0;
   let monthsToPayoff = 0;
   const maxMonths = 360; // 30 years max to prevent infinite loops
+  const monthlyInterestRate = debt.interest_rate / 12 / 100;
   
   while (projectedBalance > 0 && monthsToPayoff < maxMonths) {
     monthsToPayoff++;
     
     // Calculate interest for this month
-    const monthlyInterestRate = debt.interest_rate / 12 / 100;
     const interestForMonth = projectedBalance * monthlyInterestRate;
+    if (monthlyPayment <= interestForMonth) {
+      return undefined;
+    }
     
     // Apply payment
     const principalPayment = Math.min(monthlyPayment - interestForMonth, projectedBalance);
@@ -236,13 +262,15 @@ export const calculatePayoffProjection = (
     projectedBalance -= principalPayment;
   }
   
-  const projectedPayoffDate = new Date(asOfDate);
+  const baseDate = parseLocalDate(asOfDate);
+  const projectedPayoffDate = isNaN(baseDate.getTime()) ? new Date() : new Date(baseDate);
   projectedPayoffDate.setMonth(projectedPayoffDate.getMonth() + monthsToPayoff);
   
+  const roundedInterest = roundToDecimal(totalInterestPaid);
   return {
-    projectedPayoffDate: projectedPayoffDate.toISOString().split('T')[0],
-    totalInterestToBePaid: totalInterestPaid,
-    totalAmountToBePaid: currentBalance + totalInterestPaid
+    projectedPayoffDate: format(projectedPayoffDate, 'yyyy-MM-dd'),
+    totalInterestToBePaid: roundedInterest,
+    totalAmountToBePaid: roundToDecimal(currentBalance + roundedInterest)
   };
 };
 
@@ -299,7 +327,7 @@ export const calculateDebtSummary = (debts: DebtRecord[], repayments: DebtRepaym
 
 export const analyzePaymentHistory = (debt: DebtRecord, repayments: DebtRepayment[]) => {
   const sortedRepayments = [...repayments].sort((a, b) => 
-    new Date(a.payment_date).getTime() - new Date(b.payment_date).getTime()
+    parseLocalDate(a.payment_date).getTime() - parseLocalDate(b.payment_date).getTime()
   );
   
   const balanceHistory: { date: string; balance: number; payment: number }[] = [];

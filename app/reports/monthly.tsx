@@ -11,6 +11,7 @@ import { PieChart } from 'react-native-gifted-charts';
 import { CustomLineChart } from '../../components/reports/CustomBarChart';
 import { format, eachDayOfInterval, parseISO } from 'date-fns';
 import { Colors, Typography, Layout } from '../../constants/Theme';
+import { useTheme } from '../../context/ThemeContext';
 import {
   fetchPeriodData, computeMetrics, generateInsights, computeSpendingPersonality,
   computeReportCard, computeFinancialHealthScore,
@@ -25,12 +26,14 @@ import { FinancialScoreCard } from '../../components/reports/FinancialScoreCard'
 import { CashFlowWaterfall } from '../../components/reports/CashFlowWaterfall';
 import { formatCurrency } from '../../utils/currency';
 import { safeDivide } from '../../utils/mathUtils';
+import { parseDate } from '../../utils/dateUtils';
 import { getDatabase, initDatabase } from '../../services/database';
 
 
 export default function ReportsMonthlyScreen() {
+  const { colors, isDark } = useTheme();
   const params = useLocalSearchParams<{ date?: string }>();
-  const initialDate = params.date ? new Date(params.date) : new Date();
+  const initialDate = (params.date ? parseDate(params.date) : null) ?? new Date();
 
   const [periodType, setPeriodType] = useState<PeriodType>('monthly');
   const [currentDate, setCurrentDate] = useState(initialDate);
@@ -61,7 +64,7 @@ export default function ReportsMonthlyScreen() {
       const cInc: { value: number }[] = [];
 
       for (const day of days) {
-        const dateStr = day.toISOString().split('T')[0];
+        const dateStr = format(day, 'yyyy-MM-dd');
         const agg = data.dailyAggregates.find(a => a.date === dateStr);
         cumulExp += agg?.expense ?? 0;
         cumulInc += agg?.income ?? 0;
@@ -107,9 +110,9 @@ export default function ReportsMonthlyScreen() {
 
   if (loading) {
     return (
-      <SafeAreaView style={styles.container} edges={['top']}>
+      <SafeAreaView style={[styles.container, { backgroundColor: colors.gray[50] }]} edges={['top']}>
         <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
-          <ActivityIndicator size="large" color={Colors.primary[500]} />
+          <ActivityIndicator size="large" color={colors.primary[500]} />
         </View>
       </SafeAreaView>
     );
@@ -129,7 +132,7 @@ export default function ReportsMonthlyScreen() {
 
   const gradeColor = (score: number) => {
     if (score >= 80) return Colors.success[600];
-    if (score >= 65) return Colors.primary[600];
+    if (score >= 65) return colors.primary[600];
     if (score >= 50) return Colors.warning[600];
     return Colors.danger[600];
   };
@@ -137,14 +140,14 @@ export default function ReportsMonthlyScreen() {
   const performanceEmoji = (metrics?.savingsRate ?? 0) >= 30 ? '🌟' : (metrics?.savingsRate ?? 0) >= 10 ? '✅' : (metrics?.savingsRate ?? 0) >= 0 ? '⚠️' : '🚨';
 
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
-      <StatusBar barStyle="dark-content" backgroundColor="transparent" translucent />
+    <SafeAreaView style={[styles.container, { backgroundColor: colors.gray[50] }]} edges={['top']}>
+      <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} backgroundColor="transparent" translucent />
 
       <View style={styles.topNav}>
         <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
-          <ArrowLeft size={22} color={Colors.gray[800]} />
+          <ArrowLeft size={22} color={colors.gray[800]} />
         </TouchableOpacity>
-        <Text style={styles.navTitle}>Monthly Report</Text>
+        <Text style={[styles.navTitle, { color: colors.gray[900] }]}>Monthly Report</Text>
         <View style={{ width: 38 }} />
       </View>
 
@@ -190,12 +193,10 @@ export default function ReportsMonthlyScreen() {
               <View key={tile.label} style={styles.heroTile}>
                 <Text style={styles.heroTileLabel}>{tile.label}</Text>
                 <Text style={styles.heroTileValue} numberOfLines={1}>{tile.value}</Text>
-                {tile.change !== null && tile.change !== undefined && (
-                  metrics && metrics.expenseChange !== 0 && (
-                    <Text style={styles.heroChangeText} adjustsFontSizeToFit numberOfLines={1}>
-                      {metrics.expenseChange > 0 ? '▲' : '▼'} {Math.abs(metrics.expenseChange).toFixed(0)}% vs last month
-                    </Text>
-                  )
+                {tile.change !== null && tile.change !== undefined && tile.change !== 0 && (
+                  <Text style={styles.heroChangeText} adjustsFontSizeToFit numberOfLines={1}>
+                    {tile.change > 0 ? '▲' : '▼'} {Math.abs(tile.change).toFixed(0)}% vs last month
+                  </Text>
                 )}
               </View>
             ))}
@@ -215,11 +216,11 @@ export default function ReportsMonthlyScreen() {
             <View style={styles.legendRow}>
               <View style={styles.legendItem}>
                 <View style={[styles.legendDot, { backgroundColor: Colors.danger[500] }]} />
-                <Text style={styles.legendText}>Cumulative Expense</Text>
+                <Text style={[styles.legendText, { color: colors.gray[600] }]}>Cumulative Expense</Text>
               </View>
               <View style={styles.legendItem}>
                 <View style={[styles.legendDot, { backgroundColor: Colors.success[500] }]} />
-                <Text style={styles.legendText}>Cumulative Income</Text>
+                <Text style={[styles.legendText, { color: colors.gray[600] }]}>Cumulative Income</Text>
               </View>
             </View>
           </ReportCard>
@@ -234,27 +235,28 @@ export default function ReportsMonthlyScreen() {
                 donut
                 radius={90}
                 innerRadius={50}
+                innerCircleColor={colors.white}
                 focusOnPress
                 centerLabelComponent={() => (
                   <View style={{ alignItems: 'center' }}>
-                    <Text style={styles.donutCenter}>{formatCurrency(metrics?.totalExpense ?? 0)}</Text>
-                    <Text style={styles.donutSub}>Total</Text>
+                    <Text style={[styles.donutCenter, { color: colors.gray[900] }]}>{formatCurrency(metrics?.totalExpense ?? 0)}</Text>
+                    <Text style={[styles.donutSub, { color: colors.gray[400] }]}>Total</Text>
                   </View>
                 )}
               />
             </View>
             {/* Category Comparison Table */}
-            <View style={styles.catTableHeader}>
-              <Text style={[styles.catTableHead, { flex: 2 }]}>Category</Text>
-              <Text style={styles.catTableHead}>This Month</Text>
-              <Text style={styles.catTableHead}>Change</Text>
+            <View style={[styles.catTableHeader, { borderBottomColor: colors.gray[200] }]}>
+              <Text style={[styles.catTableHead, { flex: 2, color: colors.gray[400] }]}>Category</Text>
+              <Text style={[styles.catTableHead, { color: colors.gray[400] }]}>This Month</Text>
+              <Text style={[styles.catTableHead, { color: colors.gray[400] }]}>Change</Text>
             </View>
             {periodData?.categoryBreakdown.slice(0, 8).map(cat => (
-              <View key={cat.name} style={styles.catTableRow}>
+              <View key={cat.name} style={[styles.catTableRow, { borderBottomColor: colors.gray[100] }]}>
                 <View style={[styles.catDot, { backgroundColor: getCategoryColor(cat.name) }]} />
-                <Text style={[styles.catTableCell, { flex: 2 }]} numberOfLines={1}>{cat.name}</Text>
-                <Text style={styles.catTableCell}>{formatCurrency(Math.round(cat.total))}</Text>
-                <Text style={[styles.catTableCell, { color: Colors.gray[500] }]}>—</Text>
+                <Text style={[styles.catTableCell, { flex: 2, color: colors.gray[800] }]} numberOfLines={1}>{cat.name}</Text>
+                <Text style={[styles.catTableCell, { color: colors.gray[800] }]}>{formatCurrency(Math.round(cat.total))}</Text>
+                <Text style={[styles.catTableCell, { color: colors.gray[500] }]}>—</Text>
               </View>
             ))}
           </ReportCard>
@@ -267,17 +269,17 @@ export default function ReportsMonthlyScreen() {
               const pct = safeDivide(b.spent, b.budget, 0) * 100;
               const isOver = b.spent > b.budget;
               const status = pct < 70 ? 'Under Budget ✅' : pct < 90 ? 'On Track 👍' : pct < 100 ? 'Near Limit ⚠️' : 'Exceeded 🔴';
-              const barColor = pct < 70 ? Colors.success[500] : pct < 90 ? Colors.primary[500] : pct < 100 ? Colors.warning[500] : Colors.danger[500];
+              const barColor = pct < 70 ? Colors.success[500] : pct < 90 ? colors.primary[500] : pct < 100 ? Colors.warning[500] : Colors.danger[500];
               return (
                 <View key={b.category} style={styles.budgetRow}>
-                  <Text style={styles.budgetCat} numberOfLines={1}>{b.category}</Text>
-                  <View style={styles.budgetBarWrapper}>
+                  <Text style={[styles.budgetCat, { color: colors.gray[800] }]} numberOfLines={1}>{b.category}</Text>
+                  <View style={[styles.budgetBarWrapper, { backgroundColor: colors.gray[100] }]}>
                     <View style={[styles.budgetBarFill, { width: `${Math.min(pct, 100)}%`, backgroundColor: barColor }]} />
                     {isOver && <View style={[styles.budgetOverFill, { left: '100%', backgroundColor: Colors.danger[500] }]} />}
                   </View>
                   <View style={styles.budgetAmounts}>
-                    <Text style={styles.budgetSpent}>{formatCurrency(Math.round(b.spent))}</Text>
-                    <Text style={styles.budgetOf}>/{formatCurrency(b.budget)}</Text>
+                    <Text style={[styles.budgetSpent, { color: colors.gray[900] }]}>{formatCurrency(Math.round(b.spent))}</Text>
+                    <Text style={[styles.budgetOf, { color: colors.gray[400] }]}>/{formatCurrency(b.budget)}</Text>
                   </View>
                   <Text style={[styles.budgetStatus, { color: barColor }]}>{status}</Text>
                 </View>
@@ -293,14 +295,14 @@ export default function ReportsMonthlyScreen() {
             income={metrics?.totalIncome ?? 0}
             expense={metrics?.totalExpense ?? 0}
           />
-          <View style={styles.breakdownTable}>
+          <View style={[styles.breakdownTable, { borderTopColor: colors.gray[100] }]}>
             {[
-              { label: '+ Income', value: formatCurrency(metrics?.totalIncome ?? 0), color: Colors.success[600] },
-              { label: '- Expenses', value: formatCurrency(metrics?.totalExpense ?? 0), color: Colors.danger[600] },
-              { label: '= Net', value: formatCurrency(Math.abs(metrics?.netSavings ?? 0)), color: isPositive ? Colors.success[600] : Colors.danger[600] },
+              { label: '+ Income', value: formatCurrency(metrics?.totalIncome ?? 0), color: isDark ? colors.success[400] : Colors.success[600] },
+              { label: '- Expenses', value: formatCurrency(metrics?.totalExpense ?? 0), color: isDark ? colors.danger[400] : Colors.danger[600] },
+              { label: '= Net', value: formatCurrency(Math.abs(metrics?.netSavings ?? 0)), color: isPositive ? (isDark ? colors.success[400] : Colors.success[600]) : (isDark ? colors.danger[400] : Colors.danger[600]) },
             ].map(row => (
-              <View key={row.label} style={styles.breakdownRow}>
-                <Text style={styles.breakdownLabel}>{row.label}</Text>
+              <View key={row.label} style={[styles.breakdownRow, { borderBottomColor: colors.gray[100] }]}>
+                <Text style={[styles.breakdownLabel, { color: colors.gray[700] }]}>{row.label}</Text>
                 <Text style={[styles.breakdownValue, { color: row.color }]}>{row.value}</Text>
               </View>
             ))}
@@ -313,13 +315,13 @@ export default function ReportsMonthlyScreen() {
             <View style={styles.personalityCard}>
               <Text style={styles.personalityEmoji}>{personality.emoji}</Text>
               <Text style={[styles.personalityProfile, { color: personality.color }]}>{personality.profile}</Text>
-              <Text style={styles.personalityDesc}>{personality.description}</Text>
+              <Text style={[styles.personalityDesc, { color: colors.gray[600] }]}>{personality.description}</Text>
 
-              <View style={styles.personalityTips}>
+              <View style={[styles.personalityTips, { backgroundColor: colors.gray[50] }]}>
                 {personality.tips.map((tip, i) => (
                   <View key={i} style={styles.tipRow}>
-                    <Text style={styles.tipBullet}>→</Text>
-                    <Text style={styles.tipText}>{tip}</Text>
+                    <Text style={[styles.tipBullet, { color: colors.primary[600] }]}>→</Text>
+                    <Text style={[styles.tipText, { color: colors.gray[700] }]}>{tip}</Text>
                   </View>
                 ))}
               </View>
@@ -367,13 +369,13 @@ export default function ReportsMonthlyScreen() {
           {reportCard.map((row, i) => {
             const color = gradeColor(row.score);
             return (
-              <View key={row.category} style={[styles.gradeRow, i < reportCard.length - 1 && styles.gradeRowBorder]}>
-                <Text style={styles.gradeCategory}>{row.category}</Text>
+              <View key={row.category} style={[styles.gradeRow, i < reportCard.length - 1 && [styles.gradeRowBorder, { borderBottomColor: colors.gray[100] }]]}>
+                <Text style={[styles.gradeCategory, { color: colors.gray[800] }]}>{row.category}</Text>
                 <View style={styles.gradeScoreWrapper}>
-                  <View style={styles.scoreBar}>
+                  <View style={[styles.scoreBar, { backgroundColor: colors.gray[100] }]}>
                     <View style={[styles.scoreBarFill, { width: `${row.score}%`, backgroundColor: color }]} />
                   </View>
-                  <Text style={styles.scoreNum}>{row.score}/100</Text>
+                  <Text style={[styles.scoreNum, { color: colors.gray[500] }]}>{row.score}/100</Text>
                 </View>
                 <View style={[styles.gradeBadge, { backgroundColor: color + '20', borderColor: color }]}>
                   <Text style={[styles.gradeText, { color }]}>{row.grade}</Text>

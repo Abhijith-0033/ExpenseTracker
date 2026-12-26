@@ -2,13 +2,15 @@ import * as Notifications from 'expo-notifications';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
 import { getDatabase } from '../database';
-import { format, addDays, setHours, setMinutes, differenceInDays, parseISO } from 'date-fns';
+import { format, setHours, setMinutes, subDays, startOfDay, differenceInCalendarDays } from 'date-fns';
+import { parseDate } from '../../utils/dateUtils';
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // NOTIFICATION ID SYSTEM
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 export const NOTIFICATION_IDS = {
+  DAILY_SPEND_ALERT: 'daily_spend_alert',
   DAILY_EXPENSE_REMINDER: 'daily_expense_reminder',
   DAILY_EXPENSE_REPORT: 'daily_expense_report',
   BILL_PREFIX: 'bill_',
@@ -28,6 +30,10 @@ export const NOTIFICATION_IDS = {
   SCHED_REJECTED_PREFIX: 'sched_rejected_',
   SCHED_TRIGGER_PREFIX: 'sched_trigger_',
   UPCOMING_BILL_PREFIX: 'ubill_',
+  SALARY_CREDITED_PREFIX: 'salary_credited_',
+  SALARY_PENDING_PREFIX: 'salary_pending_',
+  SALARY_SWEEP_PREFIX: 'salary_sweep_',
+  SIP_DUE_PREFIX: 'sip_due_',
 };
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -36,6 +42,8 @@ export const NOTIFICATION_IDS = {
 
 export const SETTINGS_KEYS = {
   NOTIF_MASTER_ENABLED: 'notif_master_enabled',
+  NOTIF_DAILY_SPEND: 'notif_daily_spend',
+  NOTIF_DAILY_SPEND_TIME: 'notif_daily_spend_time',
   NOTIF_DAILY_REMINDER: 'notif_daily_reminder',
   NOTIF_DAILY_REPORT: 'notif_daily_report',
   NOTIF_DAILY_REMINDER_TIME: 'notif_daily_reminder_time',
@@ -53,6 +61,8 @@ export const SETTINGS_KEYS = {
   NOTIF_TELEGRAM: 'notif_telegram',
   NOTIF_SCHED_AUTO_CONFIRM: 'notif_sched_auto_confirm',
   NOTIF_SCHED_APPROVAL: 'notif_sched_approval',
+  NOTIF_SALARY_ALERTS: 'notif_salary_alerts',
+  NOTIF_SIP_REMINDERS: 'notif_sip_reminders',
   NOTIF_UPCOMING_BILLS_TIME: 'notif_upcoming_bills_time',
   NOTIF_RECURRING_TIME: 'notif_recurring_time',
   NOTIF_DEBT_REMINDERS_TIME: 'notif_debt_reminders_time',
@@ -270,6 +280,22 @@ export const setupNotificationCategories = async (): Promise<void> => {
       { identifier: 'SNOOZE_1H', buttonTitle: '⏰ Snooze 1 Hour', options: { opensAppToForeground: false } },
     ]);
 
+    // SIP Due Approval Actions (v4.2.0)
+    await Notifications.setNotificationCategoryAsync('SIP_DUE_ACTIONS', [
+      { identifier: 'SIP_APPROVE_FETCH', buttonTitle: '📈 Fetch NAV & Log', options: { opensAppToForeground: true } },
+      { identifier: 'SIP_APPROVE_OFFLINE', buttonTitle: '✅ Log (Units Later)', options: { opensAppToForeground: false } },
+      { identifier: 'SIP_SKIP', buttonTitle: '⏭️ Skip Cycle', options: { opensAppToForeground: false } },
+    ]);
+
+    // Salary Hub Actions (v4.2.0)
+    await Notifications.setNotificationCategoryAsync('SALARY_ALLOCATION_ACTIONS', [
+      { identifier: 'SALARY_OPEN_WIZARD', buttonTitle: '💼 Allocate Now', options: { opensAppToForeground: true } },
+    ]);
+
+    await Notifications.setNotificationCategoryAsync('SALARY_SWEEP_ACTIONS', [
+      { identifier: 'SALARY_OPEN_SWEEP', buttonTitle: '🐷 Sweep Surplus', options: { opensAppToForeground: true } },
+    ]);
+
   } catch (error) {
     console.warn('Failed to setup notification categories:', error);
   }
@@ -288,7 +314,7 @@ const formatCurrency = (amount: number): string => {
 };
 
 const getTodayString = (): string => {
-  return new Date().toISOString().split('T')[0];
+  return format(new Date(), 'yyyy-MM-dd');
 };
 
 const getDayOfWeekMessage = (): string => {
@@ -299,6 +325,85 @@ const getDayOfWeekMessage = (): string => {
     case 0:
     case 6: return "Weekend spending? Don't forget to track it!";
     default: return "Take 30 seconds to log today's expenses.";
+  }
+};
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// DAILY SPEND ALLOWANCE NOTIFICATION
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+export const scheduleDailySpendNotification = async (): Promise<void> => {
+  try {
+    const hasPermission = await checkAndRequestPermission();
+    if (!hasPermission) return;
+
+    const [masterEnabled, dailySpendEnabled, dailySpendTime] = await Promise.all([
+      AsyncStorage.getItem(SETTINGS_KEYS.NOTIF_MASTER_ENABLED),
+      AsyncStorage.getItem(SETTINGS_KEYS.NOTIF_DAILY_SPEND),
+      AsyncStorage.getItem(SETTINGS_KEYS.NOTIF_DAILY_SPEND_TIME),
+    ]);
+
+    await Notifications.cancelScheduledNotificationAsync(NOTIFICATION_IDS.DAILY_SPEND_ALERT).catch(() => {});
+
+    if (masterEnabled === 'false' || dailySpendEnabled === 'false') {
+      return;
+    }
+
+    const timeStr = dailySpendTime || '09:00';
+    const [hourRaw, minuteRaw] = timeStr.split(':').map(Number);
+    const hour = Number.isFinite(hourRaw) ? hourRaw : 9;
+    const minute = Number.isFinite(minuteRaw) ? minuteRaw : 0;
+
+    const { getCurrentCycleSnapshot } = await import('../salary/salaryEngine');
+    const snapshot = await getCurrentCycleSnapshot().catch(() => null);
+
+    if (!snapshot?.profile?.is_setup_complete || !snapshot.dailyAllowance) {
+      return;
+    }
+
+    const da = snapshot.dailyAllowance;
+    const pocketLabel = da.bucketLabels.length > 0 ? da.bucketLabels.join(' + ') : 'Lifestyle';
+    const daysLeft = snapshot.cycleRange.daysRemaining;
+
+    let title = `💸 You can spend ${formatCurrency(Math.max(0, da.dailyLimitToday))} today`;
+    let body = `From your ${pocketLabel} pocket (${formatCurrency(da.remainingCycle)} left · ${daysLeft}d until payday). Spend mindfully!`;
+
+    if (da.isOverCycle) {
+      title = `⚠️ ${pocketLabel} Budget Reached`;
+      body = `You've exceeded your ${pocketLabel} plan by ${formatCurrency(da.overCycleAmount)}. Try pausing non-essential spends today.`;
+    } else if (da.isOverToday) {
+      title = `⚠️ Daily Limit Reached`;
+      body = `You've spent ${formatCurrency(da.spentToday)} of your ${formatCurrency(da.dailyLimitToday)} ${pocketLabel} limit today. Pocket left: ${formatCurrency(da.remainingCycle)}.`;
+    } else if (da.spentToday > 0) {
+      title = `💸 ${formatCurrency(da.leftToday)} left to spend today`;
+      body = `Daily limit: ${formatCurrency(da.dailyLimitToday)} · Spent ${formatCurrency(da.spentToday)} today · ${formatCurrency(da.remainingCycle)} left in ${pocketLabel}.`;
+    }
+
+    await Notifications.scheduleNotificationAsync({
+      identifier: NOTIFICATION_IDS.DAILY_SPEND_ALERT,
+      content: {
+        title,
+        body,
+        sound: true,
+        data: {
+          type: 'daily_spend',
+          screen: '/salary-hub',
+          date: getTodayString(),
+          dailyLimitToday: da.dailyLimitToday,
+          leftToday: da.leftToday,
+          remainingCycle: da.remainingCycle,
+        },
+        categoryIdentifier: 'DAILY_REMINDER_ACTIONS',
+      },
+      trigger: {
+        type: Notifications.SchedulableTriggerInputTypes.DAILY,
+        hour,
+        minute,
+        channelId: 'daily-reports',
+      },
+    });
+  } catch (error) {
+    console.warn('Error scheduling daily spend notification:', error);
   }
 };
 
@@ -391,6 +496,12 @@ export const updateDailyReportContent = async (): Promise<void> => {
     const hasPermission = await checkAndRequestPermission();
     if (!hasPermission) return;
 
+    const masterEnabled = await AsyncStorage.getItem(SETTINGS_KEYS.NOTIF_MASTER_ENABLED);
+    const reportEnabled = await AsyncStorage.getItem(SETTINGS_KEYS.NOTIF_DAILY_REPORT);
+    if (masterEnabled === 'false' || reportEnabled === 'false') {
+      return;
+    }
+
     const scheduled = await Notifications.getAllScheduledNotificationsAsync();
     const reportNotification = scheduled.find(n => n.identifier === NOTIFICATION_IDS.DAILY_EXPENSE_REPORT);
     
@@ -401,26 +512,34 @@ export const updateDailyReportContent = async (): Promise<void> => {
 
     const today = getTodayString();
     
-    // Get today's transactions
-    const transactions = await db.getAllAsync<{ amount: number; type: string; category: string }>(
-      'SELECT amount, type, category FROM transactions WHERE date = ?',
+    // Get today's transactions (supports both YYYY-MM-DD and full ISO datetime strings)
+    const transactions = await db.getAllAsync<{ amount: number; type: string | null; category: string }>(
+      'SELECT amount, type, category FROM transactions WHERE substr(date, 1, 10) = ?',
       [today]
     );
 
     if (transactions.length === 0) {
-      // No transactions today, cancel report
-      await Notifications.cancelScheduledNotificationAsync(NOTIFICATION_IDS.DAILY_EXPENSE_REPORT);
+      // Keep the repeating DAILY trigger intact for tomorrow; reset placeholder body if needed
       return;
     }
 
     // Calculate totals
-    const totalExpense = transactions.filter(t => t.type === 'expense').reduce((sum, t) => sum + t.amount, 0);
-    const totalIncome = transactions.filter(t => t.type === 'income').reduce((sum, t) => sum + t.amount, 0);
+    const isIncomeTx = (t: { type: string | null; category: string }) =>
+      t.type === 'income' || t.category === 'Income';
+    const isExpenseTx = (t: { type: string | null; category: string }) =>
+      !isIncomeTx(t) &&
+      t.category !== 'Transfer' &&
+      t.category !== 'Debt/Credit' &&
+      t.type !== 'transfer' &&
+      t.type !== 'debt';
+
+    const totalExpense = transactions.filter(isExpenseTx).reduce((sum, t) => sum + t.amount, 0);
+    const totalIncome = transactions.filter(isIncomeTx).reduce((sum, t) => sum + t.amount, 0);
     const transactionCount = transactions.length;
 
     // Get top category
     const categoryTotals = transactions.reduce((acc, t) => {
-      if (t.type === 'expense') {
+      if (isExpenseTx(t)) {
         acc[t.category] = (acc[t.category] || 0) + t.amount;
       }
       return acc;
@@ -433,16 +552,21 @@ export const updateDailyReportContent = async (): Promise<void> => {
     // Get month totals
     const currentMonth = today.substring(0, 7);
     const monthExpenses = await db.getFirstAsync<{ total: number }>(
-      'SELECT COALESCE(SUM(amount), 0) as total FROM transactions WHERE date LIKE ? AND type = ?',
-      [`${currentMonth}-%`, 'expense']
+      `SELECT COALESCE(SUM(amount), 0) as total
+       FROM transactions
+       WHERE substr(date, 1, 7) = ?
+         AND category != 'Income'
+         AND category != 'Transfer'
+         AND category != 'Debt/Credit'`,
+      [currentMonth]
     );
 
-    // Get total balance
+    // Get total balance (exclude system accounts)
     const balance = await db.getFirstAsync<{ total: number }>(
-      'SELECT COALESCE(SUM(balance), 0) as total FROM accounts'
+      "SELECT COALESCE(SUM(balance), 0) as total FROM accounts WHERE type != 'meta_categories' AND COALESCE(is_system, 0) = 0"
     );
 
-    // Update notification content
+    // Update notification content while preserving the repeating DAILY trigger
     const shortBody = `Spent ${formatCurrency(totalExpense)} · Earned ${formatCurrency(totalIncome)} · ${transactionCount} transactions`;
     const fullBody = `💸 Expenses Today:   ${formatCurrency(totalExpense)}
 💰 Income Today:     ${formatCurrency(totalIncome)}
@@ -450,16 +574,10 @@ export const updateDailyReportContent = async (): Promise<void> => {
 📈 Month so far:     ${formatCurrency(monthExpenses?.total || 0)}
 💼 Total Balance:    ${formatCurrency(balance?.total || 0)}`;
 
-    // Cancel and reschedule with updated content
     await Notifications.cancelScheduledNotificationAsync(NOTIFICATION_IDS.DAILY_EXPENSE_REPORT);
     
     const reportTime = await AsyncStorage.getItem(SETTINGS_KEYS.NOTIF_DAILY_REPORT_TIME) || '22:00';
     const [hour, minute] = reportTime.split(':').map(Number);
-    const now = new Date();
-    const scheduledTime = setMinutes(setHours(now, hour), minute);
-    
-    // If scheduled time has passed, schedule for tomorrow
-    const triggerTime = scheduledTime > now ? scheduledTime : setMinutes(setHours(addDays(now, 1), hour), minute);
 
     await Notifications.scheduleNotificationAsync({
       identifier: NOTIFICATION_IDS.DAILY_EXPENSE_REPORT,
@@ -482,8 +600,9 @@ export const updateDailyReportContent = async (): Promise<void> => {
         categoryIdentifier: 'DAILY_REPORT_ACTIONS',
       },
       trigger: {
-        type: Notifications.SchedulableTriggerInputTypes.DATE,
-        date: triggerTime,
+        type: Notifications.SchedulableTriggerInputTypes.DAILY,
+        hour,
+        minute,
       },
     });
   } catch (error) {
@@ -550,12 +669,14 @@ export const scheduleDebtNotifications = async (debtId: number): Promise<void> =
   
   const balanceResult = calculateCurrentBalance(debt, repayments);
   const currentBalance = balanceResult.currentBalance;
-  const nextDueDate = calculateNextDueDate(debt, repayments);
+  const dueInfo = calculateNextDueDate(debt, repayments);
 
+  if (!dueInfo?.nextDueDate) return;
+  const nextDueDate = parseDate(dueInfo.nextDueDate);
   if (!nextDueDate) return;
 
-  const today = new Date();
-  const daysUntilDue = differenceInDays(nextDueDate, today);
+  const now = new Date();
+  const daysUntilDue = differenceInCalendarDays(nextDueDate, startOfDay(now));
 
   const overdueTimeStr = await AsyncStorage.getItem(SETTINGS_KEYS.NOTIF_DEBT_OVERDUE_TIME);
   const [overdueHour, overdueMinute] = (overdueTimeStr || '09:00').split(':').map(Number);
@@ -566,7 +687,7 @@ export const scheduleDebtNotifications = async (debtId: number): Promise<void> =
   // Overdue notification
   if (daysUntilDue < 0 && overdueEnabled !== 'false') {
     const daysOverdue = Math.abs(daysUntilDue);
-    const title = debt.direction === 'borrowed' ? "🚨 Overdue Payment" : "🚨 Overdue Payment";
+    const title = "🚨 Overdue Payment";
     const body = debt.direction === 'borrowed'
       ? `You owe ${formatCurrency(currentBalance)} to ${debt.name}. Payment was due ${daysOverdue} days ago.`
       : `${debt.name} owes you ${formatCurrency(currentBalance)}. Payment was due ${daysOverdue} days ago.`;
@@ -595,91 +716,63 @@ export const scheduleDebtNotifications = async (debtId: number): Promise<void> =
       });
   }
 
-  // Due soon notifications
+  // Due soon notifications: schedule advance reminders at subDays(nextDueDate, offset)
   if (remindersEnabled !== 'false' && daysUntilDue >= 0) {
-    if (daysUntilDue === 7) {
-      await Notifications.scheduleNotificationAsync({
-        identifier: `${NOTIFICATION_IDS.DEBT_DUE_SOON_PREFIX}${debtId}_due_7`,
-        content: {
-          title: "📅 Payment Due in 7 Days",
-          body: `${formatCurrency(currentBalance)} due to ${debt.name} on ${format(nextDueDate, 'MMM dd')}`,
-          sound: true,
-          data: {
-            type: 'debt_due_soon',
-            debtId,
-            debtName: debt.name,
-            amount: currentBalance,
-            dueDate: nextDueDate,
+    const dueReminders = [
+      {
+        offset: 7,
+        suffix: 'due_7',
+        type: 'debt_due_soon',
+        title: "📅 Payment Due in 7 Days",
+        body: `${formatCurrency(currentBalance)} due to ${debt.name} on ${format(nextDueDate, 'MMM dd')}`,
+      },
+      {
+        offset: 3,
+        suffix: 'due_3',
+        type: 'debt_due_soon',
+        title: "⏰ Payment Due in 3 Days",
+        body: `${formatCurrency(currentBalance)} due to ${debt.name} on ${format(nextDueDate, 'MMM dd')}`,
+      },
+      {
+        offset: 1,
+        suffix: 'due_1',
+        type: 'debt_due_soon',
+        title: "⚠️ Payment Due Tomorrow",
+        body: `Don't forget: ${formatCurrency(currentBalance)} due to ${debt.name} tomorrow`,
+      },
+      {
+        offset: 0,
+        suffix: 'due_0',
+        type: 'debt_due_today',
+        title: "❗ Payment Due Today",
+        body: `${formatCurrency(currentBalance)} is due today for ${debt.name}`,
+      },
+    ];
+
+    for (const r of dueReminders) {
+      const triggerDate = setMinutes(setHours(subDays(nextDueDate, r.offset), hour), minute);
+      if (triggerDate > now) {
+        await Notifications.scheduleNotificationAsync({
+          identifier: `${NOTIFICATION_IDS.DEBT_DUE_SOON_PREFIX}${debtId}_${r.suffix}`,
+          content: {
+            title: r.title,
+            body: r.body,
+            sound: true,
+            data: {
+              type: r.type,
+              debtId,
+              debtName: debt.name,
+              amount: currentBalance,
+              dueDate: dueInfo.nextDueDate,
+            },
+            categoryIdentifier: 'DEBT_PAYMENT_ACTIONS',
           },
-          categoryIdentifier: 'DEBT_PAYMENT_ACTIONS',
-        },
-        trigger: {
-          type: Notifications.SchedulableTriggerInputTypes.DATE,
-          date: setMinutes(setHours(nextDueDate, hour), minute),
-        },
-      });
-    } else if (daysUntilDue === 3) {
-      await Notifications.scheduleNotificationAsync({
-        identifier: `${NOTIFICATION_IDS.DEBT_DUE_SOON_PREFIX}${debtId}_due_3`,
-        content: {
-          title: "⏰ Payment Due in 3 Days",
-          body: `${formatCurrency(currentBalance)} due to ${debt.name} on ${format(nextDueDate, 'MMM dd')}`,
-          sound: true,
-          data: {
-            type: 'debt_due_soon',
-            debtId,
-            debtName: debt.name,
-            amount: currentBalance,
-            dueDate: nextDueDate,
+          trigger: {
+            type: Notifications.SchedulableTriggerInputTypes.DATE,
+            date: triggerDate,
           },
-          categoryIdentifier: 'DEBT_PAYMENT_ACTIONS',
-        },
-        trigger: {
-          type: Notifications.SchedulableTriggerInputTypes.DATE,
-          date: setMinutes(setHours(nextDueDate, hour), minute),
-        },
-      });
-    } else if (daysUntilDue === 1) {
-      await Notifications.scheduleNotificationAsync({
-        identifier: `${NOTIFICATION_IDS.DEBT_DUE_SOON_PREFIX}${debtId}_due_1`,
-        content: {
-          title: "⚠️ Payment Due Tomorrow",
-          body: `Don't forget: ${formatCurrency(currentBalance)} due to ${debt.name} tomorrow`,
-          sound: true,
-          data: {
-            type: 'debt_due_soon',
-            debtId,
-            debtName: debt.name,
-            amount: currentBalance,
-            dueDate: nextDueDate,
-          },
-          categoryIdentifier: 'DEBT_PAYMENT_ACTIONS',
-        },
-        trigger: {
-          type: Notifications.SchedulableTriggerInputTypes.DATE,
-          date: setMinutes(setHours(nextDueDate, hour), minute),
-        },
-      });
-    } else if (daysUntilDue === 0) {
-      await Notifications.scheduleNotificationAsync({
-        identifier: `${NOTIFICATION_IDS.DEBT_DUE_SOON_PREFIX}${debtId}_due_0`,
-        content: {
-          title: "❗ Payment Due Today",
-          body: `${formatCurrency(currentBalance)} is due today for ${debt.name}`,
-          sound: true,
-          data: {
-            type: 'debt_due_today',
-            debtId,
-            debtName: debt.name,
-            amount: currentBalance,
-          },
-          categoryIdentifier: 'DEBT_PAYMENT_ACTIONS',
-        },
-        trigger: {
-          type: Notifications.SchedulableTriggerInputTypes.DATE,
-          date: setMinutes(setHours(nextDueDate, hour), minute),
-        },
-      });
+        });
+      }
     }
   }
 };
@@ -751,16 +844,18 @@ export const scheduleChitNotifications = async (chitId: number): Promise<void> =
   const customTimeStr = await AsyncStorage.getItem(SETTINGS_KEYS.NOTIF_CHIT_MONTHLY_TIME);
   const [hour, minute] = (customTimeStr || '09:00').split(':').map(Number);
 
+  const now = new Date();
+
   // Monthly payment reminders
   if (monthlyEnabled !== 'false') {
     for (const record of monthlyRecords) {
       if (record.payment_status === 'paid') continue;
 
-      const monthDate = new Date(record.month_date);
-      const today = new Date();
-      const daysUntil = differenceInDays(monthDate, today);
+      const monthDate = parseDate(record.month_date);
+      if (!monthDate) continue;
 
-      if (daysUntil === 3) {
+      const trigger3d = setMinutes(setHours(subDays(monthDate, 3), hour), minute);
+      if (trigger3d > now) {
         await Notifications.scheduleNotificationAsync({
           identifier: `${NOTIFICATION_IDS.CHIT_MONTHLY_PREFIX}${chitId}_month_${record.month_number}_3d`,
           content: {
@@ -779,10 +874,13 @@ export const scheduleChitNotifications = async (chitId: number): Promise<void> =
           },
           trigger: {
             type: Notifications.SchedulableTriggerInputTypes.DATE,
-            date: setMinutes(setHours(monthDate, hour), minute),
+            date: trigger3d,
           },
         });
-      } else if (daysUntil === 1) {
+      }
+
+      const trigger1d = setMinutes(setHours(subDays(monthDate, 1), hour), minute);
+      if (trigger1d > now) {
         await Notifications.scheduleNotificationAsync({
           identifier: `${NOTIFICATION_IDS.CHIT_MONTHLY_PREFIX}${chitId}_month_${record.month_number}_1d`,
           content: {
@@ -801,10 +899,13 @@ export const scheduleChitNotifications = async (chitId: number): Promise<void> =
           },
           trigger: {
             type: Notifications.SchedulableTriggerInputTypes.DATE,
-            date: setMinutes(setHours(monthDate, hour), minute),
+            date: trigger1d,
           },
         });
-      } else if (daysUntil === 0) {
+      }
+
+      const trigger0d = setMinutes(setHours(monthDate, hour), minute);
+      if (trigger0d > now) {
         // Morning reminder
         await Notifications.scheduleNotificationAsync({
           identifier: `${NOTIFICATION_IDS.CHIT_MONTHLY_PREFIX}${chitId}_month_${record.month_number}_0d`,
@@ -824,10 +925,13 @@ export const scheduleChitNotifications = async (chitId: number): Promise<void> =
           },
           trigger: {
             type: Notifications.SchedulableTriggerInputTypes.DATE,
-            date: setMinutes(setHours(monthDate, hour), minute),
+            date: trigger0d,
           },
         });
+      }
 
+      const triggerEve = setMinutes(setHours(monthDate, 19), 0);
+      if (triggerEve > now) {
         // Evening reminder
         await Notifications.scheduleNotificationAsync({
           identifier: `${NOTIFICATION_IDS.CHIT_MONTHLY_PREFIX}${chitId}_month_${record.month_number}_eve`,
@@ -846,7 +950,7 @@ export const scheduleChitNotifications = async (chitId: number): Promise<void> =
           },
           trigger: {
             type: Notifications.SchedulableTriggerInputTypes.DATE,
-            date: setMinutes(setHours(monthDate, 19), 0),
+            date: triggerEve,
           },
         });
       }
@@ -857,9 +961,8 @@ export const scheduleChitNotifications = async (chitId: number): Promise<void> =
   if (winningEnabled !== 'false' && chitFund.my_turn_month) {
     const winningRecord = monthlyRecords.find(r => r.month_number === chitFund.my_turn_month);
     if (winningRecord) {
-      const winningDate = new Date(winningRecord.month_date);
-      const today = new Date();
-      const daysUntil = differenceInDays(winningDate, today);
+      const winningDate = parseDate(winningRecord.month_date);
+      if (!winningDate) return;
 
       // Calculate expected net amount
       const { calculateMonthlyPot, calculateWinnerNetAmount } = await import('../chitfund/ChitEngine');
@@ -868,7 +971,8 @@ export const scheduleChitNotifications = async (chitId: number): Promise<void> =
       const netReceived = netResult.netReceived;
       const monthlyPot = monthlyPotResult.grossPot;
 
-      if (daysUntil === 30) {
+      const triggerWin30 = setMinutes(setHours(subDays(winningDate, 30), hour), minute);
+      if (triggerWin30 > now) {
         await Notifications.scheduleNotificationAsync({
           identifier: `${NOTIFICATION_IDS.CHIT_WINNING_PREFIX}${chitId}_win_upcoming`,
           content: {
@@ -886,10 +990,13 @@ export const scheduleChitNotifications = async (chitId: number): Promise<void> =
           },
           trigger: {
             type: Notifications.SchedulableTriggerInputTypes.DATE,
-            date: setMinutes(setHours(winningDate, hour), minute),
+            date: triggerWin30,
           },
         });
-      } else if (daysUntil === 7) {
+      }
+
+      const triggerWin7 = setMinutes(setHours(subDays(winningDate, 7), hour), minute);
+      if (triggerWin7 > now) {
         await Notifications.scheduleNotificationAsync({
           identifier: `${NOTIFICATION_IDS.CHIT_WINNING_PREFIX}${chitId}_win_week`,
           content: {
@@ -907,10 +1014,13 @@ export const scheduleChitNotifications = async (chitId: number): Promise<void> =
           },
           trigger: {
             type: Notifications.SchedulableTriggerInputTypes.DATE,
-            date: setMinutes(setHours(winningDate, hour), minute),
+            date: triggerWin7,
           },
         });
-      } else if (daysUntil === 0) {
+      }
+
+      const triggerWin0 = setMinutes(setHours(winningDate, hour), minute);
+      if (triggerWin0 > now) {
         await Notifications.scheduleNotificationAsync({
           identifier: `${NOTIFICATION_IDS.CHIT_WINNING_PREFIX}${chitId}_win_day`,
           content: {
@@ -928,7 +1038,7 @@ export const scheduleChitNotifications = async (chitId: number): Promise<void> =
           },
           trigger: {
             type: Notifications.SchedulableTriggerInputTypes.DATE,
-            date: setMinutes(setHours(winningDate, hour), minute),
+            date: triggerWin0,
           },
         });
       }
@@ -952,7 +1062,7 @@ export const checkSavingsGoalMilestones = async (): Promise<void> => {
   const masterEnabled = await AsyncStorage.getItem(SETTINGS_KEYS.NOTIF_MASTER_ENABLED);
   const goalsEnabled = await AsyncStorage.getItem(SETTINGS_KEYS.NOTIF_SAVINGS_GOALS);
   
-  if (masterEnabled !== 'true' || goalsEnabled !== 'true') return;
+  if (masterEnabled === 'false' || goalsEnabled === 'false') return;
 
   const db = getDatabase();
   if (!db) return;
@@ -962,15 +1072,21 @@ export const checkSavingsGoalMilestones = async (): Promise<void> => {
     name: string;
     target_amount: number;
     current_amount: number;
-    target_date: string | null;
-    status: string;
+    deadline: string | null;
+    is_completed: number;
   }
 
-  const goals = await db.getAllAsync<SavingsGoal>('SELECT * FROM savings_goals WHERE status = "active"');
+  const goals = await db.getAllAsync<SavingsGoal>(
+    'SELECT id, name, target_amount, current_amount, deadline, is_completed FROM savings_goals WHERE is_completed = 0'
+  );
+
+  const now = new Date();
 
   for (const goal of goals) {
+    if (!goal.target_amount || goal.target_amount <= 0) continue;
+
     const percentage = (goal.current_amount / goal.target_amount) * 100;
-    const remaining = goal.target_amount - goal.current_amount;
+    const remaining = Math.max(0, goal.target_amount - goal.current_amount);
 
     // Check milestones
     const milestones = [
@@ -1009,7 +1125,6 @@ export const checkSavingsGoalMilestones = async (): Promise<void> => {
 
           // Trigger celebration for 100% milestone
           if (milestone.threshold === 100) {
-            // This would trigger existing celebration system
             console.log('🎉 Goal achieved! Trigger celebration for', goal.name);
           }
         }
@@ -1017,74 +1132,55 @@ export const checkSavingsGoalMilestones = async (): Promise<void> => {
     }
 
     // Deadline reminders
-    if (goal.target_date) {
-      const targetDate = new Date(goal.target_date);
-      const today = new Date();
-      const daysUntil = differenceInDays(targetDate, today);
+    if (goal.deadline) {
+      const targetDate = parseDate(goal.deadline);
+      if (!targetDate) continue;
 
-      if (daysUntil === 30) {
-        await Notifications.scheduleNotificationAsync({
-          identifier: `${NOTIFICATION_IDS.SAVINGS_GOAL_PREFIX}${goal.id}_deadline_30`,
-          content: {
-            title: "📅 Goal Deadline in 30 Days",
-            body: `${goal.name} — You need ${formatCurrency(remaining)} more in 30 days. Save ${formatCurrency(remaining / 30)}/day.`,
-            sound: true,
-            data: {
-              type: 'savings_deadline',
-              goalId: goal.id,
-              goalName: goal.name,
-              remaining,
-              daysLeft: 30,
+      const deadlineReminders = [
+        {
+          offset: 30,
+          suffix: 'deadline_30',
+          title: "📅 Goal Deadline in 30 Days",
+          body: `${goal.name} — You need ${formatCurrency(remaining)} more in 30 days. Save ${formatCurrency(remaining / 30)}/day.`,
+        },
+        {
+          offset: 7,
+          suffix: 'deadline_7',
+          title: "⚠️ Goal Deadline in 7 Days",
+          body: `${goal.name} — ${formatCurrency(remaining)} still needed. Save ${formatCurrency(remaining / 7)}/day to make it!`,
+        },
+        {
+          offset: 0,
+          suffix: 'deadline_0',
+          title: "📅 Goal Deadline Today",
+          body: `${goal.name} deadline is today. ${formatCurrency(remaining)} still remaining.`,
+        },
+      ];
+
+      for (const dr of deadlineReminders) {
+        const triggerDate = setMinutes(setHours(subDays(targetDate, dr.offset), 10), 0);
+        if (triggerDate > now) {
+          await Notifications.scheduleNotificationAsync({
+            identifier: `${NOTIFICATION_IDS.SAVINGS_GOAL_PREFIX}${goal.id}_${dr.suffix}`,
+            content: {
+              title: dr.title,
+              body: dr.body,
+              sound: true,
+              data: {
+                type: 'savings_deadline',
+                goalId: goal.id,
+                goalName: goal.name,
+                remaining,
+                daysLeft: dr.offset,
+              },
+              categoryIdentifier: 'GOAL_ACTIONS',
             },
-            categoryIdentifier: 'GOAL_ACTIONS',
-          },
-          trigger: {
-            type: Notifications.SchedulableTriggerInputTypes.DATE,
-            date: setMinutes(setHours(targetDate, 10), 0),
-          },
-        });
-      } else if (daysUntil === 7) {
-        await Notifications.scheduleNotificationAsync({
-          identifier: `${NOTIFICATION_IDS.SAVINGS_GOAL_PREFIX}${goal.id}_deadline_7`,
-          content: {
-            title: "⚠️ Goal Deadline in 7 Days",
-            body: `${goal.name} — ${formatCurrency(remaining)} still needed. Save ${formatCurrency(remaining / 7)}/day to make it!`,
-            sound: true,
-            data: {
-              type: 'savings_deadline',
-              goalId: goal.id,
-              goalName: goal.name,
-              remaining,
-              daysLeft: 7,
+            trigger: {
+              type: Notifications.SchedulableTriggerInputTypes.DATE,
+              date: triggerDate,
             },
-            categoryIdentifier: 'GOAL_ACTIONS',
-          },
-          trigger: {
-            type: Notifications.SchedulableTriggerInputTypes.DATE,
-            date: setMinutes(setHours(targetDate, 10), 0),
-          },
-        });
-      } else if (daysUntil === 0) {
-        await Notifications.scheduleNotificationAsync({
-          identifier: `${NOTIFICATION_IDS.SAVINGS_GOAL_PREFIX}${goal.id}_deadline_0`,
-          content: {
-            title: "📅 Goal Deadline Today",
-            body: `${goal.name} deadline is today. ${formatCurrency(remaining)} still remaining.`,
-            sound: true,
-            data: {
-              type: 'savings_deadline',
-              goalId: goal.id,
-              goalName: goal.name,
-              remaining,
-              daysLeft: 0,
-            },
-            categoryIdentifier: 'GOAL_ACTIONS',
-          },
-          trigger: {
-            type: Notifications.SchedulableTriggerInputTypes.DATE,
-            date: setMinutes(setHours(targetDate, 10), 0),
-          },
-        });
+          });
+        }
       }
     }
   }
@@ -1105,12 +1201,12 @@ export const checkBudgetAlerts = async (): Promise<void> => {
   const masterEnabled = await AsyncStorage.getItem(SETTINGS_KEYS.NOTIF_MASTER_ENABLED);
   const budgetEnabled = await AsyncStorage.getItem(SETTINGS_KEYS.NOTIF_BUDGET_ALERTS);
   
-  if (masterEnabled !== 'true' || budgetEnabled !== 'true') return;
+  if (masterEnabled === 'false' || budgetEnabled === 'false') return;
 
   const db = getDatabase();
   if (!db) return;
 
-  const currentMonth = new Date().toISOString().substring(0, 7);
+  const currentMonth = format(new Date(), 'yyyy-MM');
   
   interface Budget {
     id: number;
@@ -1122,14 +1218,15 @@ export const checkBudgetAlerts = async (): Promise<void> => {
   const budgets = await db.getAllAsync<Budget>(`
     SELECT 
       cb.id, cb.category, cb.amount, 
-      COALESCE(SUM(t.amount), 0) as spent
+      COALESCE(SUM(CASE WHEN t.category != 'Income' AND t.category != 'Transfer' AND t.category != 'Debt/Credit' THEN t.amount ELSE 0 END), 0) as spent
     FROM category_budgets cb
-    LEFT JOIN transactions t ON cb.category = t.category AND t.date LIKE ?
-    WHERE cb.is_active = 1
+    LEFT JOIN transactions t ON cb.category = t.category AND substr(t.date, 1, 7) = ?
+    WHERE cb.month = ? AND cb.amount > 0
     GROUP BY cb.id, cb.category, cb.amount
-  `, [`${currentMonth}-%`]);
+  `, [currentMonth, currentMonth]);
 
   for (const budget of budgets) {
+    if (!budget.amount || budget.amount <= 0) continue;
     const percentage = (budget.spent / budget.amount) * 100;
     const remaining = budget.amount - budget.spent;
     const monthKey = `${currentMonth.replace('-', '_')}`;
@@ -1228,7 +1325,7 @@ export const scheduleMonthlyBudgetReview = async (): Promise<void> => {
   const masterEnabled = await AsyncStorage.getItem(SETTINGS_KEYS.NOTIF_MASTER_ENABLED);
   const budgetEnabled = await AsyncStorage.getItem(SETTINGS_KEYS.NOTIF_BUDGET_ALERTS);
   
-  if (masterEnabled !== 'true' || budgetEnabled !== 'true') return;
+  if (masterEnabled === 'false' || budgetEnabled === 'false') return;
 
   // Schedule for 28th of each month at 10 AM
   await Notifications.scheduleNotificationAsync({
@@ -1298,6 +1395,7 @@ export const rescheduleAll = async (): Promise<void> => {
     await setupNotificationCategories();
 
     // Reschedule daily notifications
+    await scheduleDailySpendNotification();
     await scheduleDailyReminder();
     await scheduleDailyReport();
 
@@ -1336,10 +1434,37 @@ export const rescheduleAll = async (): Promise<void> => {
       } catch (e) {
         console.warn('Failed to reschedule scheduled expenses:', e);
       }
-    }
 
-    // Migrate existing notifications
-    await migrateExistingNotifications();
+      // Reschedule active upcoming bills
+      try {
+        const activeBills = await db.getAllAsync<{
+          id: number;
+          name: string;
+          amount: number;
+          due_date: string;
+          category: string | null;
+          account_id: number | null;
+        }>(
+          `SELECT id, name, amount, due_date, category, account_id
+           FROM upcoming_bills
+           WHERE status IN ('pending', 'overdue', 'snoozed')`
+        );
+        const { reschedulePaymentNotifications } = await import('../paymentNotifications');
+        for (const bill of activeBills) {
+          await reschedulePaymentNotifications({
+            id: bill.id,
+            type: 'bill',
+            name: bill.name,
+            amount: bill.amount,
+            dueDate: bill.due_date,
+            category: bill.category || 'Bills',
+            accountId: bill.account_id ?? undefined,
+          });
+        }
+      } catch (e) {
+        console.warn('Failed to reschedule upcoming bills:', e);
+      }
+    }
 
     // Reschedule growth notifications
     try {
@@ -1388,24 +1513,27 @@ export const scheduleEMINotifications = async (emiId: number): Promise<void> => 
       payment_status: string;
     }>('SELECT * FROM emi_payments WHERE emi_id = ? AND payment_status = "pending"', [emiId]);
 
-    const today = new Date();
+    const now = new Date();
+    const todayStart = startOfDay(now);
 
     const customTimeStr = await AsyncStorage.getItem(SETTINGS_KEYS.NOTIF_EMI_REMINDERS_TIME);
     const [hour, minute] = (customTimeStr || '09:00').split(':').map(Number);
 
     for (const payment of payments) {
-      const dueDate = parseISO(payment.due_date);
-      const daysUntilDue = differenceInDays(dueDate, today);
+      const dueDate = parseDate(payment.due_date);
+      if (!dueDate) continue;
+      const daysUntilDue = differenceInCalendarDays(dueDate, todayStart);
 
       // Schedule reminders at 7 days, 3 days, and 1 day before due date
       const reminderDays = [7, 3, 1];
 
       for (const days of reminderDays) {
-        if (daysUntilDue === days) {
-          const reminderDate = setMinutes(setHours(addDays(today, days), hour), minute);
-          const _notificationId = `${NOTIFICATION_IDS.EMI_PREFIX}${emiId}_${payment.month_number}_${days}d`;
+        const reminderDate = setMinutes(setHours(subDays(dueDate, days), hour), minute);
+        if (reminderDate > now) {
+          const notificationId = `${NOTIFICATION_IDS.EMI_PREFIX}${emiId}_${payment.month_number}_${days}d`;
 
           await Notifications.scheduleNotificationAsync({
+            identifier: notificationId,
             content: {
               title: `EMI Payment Due in ${days} Day${days > 1 ? 's' : ''}`,
               body: `${emiRecord.name}${emiRecord.lender_name ? ` (${emiRecord.lender_name})` : ''} - ${formatCurrency(emiRecord.emi_amount)} due on ${format(dueDate, 'MMM dd')}`,
@@ -1419,6 +1547,7 @@ export const scheduleEMINotifications = async (emiId: number): Promise<void> => 
               categoryIdentifier: 'emi-reminders',
             },
             trigger: {
+              type: Notifications.SchedulableTriggerInputTypes.DATE,
               date: reminderDate,
               channelId: 'emi-reminders',
             },
@@ -1428,50 +1557,67 @@ export const scheduleEMINotifications = async (emiId: number): Promise<void> => 
 
       // Schedule on due date
       if (daysUntilDue === 0) {
-        const _notificationId = `${NOTIFICATION_IDS.EMI_PREFIX}${emiId}_${payment.month_number}_0d`;
+        const dueTriggerDate = setMinutes(setHours(dueDate, hour), minute);
+        if (dueTriggerDate > now) {
+          const notificationId = `${NOTIFICATION_IDS.EMI_PREFIX}${emiId}_${payment.month_number}_0d`;
 
-        await Notifications.scheduleNotificationAsync({
-          content: {
-            title: `EMI Payment Due Today`,
-            body: `${emiRecord.name}${emiRecord.lender_name ? ` (${emiRecord.lender_name})` : ''} - ${formatCurrency(emiRecord.emi_amount)} is due today`,
-            data: {
-              screen: '/emi-tracker/detail',
-              itemId: emiId,
-              itemType: 'emi',
-              itemAmount: emiRecord.emi_amount,
-              itemName: emiRecord.name,
+          await Notifications.scheduleNotificationAsync({
+            identifier: notificationId,
+            content: {
+              title: `EMI Payment Due Today`,
+              body: `${emiRecord.name}${emiRecord.lender_name ? ` (${emiRecord.lender_name})` : ''} - ${formatCurrency(emiRecord.emi_amount)} is due today`,
+              data: {
+                screen: '/emi-tracker/detail',
+                itemId: emiId,
+                itemType: 'emi',
+                itemAmount: emiRecord.emi_amount,
+                itemName: emiRecord.name,
+              },
+              categoryIdentifier: 'emi-reminders',
             },
-            categoryIdentifier: 'emi-reminders',
-          },
-          trigger: {
-            date: setMinutes(setHours(today, hour), minute),
-            channelId: 'emi-reminders',
-          },
-        });
+            trigger: {
+              type: Notifications.SchedulableTriggerInputTypes.DATE,
+              date: dueTriggerDate,
+              channelId: 'emi-reminders',
+            },
+          });
+        }
       }
 
-      // Schedule overdue notification
+      // Schedule overdue notification (at most once per day)
       if (daysUntilDue < 0 && Math.abs(daysUntilDue) <= 7) {
-        const _notificationId = `${NOTIFICATION_IDS.EMI_PREFIX}${emiId}_${payment.month_number}_overdue`;
+        const todayStr = getTodayString();
+        const overdueGuardKey = `emi_overdue_notified_${emiId}_${payment.month_number}_${todayStr}`;
+        const alreadySentToday = await AsyncStorage.getItem(overdueGuardKey);
 
-        await Notifications.scheduleNotificationAsync({
-          content: {
-            title: `EMI Payment Overdue`,
-            body: `${emiRecord.name}${emiRecord.lender_name ? ` (${emiRecord.lender_name})` : ''} - ${formatCurrency(emiRecord.emi_amount)} was due on ${format(dueDate, 'MMM dd')}`,
-            data: {
-              screen: '/emi-tracker/detail',
-              itemId: emiId,
-              itemType: 'emi',
-              itemAmount: emiRecord.emi_amount,
-              itemName: emiRecord.name,
+        if (!alreadySentToday) {
+          const notificationId = `${NOTIFICATION_IDS.EMI_PREFIX}${emiId}_${payment.month_number}_overdue_${todayStr}`;
+          const overdueTriggerDate = setMinutes(setHours(now, hour), minute);
+
+          await Notifications.scheduleNotificationAsync({
+            identifier: notificationId,
+            content: {
+              title: `EMI Payment Overdue`,
+              body: `${emiRecord.name}${emiRecord.lender_name ? ` (${emiRecord.lender_name})` : ''} - ${formatCurrency(emiRecord.emi_amount)} was due on ${format(dueDate, 'MMM dd')}`,
+              data: {
+                screen: '/emi-tracker/detail',
+                itemId: emiId,
+                itemType: 'emi',
+                itemAmount: emiRecord.emi_amount,
+                itemName: emiRecord.name,
+              },
+              categoryIdentifier: 'emi-reminders',
             },
-            categoryIdentifier: 'emi-reminders',
-          },
-          trigger: {
-            date: setMinutes(setHours(today, hour), minute),
-            channelId: 'emi-reminders',
-          },
-        });
+            trigger: overdueTriggerDate > now
+              ? {
+                  type: Notifications.SchedulableTriggerInputTypes.DATE,
+                  date: overdueTriggerDate,
+                  channelId: 'emi-reminders',
+                }
+              : null,
+          });
+          await AsyncStorage.setItem(overdueGuardKey, 'true');
+        }
       }
     }
   } catch (error) {
@@ -1497,13 +1643,14 @@ export const scheduleEMIAutoPayNotification = async (
     const masterEnabled = await AsyncStorage.getItem(SETTINGS_KEYS.NOTIF_MASTER_ENABLED);
     const emiAutopayEnabled = await AsyncStorage.getItem(SETTINGS_KEYS.NOTIF_EMI_AUTOPAY);
 
-    if (masterEnabled !== 'true' || emiAutopayEnabled !== 'true') {
+    if (masterEnabled === 'false' || emiAutopayEnabled === 'false') {
       return;
     }
 
-    const _notificationId = `${NOTIFICATION_IDS.EMI_AUTOPAY_PREFIX}${emiId}_${paymentId}`;
+    const notificationId = `${NOTIFICATION_IDS.EMI_AUTOPAY_PREFIX}${emiId}_${paymentId}`;
 
     await Notifications.scheduleNotificationAsync({
+      identifier: notificationId,
       content: {
         title: 'EMI AutoPay Successful',
         body: `${emiName} - ${formatCurrency(amount)} has been automatically paid`,
@@ -1515,7 +1662,8 @@ export const scheduleEMIAutoPayNotification = async (
         categoryIdentifier: 'emi-autopay',
       },
       trigger: {
-        date: new Date(),
+        type: Notifications.SchedulableTriggerInputTypes.DATE,
+        date: new Date(Date.now() + 1000),
         channelId: 'emi-autopay',
       },
     });

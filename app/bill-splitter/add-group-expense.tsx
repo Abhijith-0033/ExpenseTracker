@@ -26,7 +26,8 @@ import {
 } from 'lucide-react-native';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { format } from 'date-fns';
-import { Colors, Layout, Typography } from '../../constants/Theme';
+import { Layout, Typography } from '../../constants/Theme';
+import { useTheme } from '../../context/ThemeContext';
 import {
   getGroupMembers,
   addExpense,
@@ -48,6 +49,8 @@ import { ConfirmActionSheet, ConfirmActionType } from '../../components/ConfirmA
 
 export default function AddGroupExpenseScreen() {
   const router = useRouter();
+  const { colors, isDark } = useTheme();
+  const styles = createStyles(colors, isDark);
   const params = useLocalSearchParams();
   const groupId = parseInt(params.groupId as string, 10);
   const expenseId = params.id ? parseInt(params.id as string, 10) : null;
@@ -122,6 +125,15 @@ export default function AddGroupExpenseScreen() {
               amountsMap[s.member_id] = s.amount.toString();
             });
             setCustomAmounts(amountsMap);
+          } else if (mode === 'shares') {
+            const weightsMap: Record<number, number> = {};
+            m.forEach(member => {
+              weightsMap[member.id] = 1;
+            });
+            exp.splits.forEach(sp => {
+              weightsMap[sp.member_id] = Math.max(1, Math.round((sp as any).share_weight || 1));
+            });
+            setShareWeights(weightsMap);
           }
         }
       } else {
@@ -325,8 +337,8 @@ export default function AddGroupExpenseScreen() {
 
   if (loading) {
     return (
-      <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color={Colors.primary[600]} />
+      <View style={[styles.loadingContainer, { backgroundColor: colors.gray[50] }]}>
+        <ActivityIndicator size="large" color={colors.primary[600]} />
       </View>
     );
   }
@@ -334,20 +346,20 @@ export default function AddGroupExpenseScreen() {
   return (
     <KeyboardAvoidingView
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      style={styles.container}
+      style={[styles.container, { backgroundColor: colors.gray[50] }]}
     >
-      <View style={styles.header}>
+      <View style={[styles.header, { backgroundColor: colors.white, borderBottomColor: colors.gray[100] }]}>
         <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
-          <ArrowLeft size={24} color={Colors.gray[900]} />
+          <ArrowLeft size={24} color={colors.gray[900]} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>{isEditing ? 'Edit Expense' : 'Add Expense'}</Text>
+        <Text style={[styles.headerTitle, { color: colors.gray[900] }]}>{isEditing ? 'Edit Expense' : 'Add Expense'}</Text>
         {isEditing ? (
           <TouchableOpacity onPress={handleDelete} style={styles.actionBtn}>
-            <Trash2 size={22} color={Colors.danger[600]} />
+            <Trash2 size={22} color={colors.danger[600]} />
           </TouchableOpacity>
         ) : (
           <TouchableOpacity onPress={() => router.back()} style={styles.actionBtn}>
-            <X size={22} color={Colors.gray[700]} />
+            <X size={22} color={colors.gray[700]} />
           </TouchableOpacity>
         )}
       </View>
@@ -355,13 +367,13 @@ export default function AddGroupExpenseScreen() {
       <ScrollView contentContainerStyle={styles.scrollContent}>
         {/* Title Input */}
         <View style={styles.mainInputContainer}>
-          <View style={styles.iconCircle}>
-            <Receipt size={24} color={Colors.primary[600]} />
+          <View style={[styles.iconCircle, { backgroundColor: isDark ? `${colors.primary[500]}22` : colors.primary[50] }]}>
+            <Receipt size={24} color={colors.primary[600]} />
           </View>
           <TextInput
-            style={styles.titleInput}
+            style={[styles.titleInput, { color: colors.gray[900] }]}
             placeholder="What was this expense for?"
-            placeholderTextColor={Colors.gray[400]}
+            placeholderTextColor={colors.gray[400]}
             value={title}
             onChangeText={handleTitleChange}
             autoFocus={!isEditing}
@@ -370,11 +382,11 @@ export default function AddGroupExpenseScreen() {
 
         {/* Amount Section */}
         <View style={styles.amountSection}>
-          <Text style={styles.currencySymbol}>₹</Text>
+          <Text style={[styles.currencySymbol, { color: colors.gray[400] }]}>₹</Text>
           <TextInput
-            style={styles.amountInput}
+            style={[styles.amountInput, { color: colors.gray[900] }]}
             placeholder="0"
-            placeholderTextColor={Colors.gray[300]}
+            placeholderTextColor={colors.gray[300]}
             keyboardType="numeric"
             value={amount}
             onChangeText={setAmount}
@@ -389,12 +401,16 @@ export default function AddGroupExpenseScreen() {
               return (
                 <TouchableOpacity
                   key={cat.id}
-                  style={[styles.catChip, isSelected && styles.catChipActive]}
+                  style={[
+                    styles.catChip,
+                    { backgroundColor: colors.white, borderColor: colors.gray[200] },
+                    isSelected && { backgroundColor: isDark ? `${colors.primary[500]}22` : colors.primary[50], borderColor: colors.primary[600] },
+                  ]}
                   onPress={() => setCategory(cat.id)}
                   activeOpacity={0.7}
                 >
                   <Text style={styles.catEmoji}>{cat.emoji}</Text>
-                  <Text style={[styles.catLabel, isSelected && styles.catLabelActive]}>
+                  <Text style={[styles.catLabel, { color: colors.gray[700] }, isSelected && { color: colors.primary[700], fontWeight: '700' }]}>
                     {cat.label}
                   </Text>
                 </TouchableOpacity>
@@ -404,25 +420,25 @@ export default function AddGroupExpenseScreen() {
         </View>
 
         {/* Paid By Section */}
-        <View style={styles.card}>
+        <View style={[styles.card, { backgroundColor: colors.white, borderColor: colors.gray[200] }]}>
           <View style={styles.payerModeHeader}>
             <View style={styles.rowLabel}>
-              <User size={18} color={Colors.gray[600]} />
-              <Text style={styles.labelText}>Paid by</Text>
+              <User size={18} color={colors.gray[600]} />
+              <Text style={[styles.labelText, { color: colors.gray[700] }]}>Paid by</Text>
             </View>
 
-            <View style={styles.payerToggleRow}>
+            <View style={[styles.payerToggleRow, { backgroundColor: colors.gray[100] }]}>
               <TouchableOpacity
-                style={[styles.modePill, !useMultiPayer && styles.modePillActive]}
+                style={[styles.modePill, !useMultiPayer && [styles.modePillActive, { backgroundColor: colors.white }]]}
                 onPress={() => setUseMultiPayer(false)}
               >
-                <Text style={[styles.modePillText, !useMultiPayer && styles.modePillTextActive]}>Single</Text>
+                <Text style={[styles.modePillText, { color: colors.gray[500] }, !useMultiPayer && { color: colors.primary[700], fontWeight: '700' }]}>Single</Text>
               </TouchableOpacity>
               <TouchableOpacity
-                style={[styles.modePill, useMultiPayer && styles.modePillActive]}
+                style={[styles.modePill, useMultiPayer && [styles.modePillActive, { backgroundColor: colors.white }]]}
                 onPress={() => setUseMultiPayer(true)}
               >
-                <Text style={[styles.modePillText, useMultiPayer && styles.modePillTextActive]}>Multiple</Text>
+                <Text style={[styles.modePillText, { color: colors.gray[500] }, useMultiPayer && { color: colors.primary[700], fontWeight: '700' }]}>Multiple</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -433,11 +449,15 @@ export default function AddGroupExpenseScreen() {
               {members.map(m => (
                 <TouchableOpacity
                   key={m.id}
-                  style={[styles.payerChip, paidBy === m.id && styles.payerChipActive]}
+                  style={[
+                    styles.payerChip,
+                    { backgroundColor: colors.gray[100], borderColor: colors.gray[200] },
+                    paidBy === m.id && { backgroundColor: colors.primary[600], borderColor: colors.primary[600] },
+                  ]}
                   onPress={() => setPaidBy(m.id)}
                   activeOpacity={0.7}
                 >
-                  <Text style={[styles.payerText, paidBy === m.id && styles.payerTextActive]}>
+                  <Text style={[styles.payerText, { color: colors.gray[700] }, paidBy === m.id && styles.payerTextActive]}>
                     {m.name}
                   </Text>
                 </TouchableOpacity>
@@ -448,13 +468,13 @@ export default function AddGroupExpenseScreen() {
             <View style={styles.multiPayerInputsList}>
               {members.map(m => (
                 <View key={`payer-${m.id}`} style={styles.multiPayerRow}>
-                  <Text style={styles.multiPayerName}>{m.name}</Text>
-                  <View style={styles.multiPayerInputBox}>
-                    <Text style={styles.currencyPrefix}>₹</Text>
+                  <Text style={[styles.multiPayerName, { color: colors.gray[900] }]}>{m.name}</Text>
+                  <View style={[styles.multiPayerInputBox, { backgroundColor: colors.gray[50], borderColor: colors.gray[200] }]}>
+                    <Text style={[styles.currencyPrefix, { color: colors.gray[500] }]}>₹</Text>
                     <TextInput
-                      style={styles.multiPayerInput}
+                      style={[styles.multiPayerInput, { color: colors.gray[900] }]}
                       placeholder="0"
-                      placeholderTextColor={Colors.gray[300]}
+                      placeholderTextColor={colors.gray[300]}
                       keyboardType="numeric"
                       value={multiPayers[m.id] || ''}
                       onChangeText={val => handleMultiPayerChange(m.id, val)}
@@ -464,23 +484,23 @@ export default function AddGroupExpenseScreen() {
               ))}
 
               <View style={styles.validationRow}>
-                <Text style={[styles.validationText, Math.abs(totalMultiPaid - parsedAmount) <= 0.05 ? styles.valid : styles.invalid]}>
+                <Text style={[styles.validationText, Math.abs(totalMultiPaid - parsedAmount) <= 0.05 ? { color: colors.success[600] } : { color: colors.danger[600] }]}>
                   Paid Total: ₹{totalMultiPaid.toFixed(2)} / ₹{parsedAmount.toFixed(2)}
                 </Text>
               </View>
             </View>
           )}
 
-          <View style={styles.divider} />
+          <View style={[styles.divider, { backgroundColor: colors.gray[100] }]} />
 
           {/* Date Picker */}
           <TouchableOpacity style={styles.dateRow} onPress={() => setShowDatePicker(true)}>
             <View style={styles.rowLabel}>
-              <CalendarIcon size={18} color={Colors.gray[600]} />
-              <Text style={styles.labelText}>Date</Text>
+              <CalendarIcon size={18} color={colors.gray[600]} />
+              <Text style={[styles.labelText, { color: colors.gray[700] }]}>Date</Text>
             </View>
-            <View style={styles.dateValue}>
-              <Text style={styles.dateText}>{format(date, 'MMM d, yyyy')}</Text>
+            <View style={[styles.dateValue, { backgroundColor: colors.gray[50] }]}>
+              <Text style={[styles.dateText, { color: colors.gray[800] }]}>{format(date, 'MMM d, yyyy')}</Text>
             </View>
           </TouchableOpacity>
           {showDatePicker && (
@@ -497,29 +517,29 @@ export default function AddGroupExpenseScreen() {
         </View>
 
         {/* Split Section */}
-        <Text style={styles.sectionHeader}>Split With</Text>
-        <View style={styles.card}>
+        <Text style={[styles.sectionHeader, { color: colors.gray[900] }]}>Split With</Text>
+        <View style={[styles.card, { backgroundColor: colors.white, borderColor: colors.gray[200] }]}>
           {/* 3-Mode Split Toggle */}
-          <View style={styles.splitToggle}>
+          <View style={[styles.splitToggle, { backgroundColor: colors.gray[100] }]}>
             <TouchableOpacity
-              style={[styles.toggleBtn, splitMode === 'equal' && styles.toggleBtnActive]}
+              style={[styles.toggleBtn, splitMode === 'equal' && [styles.toggleBtnActive, { backgroundColor: colors.white }]]}
               onPress={() => setSplitMode('equal')}
             >
-              <Text style={[styles.toggleText, splitMode === 'equal' && styles.toggleTextActive]}>Equally</Text>
+              <Text style={[styles.toggleText, { color: colors.gray[600] }, splitMode === 'equal' && { color: colors.primary[700], fontWeight: '700' }]}>Equally</Text>
             </TouchableOpacity>
 
             <TouchableOpacity
-              style={[styles.toggleBtn, splitMode === 'exact' && styles.toggleBtnActive]}
+              style={[styles.toggleBtn, splitMode === 'exact' && [styles.toggleBtnActive, { backgroundColor: colors.white }]]}
               onPress={() => setSplitMode('exact')}
             >
-              <Text style={[styles.toggleText, splitMode === 'exact' && styles.toggleTextActive]}>Exact ₹</Text>
+              <Text style={[styles.toggleText, { color: colors.gray[600] }, splitMode === 'exact' && { color: colors.primary[700], fontWeight: '700' }]}>Exact ₹</Text>
             </TouchableOpacity>
 
             <TouchableOpacity
-              style={[styles.toggleBtn, splitMode === 'shares' && styles.toggleBtnActive]}
+              style={[styles.toggleBtn, splitMode === 'shares' && [styles.toggleBtnActive, { backgroundColor: colors.white }]]}
               onPress={() => setSplitMode('shares')}
             >
-              <Text style={[styles.toggleText, splitMode === 'shares' && styles.toggleTextActive]}>Shares</Text>
+              <Text style={[styles.toggleText, { color: colors.gray[600] }, splitMode === 'shares' && { color: colors.primary[700], fontWeight: '700' }]}>Shares</Text>
             </TouchableOpacity>
           </View>
 
@@ -529,31 +549,31 @@ export default function AddGroupExpenseScreen() {
             const allocatedPaise = sharesAllocationPaise[member.id] || 0;
 
             return (
-              <View key={`split-member-${member.id}`} style={styles.memberRow}>
+              <View key={`split-member-${member.id}`} style={[styles.memberRow, { borderBottomColor: colors.gray[100] }]}>
                 <TouchableOpacity
                   style={styles.memberCheck}
                   onPress={() => toggleMemberSelection(member.id)}
                   activeOpacity={0.7}
                 >
-                  <View style={[styles.checkbox, isSelected && styles.checkboxChecked]}>
+                  <View style={[styles.checkbox, { borderColor: colors.gray[300] }, isSelected && { backgroundColor: colors.primary[600], borderColor: colors.primary[600] }]}>
                     {isSelected && <Check size={14} color="white" />}
                   </View>
-                  <Text style={styles.memberName}>{member.name}</Text>
+                  <Text style={[styles.memberName, { color: colors.gray[900] }]}>{member.name}</Text>
                 </TouchableOpacity>
 
                 {isSelected && (
                   <View style={styles.memberAmount}>
                     {splitMode === 'equal' && (
-                      <Text style={styles.splitAmountText}>{formatPaise(allocatedPaise)}</Text>
+                      <Text style={[styles.splitAmountText, { color: colors.gray[900] }]}>{formatPaise(allocatedPaise)}</Text>
                     )}
 
                     {splitMode === 'exact' && (
-                      <View style={styles.customInputContainer}>
-                        <Text style={styles.currencyPrefix}>₹</Text>
+                      <View style={[styles.customInputContainer, { backgroundColor: colors.gray[50], borderColor: colors.gray[200] }]}>
+                        <Text style={[styles.currencyPrefix, { color: colors.gray[500] }]}>₹</Text>
                         <TextInput
-                          style={styles.customInput}
+                          style={[styles.customInput, { color: colors.gray[900] }]}
                           placeholder="0"
-                          placeholderTextColor={Colors.gray[300]}
+                          placeholderTextColor={colors.gray[300]}
                           keyboardType="numeric"
                           value={customAmounts[member.id] || ''}
                           onChangeText={text => handleCustomAmountChange(member.id, text)}
@@ -564,22 +584,22 @@ export default function AddGroupExpenseScreen() {
                     {splitMode === 'shares' && (
                       <View style={styles.sharesControlsRow}>
                         <TouchableOpacity
-                          style={styles.stepperBtn}
+                          style={[styles.stepperBtn, { backgroundColor: colors.gray[100] }]}
                           onPress={() => changeWeight(member.id, -1)}
                         >
-                          <Minus size={14} color={Colors.gray[700]} />
+                          <Minus size={14} color={colors.gray[700]} />
                         </TouchableOpacity>
 
-                        <Text style={styles.shareCount}>{shareWeights[member.id] ?? 1}x</Text>
+                        <Text style={[styles.shareCount, { color: colors.gray[900] }]}>{shareWeights[member.id] ?? 1}x</Text>
 
                         <TouchableOpacity
-                          style={styles.stepperBtn}
+                          style={[styles.stepperBtn, { backgroundColor: colors.gray[100] }]}
                           onPress={() => changeWeight(member.id, 1)}
                         >
-                          <Plus size={14} color={Colors.gray[700]} />
+                          <Plus size={14} color={colors.gray[700]} />
                         </TouchableOpacity>
 
-                        <Text style={styles.sharePaisePreview}>{formatPaise(allocatedPaise)}</Text>
+                        <Text style={[styles.sharePaisePreview, { color: colors.gray[500] }]}>{formatPaise(allocatedPaise)}</Text>
                       </View>
                     )}
                   </View>
@@ -590,11 +610,11 @@ export default function AddGroupExpenseScreen() {
 
           {splitMode === 'exact' && (
             <View style={styles.validationRow}>
-              <Text style={[styles.validationText, isValid ? styles.valid : styles.invalid]}>
+              <Text style={[styles.validationText, isValid ? { color: colors.success[600] } : { color: colors.danger[600] }]}>
                 Total: ₹{totalExactAmount.toFixed(2)} / ₹{parsedAmount.toFixed(2)}
               </Text>
               {!isValid && parsedAmount > 0 && Math.abs(totalExactAmount - parsedAmount) > 0.05 && (
-                <Text style={styles.errorText}>
+                <Text style={[styles.errorText, { color: colors.danger[600] }]}>
                   {totalExactAmount > parsedAmount
                     ? `Over by ₹${(totalExactAmount - parsedAmount).toFixed(2)}`
                     : `Short by ₹${(parsedAmount - totalExactAmount).toFixed(2)}`}
@@ -605,12 +625,12 @@ export default function AddGroupExpenseScreen() {
         </View>
 
         {/* Optional Notes */}
-        <View style={styles.card}>
-          <Text style={styles.notesLabel}>Notes (Optional)</Text>
+        <View style={[styles.card, { backgroundColor: colors.white, borderColor: colors.gray[200] }]}>
+          <Text style={[styles.notesLabel, { color: colors.gray[700] }]}>Notes (Optional)</Text>
           <TextInput
-            style={styles.notesInput}
+            style={[styles.notesInput, { backgroundColor: colors.gray[50], borderColor: colors.gray[200], color: colors.gray[900] }]}
             placeholder="Add bill details, receipts, or notes..."
-            placeholderTextColor={Colors.gray[400]}
+            placeholderTextColor={colors.gray[400]}
             value={notes}
             onChangeText={setNotes}
             multiline
@@ -619,14 +639,14 @@ export default function AddGroupExpenseScreen() {
       </ScrollView>
 
       {/* Save Button */}
-      <View style={styles.footer}>
+      <View style={[styles.footer, { backgroundColor: colors.white, borderTopColor: colors.gray[100] }]}>
         <TouchableOpacity
-          style={[styles.saveBtn, (!isValid || saving) && styles.saveBtnDisabled]}
+          style={[styles.saveBtn, { backgroundColor: colors.primary[600] }, (!isValid || saving) && { backgroundColor: colors.primary[300] }]}
           onPress={handleSave}
           disabled={!isValid || saving}
         >
           {saving ? (
-            <ActivityIndicator color={Colors.white} />
+            <ActivityIndicator color="#FFFFFF" />
           ) : (
             <Text style={styles.saveBtnText}>
               {isEditing ? 'Update Expense' : 'Save Expense'}
@@ -650,10 +670,10 @@ export default function AddGroupExpenseScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: Colors.gray[50],
+    backgroundColor: colors.gray[50],
   },
   loadingContainer: {
     flex: 1,
@@ -667,9 +687,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: Layout.spacing.lg,
     paddingTop: 60,
     paddingBottom: Layout.spacing.md,
-    backgroundColor: Colors.white,
+    backgroundColor: colors.white,
     borderBottomWidth: 1,
-    borderBottomColor: Colors.gray[100],
+    borderBottomColor: colors.gray[100],
   },
   backBtn: {
     padding: Layout.spacing.xs,
@@ -678,7 +698,7 @@ const styles = StyleSheet.create({
   headerTitle: {
     fontSize: Typography.size.lg,
     fontWeight: '700',
-    color: Colors.gray[900],
+    color: colors.gray[900],
     flex: 1,
     textAlign: 'center',
   },
@@ -699,7 +719,7 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: Colors.primary[50],
+    backgroundColor: isDark ? `${colors.primary[500]}22` : colors.primary[50],
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: Layout.spacing.md,
@@ -708,7 +728,7 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: Typography.size.lg,
     fontWeight: '700',
-    color: Colors.gray[900],
+    color: colors.gray[900],
   },
   amountSection: {
     flexDirection: 'row',
@@ -719,13 +739,13 @@ const styles = StyleSheet.create({
   currencySymbol: {
     fontSize: 32,
     fontWeight: '700',
-    color: Colors.gray[400],
+    color: colors.gray[400],
     marginRight: 6,
   },
   amountInput: {
     fontSize: 44,
     fontWeight: '800',
-    color: Colors.gray[900],
+    color: colors.gray[900],
     minWidth: 100,
   },
   categoryPickerSection: {
@@ -741,13 +761,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: Layout.radius.full,
-    backgroundColor: Colors.white,
+    backgroundColor: colors.white,
     borderWidth: 1,
-    borderColor: Colors.gray[200],
+    borderColor: colors.gray[200],
   },
   catChipActive: {
-    backgroundColor: Colors.primary[50],
-    borderColor: Colors.primary[600],
+    backgroundColor: isDark ? `${colors.primary[500]}22` : colors.primary[50],
+    borderColor: colors.primary[600],
   },
   catEmoji: {
     fontSize: 14,
@@ -756,19 +776,19 @@ const styles = StyleSheet.create({
   catLabel: {
     fontSize: Typography.size.xs,
     fontWeight: '600',
-    color: Colors.gray[700],
+    color: colors.gray[700],
   },
   catLabelActive: {
-    color: Colors.primary[700],
+    color: colors.primary[700],
     fontWeight: '700',
   },
   card: {
-    backgroundColor: Colors.white,
+    backgroundColor: colors.white,
     borderRadius: Layout.radius.xl,
     padding: Layout.spacing.md,
     marginBottom: Layout.spacing.lg,
     borderWidth: 1,
-    borderColor: Colors.gray[200],
+    borderColor: colors.gray[200],
     ...Layout.shadows.sm,
   },
   payerModeHeader: {
@@ -784,12 +804,12 @@ const styles = StyleSheet.create({
   },
   labelText: {
     fontSize: Typography.size.sm,
-    color: Colors.gray[700],
+    color: colors.gray[700],
     fontWeight: '700',
   },
   payerToggleRow: {
     flexDirection: 'row',
-    backgroundColor: Colors.gray[100],
+    backgroundColor: colors.gray[100],
     borderRadius: Layout.radius.md,
     padding: 2,
   },
@@ -799,16 +819,16 @@ const styles = StyleSheet.create({
     borderRadius: Layout.radius.sm,
   },
   modePillActive: {
-    backgroundColor: Colors.white,
+    backgroundColor: colors.white,
     ...Layout.shadows.sm,
   },
   modePillText: {
     fontSize: 11,
     fontWeight: '600',
-    color: Colors.gray[500],
+    color: colors.gray[500],
   },
   modePillTextActive: {
-    color: Colors.primary[700],
+    color: colors.primary[700],
     fontWeight: '700',
   },
   payerScroll: {
@@ -820,21 +840,21 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: Layout.radius.full,
-    backgroundColor: Colors.gray[100],
+    backgroundColor: colors.gray[100],
     borderWidth: 1,
-    borderColor: Colors.gray[200],
+    borderColor: colors.gray[200],
   },
   payerChipActive: {
-    backgroundColor: Colors.primary[600],
-    borderColor: Colors.primary[600],
+    backgroundColor: colors.primary[600],
+    borderColor: colors.primary[600],
   },
   payerText: {
     fontSize: Typography.size.xs,
-    color: Colors.gray[700],
+    color: colors.gray[700],
     fontWeight: '600',
   },
   payerTextActive: {
-    color: 'white',
+    color: '#FFFFFF',
     fontWeight: '700',
   },
   multiPayerInputsList: {
@@ -850,15 +870,15 @@ const styles = StyleSheet.create({
   multiPayerName: {
     fontSize: Typography.size.sm,
     fontWeight: '600',
-    color: Colors.gray[900],
+    color: colors.gray[900],
   },
   multiPayerInputBox: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: Colors.gray[50],
+    backgroundColor: colors.gray[50],
     borderRadius: Layout.radius.md,
     borderWidth: 1,
-    borderColor: Colors.gray[200],
+    borderColor: colors.gray[200],
     paddingHorizontal: 10,
     paddingVertical: 4,
     width: 120,
@@ -867,12 +887,12 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: Typography.size.sm,
     fontWeight: '700',
-    color: Colors.gray[900],
+    color: colors.gray[900],
     textAlign: 'right',
   },
   divider: {
     height: 1,
-    backgroundColor: Colors.gray[100],
+    backgroundColor: colors.gray[100],
     marginVertical: Layout.spacing.sm,
   },
   dateRow: {
@@ -885,23 +905,23 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: Layout.radius.md,
-    backgroundColor: Colors.gray[50],
+    backgroundColor: colors.gray[50],
   },
   dateText: {
     fontSize: Typography.size.xs,
     fontWeight: '600',
-    color: Colors.gray[800],
+    color: colors.gray[800],
   },
   sectionHeader: {
     fontSize: Typography.size.md,
     fontWeight: '700',
-    color: Colors.gray[900],
+    color: colors.gray[900],
     marginBottom: Layout.spacing.xs,
     marginLeft: 4,
   },
   splitToggle: {
     flexDirection: 'row',
-    backgroundColor: Colors.gray[100],
+    backgroundColor: colors.gray[100],
     borderRadius: Layout.radius.md,
     padding: 3,
     marginBottom: Layout.spacing.md,
@@ -913,16 +933,16 @@ const styles = StyleSheet.create({
     borderRadius: Layout.radius.sm,
   },
   toggleBtnActive: {
-    backgroundColor: Colors.white,
+    backgroundColor: colors.white,
     ...Layout.shadows.sm,
   },
   toggleText: {
     fontSize: Typography.size.xs,
     fontWeight: '600',
-    color: Colors.gray[600],
+    color: colors.gray[600],
   },
   toggleTextActive: {
-    color: Colors.primary[700],
+    color: colors.primary[700],
     fontWeight: '700',
   },
   memberRow: {
@@ -931,7 +951,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingVertical: Layout.spacing.sm,
     borderBottomWidth: 1,
-    borderBottomColor: Colors.gray[100],
+    borderBottomColor: colors.gray[100],
   },
   memberCheck: {
     flexDirection: 'row',
@@ -943,19 +963,19 @@ const styles = StyleSheet.create({
     height: 22,
     borderRadius: 6,
     borderWidth: 1.5,
-    borderColor: Colors.gray[300],
+    borderColor: colors.gray[300],
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 10,
   },
   checkboxChecked: {
-    backgroundColor: Colors.primary[600],
-    borderColor: Colors.primary[600],
+    backgroundColor: colors.primary[600],
+    borderColor: colors.primary[600],
   },
   memberName: {
     fontSize: Typography.size.sm,
     fontWeight: '600',
-    color: Colors.gray[900],
+    color: colors.gray[900],
   },
   memberAmount: {
     alignItems: 'flex-end',
@@ -963,15 +983,15 @@ const styles = StyleSheet.create({
   splitAmountText: {
     fontSize: Typography.size.sm,
     fontWeight: '700',
-    color: Colors.gray[900],
+    color: colors.gray[900],
   },
   customInputContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: Colors.gray[50],
+    backgroundColor: colors.gray[50],
     borderRadius: Layout.radius.md,
     borderWidth: 1,
-    borderColor: Colors.gray[200],
+    borderColor: colors.gray[200],
     paddingHorizontal: 8,
     paddingVertical: 2,
     width: 100,
@@ -979,14 +999,14 @@ const styles = StyleSheet.create({
   currencyPrefix: {
     fontSize: Typography.size.xs,
     fontWeight: '600',
-    color: Colors.gray[500],
+    color: colors.gray[500],
     marginRight: 4,
   },
   customInput: {
     flex: 1,
     fontSize: Typography.size.sm,
     fontWeight: '700',
-    color: Colors.gray[900],
+    color: colors.gray[900],
     textAlign: 'right',
   },
   sharesControlsRow: {
@@ -998,21 +1018,21 @@ const styles = StyleSheet.create({
     width: 26,
     height: 26,
     borderRadius: 13,
-    backgroundColor: Colors.gray[100],
+    backgroundColor: colors.gray[100],
     alignItems: 'center',
     justifyContent: 'center',
   },
   shareCount: {
     fontSize: Typography.size.xs,
     fontWeight: '800',
-    color: Colors.gray[900],
+    color: colors.gray[900],
     minWidth: 20,
     textAlign: 'center',
   },
   sharePaisePreview: {
     fontSize: 11,
     fontWeight: '600',
-    color: Colors.gray[500],
+    color: colors.gray[500],
     minWidth: 50,
     textAlign: 'right',
   },
@@ -1025,30 +1045,30 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   valid: {
-    color: Colors.success[600],
+    color: colors.success[600],
   },
   invalid: {
-    color: Colors.danger[600],
+    color: colors.danger[600],
   },
   errorText: {
     fontSize: 11,
-    color: Colors.danger[600],
+    color: colors.danger[600],
     marginTop: 2,
   },
   notesLabel: {
     fontSize: Typography.size.xs,
     fontWeight: '700',
-    color: Colors.gray[700],
+    color: colors.gray[700],
     marginBottom: 6,
   },
   notesInput: {
-    backgroundColor: Colors.gray[50],
+    backgroundColor: colors.gray[50],
     borderRadius: Layout.radius.md,
     borderWidth: 1,
-    borderColor: Colors.gray[200],
+    borderColor: colors.gray[200],
     padding: Layout.spacing.sm,
     fontSize: Typography.size.sm,
-    color: Colors.gray[900],
+    color: colors.gray[900],
     minHeight: 60,
     textAlignVertical: 'top',
   },
@@ -1057,23 +1077,23 @@ const styles = StyleSheet.create({
     bottom: 0,
     left: 0,
     right: 0,
-    backgroundColor: Colors.white,
+    backgroundColor: colors.white,
     padding: Layout.spacing.lg,
     borderTopWidth: 1,
-    borderTopColor: Colors.gray[100],
+    borderTopColor: colors.gray[100],
   },
   saveBtn: {
-    backgroundColor: Colors.primary[600],
+    backgroundColor: colors.primary[600],
     borderRadius: Layout.radius.lg,
     paddingVertical: 16,
     alignItems: 'center',
     justifyContent: 'center',
   },
   saveBtnDisabled: {
-    backgroundColor: Colors.primary[300],
+    backgroundColor: colors.primary[300],
   },
   saveBtnText: {
-    color: 'white',
+    color: '#FFFFFF',
     fontSize: Typography.size.md,
     fontWeight: '700',
   },

@@ -125,12 +125,15 @@ function matchCategory(text) {
   if (!text || !text.trim()) return 'Others';
   const t = text.trim().toLowerCase().replace(/\s+/g, '');
 
-  // 1. Exact alias hit
+  // 1. Exact alias hit (handles 1-2 char shorthands like 'f', 'h', 'tr')
   if (CATEGORY_ALIASES[t]) return CATEGORY_ALIASES[t];
 
-  // 2. Partial: alias key contained in input, or input contained in key
-  for (const [key, value] of Object.entries(CATEGORY_ALIASES)) {
-    if (t.includes(key) || key.includes(t)) return value;
+  // 2. Partial match only for tokens & aliases of length >= 3
+  // Prevents 1-2 char shorthands ('f', 'h') from matching substrings of "flight", "clothes", etc.
+  if (t.length >= 3) {
+    for (const [key, value] of Object.entries(CATEGORY_ALIASES)) {
+      if (key.length >= 3 && (t.includes(key) || key.includes(t))) return value;
+    }
   }
 
   return 'Others';
@@ -150,9 +153,11 @@ function matchSubcategory(categoryName, text) {
   // 1. Exact alias hit
   if (map[t]) return map[t];
 
-  // 2. Partial match
-  for (const [key, value] of Object.entries(map)) {
-    if (t.includes(key) || key.includes(t)) return value;
+  // 2. Partial match only for tokens & aliases of length >= 3
+  if (t.length >= 3) {
+    for (const [key, value] of Object.entries(map)) {
+      if (key.length >= 3 && (t.includes(key) || key.includes(t))) return value;
+    }
   }
 
   return null;

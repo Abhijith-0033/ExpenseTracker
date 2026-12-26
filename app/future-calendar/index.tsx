@@ -1,16 +1,18 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, Alert } from 'react-native';
 import { useRouter } from 'expo-router';
 import { ArrowLeft, ChevronLeft, ChevronRight, List, Calendar as CalIcon } from 'lucide-react-native';
 import { Colors, Typography, Layout, SemanticColors } from '../../constants/Theme';
+import { useTheme } from '../../context/ThemeContext';
 import { formatCurrency } from '../../utils/currency';
+import { parseDate } from '../../utils/dateUtils';
 import { format, addMonths, subMonths, startOfMonth, endOfMonth, eachDayOfInterval, isSameDay, getDay } from 'date-fns';
 import { getFutureEvents, groupEventsByDate, groupEventsByWeek, FutureEvent } from '../../services/futurecalendar/FutureCalendarEngine';
 
 // Color map for event types
 const TYPE_COLORS: Record<FutureEvent['type'], string> = {
   emi: '#7C3AED', recurring: '#0BA5EC',
-  debt: '#EF4444', chit: '#10B981', sinking_fund: '#14B8A6', income: '#12B76A',
+  debt: '#EF4444', chit: '#10B981', sinking_fund: '#14B8A6', income: '#12B76A', sip: '#059669',
 };
 export default function FutureCalendarScreen() {
   return <FutureCalendarContent />;
@@ -18,6 +20,7 @@ export default function FutureCalendarScreen() {
 
 function FutureCalendarContent() {
   const router = useRouter();
+  const { colors, radius, isDark } = useTheme();
   const [viewMode, setViewMode] = useState<'calendar' | 'list'>('calendar');
   const [currentMonth, setCurrentMonth] = useState(new Date());
   const [events, setEvents] = useState<FutureEvent[]>([]);
@@ -26,11 +29,17 @@ function FutureCalendarContent() {
 
   const load = useCallback(async () => {
     setLoading(true);
-    const start = new Date();
-    const end = addMonths(start, 3); // 90 days
-    const evts = await getFutureEvents(start, end);
-    setEvents(evts);
-    setLoading(false);
+    try {
+      const start = new Date();
+      const end = addMonths(start, 3); // 90 days
+      const evts = await getFutureEvents(start, end);
+      setEvents(evts);
+    } catch (e: any) {
+      console.error('Failed to load future calendar:', e);
+      Alert.alert('Error', e?.message || 'Failed to load future calendar events.');
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
   useEffect(() => { load(); }, [load]);
@@ -94,39 +103,39 @@ function FutureCalendarContent() {
   const typeLabel: Record<FutureEvent['type'], string> = {
     emi: '🏦 EMIs', recurring: '📅 Recurring',
     debt: '💳 Debts', chit: '🏛️ Chits', sinking_fund: '🐷 Sinking',
-    income: '💰 Income',
+    income: '💰 Income', sip: '📈 SIPs',
   };
 
   if (loading) {
     return (
-      <View style={[styles.container, { justifyContent: 'center', alignItems: 'center' }]}>
-        <ActivityIndicator size="large" color={Colors.primary[500]} />
+      <View style={[styles.container, { backgroundColor: colors.gray[50], justifyContent: 'center', alignItems: 'center' }]}>
+        <ActivityIndicator size="large" color={colors.primary[500]} />
       </View>
     );
   }
 
   return (
-    <View style={styles.container}>
-      <View style={styles.header}>
+    <View style={[styles.container, { backgroundColor: colors.gray[50] }]}>
+      <View style={[styles.header, { backgroundColor: colors.white }]}>
         <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
-          <ArrowLeft size={24} color={Colors.gray[900]} />
+          <ArrowLeft size={24} color={colors.gray[900]} />
         </TouchableOpacity>
         <View>
-          <Text style={styles.headerTitle}>Future Calendar</Text>
-          <Text style={styles.headerSubtitle}>Next 90 days of known expenses</Text>
+          <Text style={[styles.headerTitle, { color: colors.gray[900] }]}>Future Calendar</Text>
+          <Text style={[styles.headerSubtitle, { color: colors.gray[500] }]}>Next 90 days of known expenses</Text>
         </View>
-        <View style={styles.viewToggle}>
+        <View style={[styles.viewToggle, { backgroundColor: colors.gray[100] }]}>
           <TouchableOpacity
-            style={[styles.toggleBtn, viewMode === 'calendar' && styles.toggleBtnActive]}
+            style={[styles.toggleBtn, viewMode === 'calendar' && [styles.toggleBtnActive, { backgroundColor: colors.white }]]}
             onPress={() => setViewMode('calendar')}
           >
-            <CalIcon size={16} color={viewMode === 'calendar' ? Colors.primary[600] : Colors.gray[400]} />
+            <CalIcon size={16} color={viewMode === 'calendar' ? colors.primary[600] : colors.gray[400]} />
           </TouchableOpacity>
           <TouchableOpacity
-            style={[styles.toggleBtn, viewMode === 'list' && styles.toggleBtnActive]}
+            style={[styles.toggleBtn, viewMode === 'list' && [styles.toggleBtnActive, { backgroundColor: colors.white }]]}
             onPress={() => setViewMode('list')}
           >
-            <List size={16} color={viewMode === 'list' ? Colors.primary[600] : Colors.gray[400]} />
+            <List size={16} color={viewMode === 'list' ? colors.primary[600] : colors.gray[400]} />
           </TouchableOpacity>
         </View>
       </View>
@@ -135,28 +144,28 @@ function FutureCalendarContent() {
         {events.length === 0 ? (
           <View style={styles.emptyState}>
             <Text style={styles.emptyIcon}>📅</Text>
-            <Text style={styles.emptyTitle}>No upcoming expenses tracked</Text>
-            <Text style={styles.emptySubtitle}>Add EMIs, upcoming bills, or sinking funds to see them here.</Text>
+            <Text style={[styles.emptyTitle, { color: colors.gray[600] }]}>No upcoming expenses tracked</Text>
+            <Text style={[styles.emptySubtitle, { color: colors.gray[500] }]}>Add EMIs, upcoming bills, or sinking funds to see them here.</Text>
           </View>
         ) : viewMode === 'calendar' ? (
           <>
             {/* Month navigator */}
             <View style={styles.monthNav}>
               <TouchableOpacity onPress={() => navigateMonth(-1)} style={styles.navBtn}>
-                <ChevronLeft size={22} color={Colors.gray[800]} />
+                <ChevronLeft size={22} color={colors.gray[800]} />
               </TouchableOpacity>
-              <Text style={styles.monthText}>{format(currentMonth, 'MMMM yyyy')}</Text>
+              <Text style={[styles.monthText, { color: colors.gray[900] }]}>{format(currentMonth, 'MMMM yyyy')}</Text>
               <TouchableOpacity onPress={() => navigateMonth(1)} style={styles.navBtn}>
-                <ChevronRight size={22} color={Colors.gray[800]} />
+                <ChevronRight size={22} color={colors.gray[800]} />
               </TouchableOpacity>
             </View>
 
             {/* Calendar grid */}
-            <View style={styles.calendarContainer}>
+            <View style={[styles.calendarContainer, { backgroundColor: colors.white, borderRadius: radius.lg }]}>
               <View style={styles.weekdayRow}>
                 {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d, i) => (
                   <View key={i} style={styles.colContainer}>
-                    <Text style={styles.dayLabel}>{d}</Text>
+                    <Text style={[styles.dayLabel, { color: colors.gray[400] }]}>{d}</Text>
                   </View>
                 ))}
               </View>
@@ -179,8 +188,8 @@ function FutureCalendarContent() {
                         <TouchableOpacity
                           style={[
                             styles.dayCell,
-                            isToday && styles.dayCellToday,
-                            isSelected && styles.dayCellSelected,
+                            isToday && { backgroundColor: isDark ? `${colors.primary[500]}22` : Colors.primary[50] },
+                            isSelected && { backgroundColor: colors.primary[600] },
                           ]}
                           onPress={() => setSelectedDate(isSelected ? null : dateStr)}
                           activeOpacity={0.7}
@@ -188,7 +197,8 @@ function FutureCalendarContent() {
                           <Text
                             style={[
                               styles.dayNumber,
-                              isToday && styles.dayNumberToday,
+                              { color: colors.gray[800] },
+                              isToday && { color: colors.primary[600], fontFamily: Typography.family.bold },
                               isSelected && styles.dayNumberSelected,
                             ]}
                           >
@@ -208,9 +218,9 @@ function FutureCalendarContent() {
             </View>
 
             {/* Month summary */}
-            <View style={styles.monthSummaryCard}>
-              <Text style={styles.monthSummaryTitle}>{"This Month's Known Expenses"}</Text>
-              <Text style={styles.monthSummaryTotal}>{formatCurrency(monthTotal)}</Text>
+            <View style={[styles.monthSummaryCard, { backgroundColor: colors.white, borderRadius: radius.lg }]}>
+              <Text style={[styles.monthSummaryTitle, { color: colors.gray[500] }]}>{"This Month's Known Expenses"}</Text>
+              <Text style={[styles.monthSummaryTotal, { color: colors.gray[900] }]}>{formatCurrency(monthTotal)}</Text>
               <View style={styles.breakdownChips}>
                 {Object.entries(monthBreakdown).map(([type, amt]) => (
                   <View key={type} style={[styles.chip, { backgroundColor: (TYPE_COLORS as any)[type] + '20' }]}>
@@ -223,27 +233,32 @@ function FutureCalendarContent() {
             </View>
 
             {/* Selected day events */}
-            {selectedDate && selectedDayEvents.length > 0 && (
-              <View style={styles.selectedDaySection}>
-                <Text style={styles.selectedDayTitle}>{format(new Date(selectedDate), 'EEEE, MMMM d')}</Text>
-                {selectedDayEvents.map((e, idx) => (
-                  <View key={idx} style={styles.eventCard}>
-                    <View style={[styles.eventIcon, { backgroundColor: e.color + '20' }]}>
-                      <Text style={styles.eventIconText}>{e.icon}</Text>
+            {selectedDate && selectedDayEvents.length > 0 && (() => {
+              const parsedSelected = parseDate(selectedDate);
+              return (
+                <View style={styles.selectedDaySection}>
+                  <Text style={[styles.selectedDayTitle, { color: colors.gray[900] }]}>
+                    {parsedSelected ? format(parsedSelected, 'EEEE, MMMM d') : selectedDate}
+                  </Text>
+                  {selectedDayEvents.map((e, idx) => (
+                    <View key={idx} style={[styles.eventCard, { backgroundColor: colors.white, borderRadius: radius.lg }]}>
+                      <View style={[styles.eventIcon, { backgroundColor: e.color + '20' }]}>
+                        <Text style={styles.eventIconText}>{e.icon}</Text>
+                      </View>
+                      <View style={{ flex: 1, marginLeft: 12 }}>
+                        <Text style={[styles.eventTitle, { color: colors.gray[900] }]}>{e.title}</Text>
+                        <Text style={[styles.eventType, { color: colors.gray[400] }]}>{e.type}</Text>
+                      </View>
+                      {e.amount > 0 && (
+                        <Text style={[styles.eventAmount, { color: e.isIncome ? SemanticColors.income : SemanticColors.expense }]}>
+                          {e.isIncome ? '+' : '-'}{formatCurrency(e.amount)}
+                        </Text>
+                      )}
                     </View>
-                    <View style={{ flex: 1, marginLeft: 12 }}>
-                      <Text style={styles.eventTitle}>{e.title}</Text>
-                      <Text style={styles.eventType}>{e.type}</Text>
-                    </View>
-                    {e.amount > 0 && (
-                      <Text style={[styles.eventAmount, { color: e.isIncome ? SemanticColors.income : SemanticColors.expense }]}>
-                        {e.isIncome ? '+' : '-'}{formatCurrency(e.amount)}
-                      </Text>
-                    )}
-                  </View>
-                ))}
-              </View>
-            )}
+                  ))}
+                </View>
+              );
+            })()}
           </>
         ) : (
           // LIST VIEW
@@ -251,25 +266,28 @@ function FutureCalendarContent() {
             {eventsByWeek.map((week, wi) => (
               <View key={wi} style={styles.weekSection}>
                 <View style={styles.weekHeader}>
-                  <Text style={styles.weekLabel}>{week.weekLabel}</Text>
-                  <Text style={styles.weekTotal}>{formatCurrency(week.total)}</Text>
+                  <Text style={[styles.weekLabel, { color: colors.gray[700] }]}>{week.weekLabel}</Text>
+                  <Text style={[styles.weekTotal, { color: colors.gray[900] }]}>{formatCurrency(week.total)}</Text>
                 </View>
-                {week.events.map((e, ei) => (
-                  <View key={ei} style={styles.eventCard}>
-                    <View style={[styles.eventIcon, { backgroundColor: e.color + '20' }]}>
-                      <Text style={styles.eventIconText}>{e.icon}</Text>
+                {week.events.map((e, ei) => {
+                  const parsedEventDate = parseDate(e.date);
+                  return (
+                    <View key={ei} style={[styles.eventCard, { backgroundColor: colors.white, borderRadius: radius.lg }]}>
+                      <View style={[styles.eventIcon, { backgroundColor: e.color + '20' }]}>
+                        <Text style={styles.eventIconText}>{e.icon}</Text>
+                      </View>
+                      <View style={{ flex: 1, marginLeft: 12 }}>
+                        <Text style={[styles.eventTitle, { color: colors.gray[900] }]}>{e.title}</Text>
+                        <Text style={[styles.eventType, { color: colors.gray[400] }]}>{parsedEventDate ? format(parsedEventDate, 'MMM dd') : e.date}</Text>
+                      </View>
+                      {e.amount > 0 && (
+                        <Text style={[styles.eventAmount, { color: e.isIncome ? SemanticColors.income : SemanticColors.expense }]}>
+                          {e.isIncome ? '+' : ''}{formatCurrency(e.amount)}
+                        </Text>
+                      )}
                     </View>
-                    <View style={{ flex: 1, marginLeft: 12 }}>
-                      <Text style={styles.eventTitle}>{e.title}</Text>
-                      <Text style={styles.eventType}>{format(new Date(e.date), 'MMM dd')}</Text>
-                    </View>
-                    {e.amount > 0 && (
-                      <Text style={[styles.eventAmount, { color: e.isIncome ? SemanticColors.income : SemanticColors.expense }]}>
-                        {e.isIncome ? '+' : ''}{formatCurrency(e.amount)}
-                      </Text>
-                    )}
-                  </View>
-                ))}
+                  );
+                })}
               </View>
             ))}
           </>

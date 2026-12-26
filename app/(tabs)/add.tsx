@@ -11,6 +11,8 @@ import { format, addDays, addMonths, addYears } from 'date-fns';
 import DateTimePicker from '@react-native-community/datetimepicker';
 
 import { Colors, Layout, Typography } from '../../constants/Theme';
+import { useTheme } from '../../context/ThemeContext';
+import { BucketType } from '../../constants/bucketTypes';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Keypad } from '../../components/ui/Keypad';
 import { CategoryPicker } from '../../components/CategoryPicker';
@@ -25,8 +27,62 @@ import { checkDuplicate, getSmartSuggestions, getLastUsedForCategory, SmartSugge
 import { safeBack } from '../../utils/navigation';
 import { TransactionForm, RecurrencePeriodType, RecurrenceUnitType } from '../../components/transaction/TransactionForm';
 
+const evaluateExpression = (expr: string): number => {
+    const safe = expr.replace(/[^0-9+\-*/.]/g, '');
+    if (!safe) return 0;
+
+    // Tokenize into numbers and operators
+    const tokens = safe.match(/(\d+\.?\d*)|([-+*/])/g);
+    if (!tokens) return parseFloat(safe) || 0;
+
+    // Parse and evaluate with operator precedence: * and / first, then + and -
+    const values: number[] = [];
+    const ops: string[] = [];
+
+    let i = 0;
+    let currentNum = parseFloat(tokens[i]);
+    if (isNaN(currentNum)) currentNum = 0;
+    values.push(currentNum);
+    i++;
+
+    while (i < tokens.length) {
+        const op = tokens[i];
+        const nextValStr = tokens[i + 1];
+        let nextVal = nextValStr ? parseFloat(nextValStr) : NaN;
+        if (isNaN(nextVal)) nextVal = 0;
+
+        if (op === '*' || op === '/') {
+            const prevVal = values.pop() ?? 0;
+            if (op === '*') {
+                values.push(prevVal * nextVal);
+            } else {
+                values.push(nextVal !== 0 ? prevVal / nextVal : 0);
+            }
+        } else {
+            ops.push(op);
+            values.push(nextVal);
+        }
+        i += 2;
+    }
+
+    // Second pass: handle + and -
+    let result = values[0] ?? 0;
+    for (let j = 0; j < ops.length; j++) {
+        const op = ops[j];
+        const val = values[j + 1] ?? 0;
+        if (op === '+') {
+            result += val;
+        } else if (op === '-') {
+            result -= val;
+        }
+    }
+
+    return isFinite(result) ? result : 0;
+};
+
 function AddTransactionContent() {
     const router = useRouter();
+    const { colors } = useTheme();
     const insets = useSafeAreaInsets();
     const params = useLocalSearchParams();
     const { accounts, refreshData, soundEnabled, categories } = useApp();
@@ -63,6 +119,7 @@ function AddTransactionContent() {
     const [showSMSModal, setShowSMSModal] = useState(false);
     const [smsText, setSmsText] = useState('');
     const [errors, setErrors] = useState<Record<string, string>>({});
+    const [bucketOverride, setBucketOverride] = useState<BucketType | null>(null);
     const [suggestions, setSuggestions] = useState<SmartSuggestion[]>([]);
     const [lastUsedHint, setLastUsedHint] = useState<string>('');
 
@@ -83,42 +140,71 @@ function AddTransactionContent() {
 
     // Smart Suggestions for Amount
     useEffect(() => {
-        const fetchSuggestions = async () => {
-            const parsed = evaluateExpression(display);
-            if (parsed > 0) {
-                const suggs = await getSmartSuggestions(parsed);
-                setSuggestions(suggs);
-            } else {
-                setSuggestions([]);
+        let cancelled = false;
+        const timer = setTimeout(async () => {
+            try {
+                const parsed = evaluateExpression(display);
+                if (parsed > 0) {
+                    const suggs = await getSmartSuggestions(parsed);
+                    if (!cancelled) {
+                        setSuggestions(suggs);
+                    }
+                } else {
+                    if (!cancelled) {
+                        setSuggestions([]);
+                    }
+                }
+            } catch (e) {
+                console.error('Failed to get smart suggestions:', e);
             }
+        }, 150);
+
+        return () => {
+            cancelled = true;
+            clearTimeout(timer);
         };
-        fetchSuggestions();
     }, [display]);
 
-    // Last Used Hint for Category
+    const skipNextLastUsedRef = React.useRef(false);
+    const accountsRef = React.useRef(accounts);
+    accountsRef.current = accounts;
+    const selectedAccountRef = React.useRef(selectedAccount);
+    selectedAccountRef.current = selectedAccount;
+
+    // Last Used Hint for Category (never overwrites explicit suggestion or manual account selection)
     useEffect(() => {
+        let cancelled = false;
         const fetchLastUsed = async () => {
-            if (category) {
-                const lastUsed = await getLastUsedForCategory(category);
-                if (lastUsed) {
-                    setLastUsedHint(`Last used: ${lastUsed.subcategory || 'General'} • ${lastUsed.accountName}`);
-                    
-                    if (lastUsed.subcategory) {
-                        setSubcategory(lastUsed.subcategory);
-                    }
-                    const matchedAccount = accounts.find(a => a.id === lastUsed.accountId);
+            if (!category) {
+                setLastUsedHint('');
+                return;
+            }
+            if (skipNextLastUsedRef.current) {
+                skipNextLastUsedRef.current = false;
+                return;
+            }
+            const lastUsed = await getLastUsedForCategory(category);
+            if (cancelled) return;
+            if (lastUsed) {
+                setLastUsedHint(`Last used: ${lastUsed.subcategory || 'General'} • ${lastUsed.accountName}`);
+                if (lastUsed.subcategory) {
+                    setSubcategory(lastUsed.subcategory);
+                }
+                if (!selectedAccountRef.current) {
+                    const matchedAccount = accountsRef.current.find(a => a.id === lastUsed.accountId);
                     if (matchedAccount) {
                         setSelectedAccount(matchedAccount);
                     }
-                } else {
-                    setLastUsedHint('');
                 }
             } else {
                 setLastUsedHint('');
             }
         };
         fetchLastUsed();
-    }, [category, accounts]);
+        return () => {
+            cancelled = true;
+        };
+    }, [category]);
 
     // Extract primitive params to avoid re-renders due to object reference changes
     const prefill_amount = params.prefill_amount as string;
@@ -128,8 +214,20 @@ function AddTransactionContent() {
     const from_notification = params.from_notification as string;
     const sched_log_id = params.sched_log_id as string;
 
+    const appliedPrefillKeyRef = React.useRef<string>('');
+
     // Handle Prefill from Notifications
     useEffect(() => {
+        if (!prefill_amount && !prefill_description && !prefill_category && !prefill_account_id) {
+            appliedPrefillKeyRef.current = '';
+            return;
+        }
+        const prefillKey = `${prefill_amount ?? ''}|${prefill_description ?? ''}|${prefill_category ?? ''}|${prefill_account_id ?? ''}|${from_notification ?? ''}|${sched_log_id ?? ''}`;
+        if (appliedPrefillKeyRef.current === prefillKey) return;
+        if (prefill_account_id && accounts.length === 0) return;
+
+        appliedPrefillKeyRef.current = prefillKey;
+
         if (prefill_amount) setDisplay(prefill_amount);
         if (prefill_description) setDescription(prefill_description);
         if (prefill_category) {
@@ -145,12 +243,11 @@ function AddTransactionContent() {
         }
         if (prefill_account_id && accounts.length > 0) {
             const acc = accounts.find(a => a.id.toString() === prefill_account_id);
-            // Only update if it's different to prevent infinite loops
-            if (acc && (!selectedAccount || selectedAccount.id !== acc.id)) {
+            if (acc) {
                 setSelectedAccount(acc);
             }
         }
-    }, [prefill_amount, prefill_description, prefill_category, prefill_account_id, accounts, categories, selectedAccount]);
+    }, [prefill_amount, prefill_description, prefill_category, prefill_account_id, from_notification, sched_log_id, accounts, categories]);
 
     // Handle Prefill from Scheduled Expenses log
     useEffect(() => {
@@ -218,62 +315,11 @@ function AddTransactionContent() {
             setRecurrencePeriod('monthly');
             setCustomRecurrenceValue('15');
             setCustomRecurrenceUnit('days');
+            setBucketOverride(null);
+            setErrors({});
             setShowSuccess(false);
         }, [prefill_amount, from_notification])
     );
-
-    const evaluateExpression = (expr: string): number => {
-        const safe = expr.replace(/[^0-9+\-*/.]/g, '');
-        if (!safe) return 0;
-
-        // Tokenize into numbers and operators
-        const tokens = safe.match(/(\d+\.?\d*)|([-+*/])/g);
-        if (!tokens) return parseFloat(safe) || 0;
-
-        // Parse and evaluate with operator precedence: * and / first, then + and -
-        const values: number[] = [];
-        const ops: string[] = [];
-
-        let i = 0;
-        let currentNum = parseFloat(tokens[i]);
-        if (isNaN(currentNum)) currentNum = 0;
-        values.push(currentNum);
-        i++;
-
-        while (i < tokens.length) {
-            const op = tokens[i];
-            const nextValStr = tokens[i + 1];
-            let nextVal = nextValStr ? parseFloat(nextValStr) : NaN;
-            if (isNaN(nextVal)) nextVal = 0;
-
-            if (op === '*' || op === '/') {
-                const prevVal = values.pop() ?? 0;
-                if (op === '*') {
-                    values.push(prevVal * nextVal);
-                } else {
-                    values.push(nextVal !== 0 ? prevVal / nextVal : 0);
-                }
-            } else {
-                ops.push(op);
-                values.push(nextVal);
-            }
-            i += 2;
-        }
-
-        // Second pass: handle + and -
-        let result = values[0] ?? 0;
-        for (let j = 0; j < ops.length; j++) {
-            const op = ops[j];
-            const val = values[j + 1] ?? 0;
-            if (op === '+') {
-                result += val;
-            } else if (op === '-') {
-                result -= val;
-            }
-        }
-
-        return isFinite(result) ? result : 0;
-    };
 
     const handleKeyPress = (val: string) => {
         const operators = ['+', '-', '*', '/'];
@@ -306,36 +352,45 @@ function AddTransactionContent() {
     };
 
     const handleSave = async () => {
-        let finalAmount = evaluateExpression(display);
-        const newErrors: Record<string, string> = {};
-
-        if (!finalAmount || finalAmount <= 0) {
-            newErrors.amount = 'Please enter a valid amount';
-        }
-        if (!category) {
-            newErrors.category = 'Please select a category';
-        }
-        if (!selectedAccount) {
-            newErrors.account = 'Please select an account';
-        }
-
-        if (Object.keys(newErrors).length > 0) {
-            setErrors(newErrors);
-            return;
-        }
-        setErrors({});
-
         if (isSubmittingRef.current) return;
+        isSubmittingRef.current = true;
 
-        const duplicate = await checkDuplicate(finalAmount, category, date.toISOString(), 'expense');
-        if (duplicate) {
-            setDuplicateTransaction(duplicate);
-            setShowDuplicateWarning(true);
-            pendingSaveDataRef.current = finalAmount;
-            return;
+        try {
+            const finalAmount = evaluateExpression(display);
+            const newErrors: Record<string, string> = {};
+
+            if (!finalAmount || finalAmount <= 0) {
+                newErrors.amount = 'Please enter a valid amount';
+            }
+            if (!category) {
+                newErrors.category = 'Please select a category';
+            }
+            if (!selectedAccount) {
+                newErrors.account = 'Please select an account';
+            }
+
+            if (Object.keys(newErrors).length > 0) {
+                setErrors(newErrors);
+                isSubmittingRef.current = false;
+                return;
+            }
+            setErrors({});
+
+            const duplicate = await checkDuplicate(finalAmount, category, date.toISOString(), 'expense');
+            if (duplicate) {
+                setDuplicateTransaction(duplicate);
+                setShowDuplicateWarning(true);
+                pendingSaveDataRef.current = finalAmount;
+                isSubmittingRef.current = false;
+                return;
+            }
+
+            await executeSave(finalAmount);
+        } catch (error) {
+            console.error('Error in handleSave:', error);
+            isSubmittingRef.current = false;
+            Alert.alert('Error', 'Failed to validate transaction.');
         }
-
-        await executeSave(finalAmount);
     };
 
     const executeSave = async (finalAmount: number) => {
@@ -349,7 +404,8 @@ function AddTransactionContent() {
                 subcategory,
                 account_id: selectedAccount.id,
                 date: date.toISOString(),
-                description
+                description,
+                bucket_override: bucketOverride,
             });
 
             // Handle Recurring Expense -> Auto add to Upcoming Bills
@@ -464,6 +520,20 @@ function AddTransactionContent() {
             await refreshData();
             DeviceEventEmitter.emit('RECOMPUTE_SATISFACTION');
 
+            if (category === 'Income') {
+                try {
+                    const { detectSalaryCredit } = await import('../../services/salary/salaryEngine');
+                    await detectSalaryCredit({
+                        txId,
+                        amount: finalAmount,
+                        category,
+                        subcategory,
+                        accountId: selectedAccount.id,
+                        date: date.toISOString(),
+                    });
+                } catch {}
+            }
+
             // Trigger Daily Report Update
             try {
                 const { scheduleOrUpdateDailyReport } = await import('../../services/dailyReportNotification');
@@ -519,8 +589,8 @@ function AddTransactionContent() {
 
     if (initializing) {
         return (
-            <View style={[styles.container, { paddingTop: insets.top, justifyContent: 'center', alignItems: 'center' }]}>
-                <ActivityIndicator size="large" color={Colors.primary[500]} />
+            <View style={[styles.container, { backgroundColor: colors.gray[50], paddingTop: insets.top, justifyContent: 'center', alignItems: 'center' }]}>
+                <ActivityIndicator size="large" color={colors.primary[500]} />
             </View>
         );
     }
@@ -552,13 +622,26 @@ function AddTransactionContent() {
             customRecurrenceUnit={customRecurrenceUnit}
             setCustomRecurrenceUnit={setCustomRecurrenceUnit}
             suggestions={suggestions}
+            bucketOverride={bucketOverride}
+            setBucketOverride={setBucketOverride}
             onSelectSuggestion={(sug) => {
-                if (sug.category) setCategory(sug.category);
-                if (sug.subcategory) setSubcategory(sug.subcategory);
+                skipNextLastUsedRef.current = true;
+                if (sug.amount !== undefined && sug.amount !== null) {
+                    setDisplay(String(sug.amount));
+                }
+                if (sug.category) {
+                    setCategory(sug.category);
+                }
+                setSubcategory(sug.subcategory || '');
                 if (sug.accountId && accounts.length > 0) {
                     const matchedAcc = accounts.find((a: any) => a.id === sug.accountId);
                     if (matchedAcc) setSelectedAccount(matchedAcc);
                 }
+                if (sug.description !== undefined) {
+                    setDescription(sug.description || '');
+                }
+                setBucketOverride(null);
+                setErrors({});
             }}
             errors={errors}
             onSave={handleSave}
@@ -578,6 +661,7 @@ function AddTransactionContent() {
                 pendingSaveDataRef.current = null;
             }}
             onDuplicateSaveAnyway={() => {
+                if (isSubmittingRef.current) return;
                 setShowDuplicateWarning(false);
                 if (pendingSaveDataRef.current !== null) {
                     executeSave(pendingSaveDataRef.current);

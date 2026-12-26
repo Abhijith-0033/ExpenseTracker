@@ -14,6 +14,7 @@ import {
 import { format } from 'date-fns';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { Colors, Layout, Typography } from '../constants/Theme';
+import { useTheme } from '../context/ThemeContext';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PressableScale } from '../components/ui/PressableScale';
 import Animated, { FadeInDown, FadeIn } from 'react-native-reanimated';
@@ -25,8 +26,70 @@ import { ConfirmActionSheet } from '../components/ConfirmActionSheet';
 
 const { width } = Dimensions.get('window');
 
+function evaluateExpression(expr: string): number {
+    const normalized = expr.replace(/×/g, '*').replace(/÷/g, '/');
+    const safe = normalized.replace(/[^0-9+\-*/.]/g, '');
+    if (!safe) return 0;
+
+    const tokens = safe.match(/(\d+\.?\d*|\.\d+)|([-+*/])/g);
+    if (!tokens || tokens.length === 0) return parseFloat(safe) || 0;
+
+    const values: number[] = [];
+    const ops: string[] = [];
+
+    let i = 0;
+    let firstVal = parseFloat(tokens[0]);
+    if (isNaN(firstVal)) {
+        if (tokens[0] === '-' && tokens[1]) {
+            firstVal = -parseFloat(tokens[1]);
+            i = 2;
+        } else {
+            firstVal = 0;
+            i = 1;
+        }
+    } else {
+        i = 1;
+    }
+    if (isNaN(firstVal)) firstVal = 0;
+    values.push(firstVal);
+
+    while (i < tokens.length) {
+        const op = tokens[i];
+        const nextStr = tokens[i + 1];
+        if (!nextStr) break;
+        const nextVal = parseFloat(nextStr);
+        if (isNaN(nextVal)) {
+            i += 2;
+            continue;
+        }
+
+        if (op === '*' || op === '/') {
+            const prevVal = values.pop() ?? 0;
+            if (op === '*') {
+                values.push(prevVal * nextVal);
+            } else {
+                values.push(nextVal !== 0 ? prevVal / nextVal : 0);
+            }
+        } else if (op === '+' || op === '-') {
+            ops.push(op);
+            values.push(nextVal);
+        }
+        i += 2;
+    }
+
+    let result = values[0] ?? 0;
+    for (let j = 0; j < ops.length; j++) {
+        const val = values[j + 1] ?? 0;
+        if (ops[j] === '+') result += val;
+        else if (ops[j] === '-') result -= val;
+    }
+
+    return isFinite(result) && !isNaN(result) ? result : 0;
+}
+
 export default function AddTransferScreen() {
     const router = useRouter();
+    const { colors } = useTheme();
     const insets = useSafeAreaInsets();
     const { accounts, refreshData } = useApp();
 
@@ -147,42 +210,38 @@ export default function AddTransferScreen() {
     };
 
     const handleSave = async () => {
-        let finalAmount = 0;
+        if (isSubmittingRef.current) return;
+        isSubmittingRef.current = true;
+
+        const finalAmount = evaluateExpression(display);
         const newErrors: Record<string, string> = {};
-        try {
-            let cleanDisplay = display;
-            if (cleanDisplay.endsWith('.')) cleanDisplay = cleanDisplay.slice(0, -1);
-            finalAmount = parseFloat(cleanDisplay);
-        } catch (_e) {
-            finalAmount = 0;
-        }
 
         if (finalAmount <= 0) {
             newErrors.amount = 'Please enter a valid amount';
             setErrors(newErrors);
             setWarningSheet({ title: 'Invalid Amount', description: 'Please enter a valid transfer amount greater than ₹0.' });
+            isSubmittingRef.current = false;
             return;
         }
         if (!fromAccount || !toAccount) {
             newErrors.accounts = 'Select both accounts';
             setErrors(newErrors);
             setWarningSheet({ title: 'Missing Accounts', description: 'Please select both a source and a destination account before transferring.' });
+            isSubmittingRef.current = false;
             return;
         }
         if (fromAccount.id === toAccount.id) {
             newErrors.accounts = 'Source and destination must differ';
             setErrors(newErrors);
             setWarningSheet({ title: 'Same Account', description: 'Source and destination accounts must be different. Use the ⇄ button to swap them.' });
+            isSubmittingRef.current = false;
             return;
         }
 
         setErrors({});
 
-        if (isSubmittingRef.current) return;
-
         try {
             setIsSubmitting(true);
-            isSubmittingRef.current = true;
 
             await addTransfer(
                 finalAmount,
@@ -193,6 +252,8 @@ export default function AddTransferScreen() {
             );
             await refreshData();
             DeviceEventEmitter.emit('RECOMPUTE_SATISFACTION');
+            setDisplay('0');
+            setDescription('');
             setShowSuccess(true);
         } catch (e: any) {
             if (e?.message === 'INSUFFICIENT_BALANCE') {
@@ -213,8 +274,8 @@ export default function AddTransferScreen() {
 
     if (initializing) {
         return (
-            <View style={[styles.container, { paddingTop: insets.top, justifyContent: 'center', alignItems: 'center' }]}>
-                <ActivityIndicator size="large" color={Colors.primary[500]} />
+            <View style={[styles.container, { backgroundColor: colors.gray[50], paddingTop: insets.top, justifyContent: 'center', alignItems: 'center' }]}>
+                <ActivityIndicator size="large" color={colors.primary[500]} />
             </View>
         );
     }

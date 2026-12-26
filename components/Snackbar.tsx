@@ -9,6 +9,7 @@ import Animated, {
     Easing
 } from 'react-native-reanimated';
 import { Colors, Typography, Layout } from '../constants/Theme';
+import { useTheme } from '../context/ThemeContext';
 
 interface SnackbarProps {
     visible: boolean;
@@ -27,6 +28,7 @@ export const Snackbar: React.FC<SnackbarProps> = ({
     duration = 4000,
     bottomOffset = 82 // Default to sit above standard Android bottom tab
 }) => {
+    const { colors, isDark } = useTheme();
     const [render, setRender] = useState(visible);
     const opacity = useSharedValue(0);
     const translateY = useSharedValue(20);
@@ -105,18 +107,18 @@ export const Snackbar: React.FC<SnackbarProps> = ({
     if (!render) return null;
 
     return (
-        <Animated.View style={[styles.container, { bottom: bottomOffset }, animatedStyle]}>
+        <Animated.View style={[styles.container, { backgroundColor: isDark ? '#1E293B' : '#111827', bottom: bottomOffset }, animatedStyle]}>
             <View style={styles.content}>
                 <Text style={styles.message} numberOfLines={2}>{message}</Text>
                 
                 {onUndo && (
                     <TouchableOpacity onPress={handleUndo} style={styles.actionBtn} activeOpacity={0.7}>
-                        <Text style={styles.actionText}>UNDO</Text>
+                        <Text style={[styles.actionText, { color: colors.primary[400] }]}>UNDO</Text>
                     </TouchableOpacity>
                 )}
             </View>
             <View style={styles.progressContainer}>
-                <Animated.View style={[styles.progressBar, progressStyle]} />
+                <Animated.View style={[styles.progressBar, { backgroundColor: colors.primary[500] }, progressStyle]} />
             </View>
         </Animated.View>
     );
@@ -143,7 +145,7 @@ const styles = StyleSheet.create({
     },
     message: {
         flex: 1,
-        color: Colors.white,
+        color: '#FFFFFF',
         fontSize: Typography.size.sm,
         fontFamily: Typography.family.medium,
         marginRight: 12,

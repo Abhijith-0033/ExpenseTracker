@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet, Dimensions } from 'react-native';
 import { PieChart, BarChart } from 'react-native-gifted-charts';
-import { Colors } from '../constants/Theme';
+import { useTheme } from '../context/ThemeContext';
 
 const screenWidth = Dimensions.get('window').width;
 
@@ -11,22 +11,24 @@ interface DebtChartsProps {
 }
 
 export const DebtOverviewCharts: React.FC<DebtChartsProps> = ({ pieData, barData }) => {
+    const { colors } = useTheme();
     if (pieData.length === 0 && barData.length === 0) return null;
 
     return (
         <View style={styles.container}>
             {pieData.length > 0 && (
-                <View style={styles.chartCard}>
-                    <Text style={styles.chartTitle}>Distribution</Text>
+                <View style={[styles.chartCard, { backgroundColor: colors.white }]}>
+                    <Text style={[styles.chartTitle, { color: colors.gray[900] }]}>Distribution</Text>
                     <View style={styles.pieContainer}>
                         <PieChart
                             data={pieData}
                             donut
                             radius={80}
                             innerRadius={50}
+                            innerCircleColor={colors.white}
                             centerLabelComponent={() => (
                                 <View style={{ justifyContent: 'center', alignItems: 'center' }}>
-                                    <Text style={{ fontSize: 12, color: Colors.gray[500] }}>Total</Text>
+                                    <Text style={{ fontSize: 12, color: colors.gray[500] }}>Total</Text>
                                 </View>
                             )}
                         />
@@ -34,7 +36,7 @@ export const DebtOverviewCharts: React.FC<DebtChartsProps> = ({ pieData, barData
                             {pieData.map((item, index) => (
                                 <View key={index} style={styles.legendItem}>
                                     <View style={[styles.dot, { backgroundColor: item.color }]} />
-                                    <Text style={styles.legendText}>{item.text || 'Unknown'}</Text>
+                                    <Text style={[styles.legendText, { color: colors.gray[600] }]}>{item.text || 'Unknown'}</Text>
                                 </View>
                             ))}
                         </View>
@@ -43,8 +45,8 @@ export const DebtOverviewCharts: React.FC<DebtChartsProps> = ({ pieData, barData
             )}
 
             {barData.length > 0 && (
-                <View style={styles.chartCard}>
-                    <Text style={styles.chartTitle}>Top People</Text>
+                <View style={[styles.chartCard, { backgroundColor: colors.white }]}>
+                    <Text style={[styles.chartTitle, { color: colors.gray[900] }]}>Top People</Text>
                     <BarChart
                         data={barData}
                         width={screenWidth - 80}
@@ -54,8 +56,9 @@ export const DebtOverviewCharts: React.FC<DebtChartsProps> = ({ pieData, barData
                         barBorderRadius={4}
                         yAxisThickness={0}
                         xAxisThickness={1}
-                        xAxisColor={Colors.gray[300]}
-                        yAxisTextStyle={{ color: Colors.gray[500], fontSize: 10 }}
+                        xAxisColor={colors.gray[300]}
+                        yAxisTextStyle={{ color: colors.gray[500], fontSize: 10 }}
+                        xAxisLabelTextStyle={{ color: colors.gray[500], fontSize: 10 }}
                     />
                 </View>
             )}
@@ -68,7 +71,6 @@ const styles = StyleSheet.create({
         marginTop: 16,
     },
     chartCard: {
-        backgroundColor: Colors.white,
         padding: 16,
         borderRadius: 16,
         marginBottom: 16,
@@ -81,7 +83,6 @@ const styles = StyleSheet.create({
     chartTitle: {
         fontSize: 16,
         fontWeight: '600',
-        color: Colors.gray[900],
         marginBottom: 16,
     },
     pieContainer: {
@@ -105,6 +106,5 @@ const styles = StyleSheet.create({
     },
     legendText: {
         fontSize: 12,
-        color: Colors.gray[600],
     },
 });

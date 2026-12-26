@@ -6,23 +6,49 @@
     "build": {
         "development": {
             "developmentClient": true,
-            "distribution": "internal"
+            "distribution": "internal",
+            "env": {
+                "EXPO_PUBLIC_SUPABASE_URL": "https://jolaropedsdrzxqpmswz.supabase.co",
+                "EXPO_PUBLIC_SUPABASE_ANON_KEY": "sb_publishable_Xz6k5tHD_Aceg8WsHySFCA_RPhud5cJ",
+                "EXPO_PUBLIC_SYNC_ENABLED": "true"
+            }
         },
         "preview": {
             "distribution": "internal",
             "android": {
                 "buildType": "apk"
+            },
+            "env": {
+                "EXPO_PUBLIC_SUPABASE_URL": "https://jolaropedsdrzxqpmswz.supabase.co",
+                "EXPO_PUBLIC_SUPABASE_ANON_KEY": "sb_publishable_Xz6k5tHD_Aceg8WsHySFCA_RPhud5cJ",
+                "EXPO_PUBLIC_SYNC_ENABLED": "true"
             }
         },
         "preview-simulator": {
             "ios": {
                 "simulator": true
+            },
+            "env": {
+                "EXPO_PUBLIC_SUPABASE_URL": "https://jolaropedsdrzxqpmswz.supabase.co",
+                "EXPO_PUBLIC_SUPABASE_ANON_KEY": "sb_publishable_Xz6k5tHD_Aceg8WsHySFCA_RPhud5cJ",
+                "EXPO_PUBLIC_SYNC_ENABLED": "true"
             }
         },
-        "production": {},
+        "production": {
+            "env": {
+                "EXPO_PUBLIC_SUPABASE_URL": "https://jolaropedsdrzxqpmswz.supabase.co",
+                "EXPO_PUBLIC_SUPABASE_ANON_KEY": "sb_publishable_Xz6k5tHD_Aceg8WsHySFCA_RPhud5cJ",
+                "EXPO_PUBLIC_SYNC_ENABLED": "true"
+            }
+        },
         "production-apk": {
             "android": {
                 "buildType": "apk"
+            },
+            "env": {
+                "EXPO_PUBLIC_SUPABASE_URL": "https://jolaropedsdrzxqpmswz.supabase.co",
+                "EXPO_PUBLIC_SUPABASE_ANON_KEY": "sb_publishable_Xz6k5tHD_Aceg8WsHySFCA_RPhud5cJ",
+                "EXPO_PUBLIC_SYNC_ENABLED": "true"
             }
         }
     },

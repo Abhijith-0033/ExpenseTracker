@@ -6,6 +6,7 @@ import {
 import { useRouter, useFocusEffect } from 'expo-router';
 import { ArrowLeft, Plus, X, Search, FileText, CheckCircle, Edit3, Trash2 } from 'lucide-react-native';
 import { Colors, Layout, Typography } from '../../constants/Theme';
+import { useTheme } from '../../context/ThemeContext';
 import { getBooks, addBook, updateBook, deleteBook, ExpenseBook } from '../../services/books';
 import { formatCurrency } from '../../utils/currency';
 import { PressableScale } from '../../components/ui/PressableScale';
@@ -37,6 +38,7 @@ const TEMPLATES = [
 
 export default function BooksScreen() {
   const router = useRouter();
+  const { colors, isDark } = useTheme();
   const [books, setBooks] = useState<(ExpenseBook & { total_spent: number; total_income: number; item_count: number })[]>([]);
   const [filteredBooks, setFilteredBooks] = useState<(ExpenseBook & { total_spent: number; total_income: number; item_count: number })[]>([]);
   const [loading, setLoading] = useState(true);
@@ -275,28 +277,28 @@ export default function BooksScreen() {
   const totalTracked = books.reduce((sum, b) => sum + (b.total_spent || 0), 0);
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { backgroundColor: colors.gray[50] }]}>
       {/* Header */}
-      <View style={styles.header}>
+      <View style={[styles.header, { backgroundColor: colors.white }]}>
         <PressableScale onPress={() => router.back()} style={styles.backBtn}>
-          <ArrowLeft size={24} color={Colors.gray[900]} />
+          <ArrowLeft size={24} color={colors.gray[900]} />
         </PressableScale>
-        <Text style={styles.headerTitle}>Expense Books</Text>
-        <TouchableOpacity style={styles.addBtn} onPress={() => setModalVisible(true)}>
+        <Text style={[styles.headerTitle, { color: colors.gray[900] }]}>Expense Books</Text>
+        <TouchableOpacity style={[styles.addBtn, { backgroundColor: colors.primary[600] }]} onPress={() => setModalVisible(true)}>
           <Plus size={16} color="white" />
           <Text style={styles.addBtnText}>New</Text>
         </TouchableOpacity>
       </View>
 
       {/* Filter Tabs */}
-      <View style={styles.filterRow}>
+      <View style={[styles.filterRow, { backgroundColor: colors.white, borderBottomColor: colors.gray[100] }]}>
         {(['all', 'draft', 'published', 'archived'] as const).map(tab => (
           <TouchableOpacity
             key={tab}
-            style={[styles.filterTab, activeFilter === tab && styles.filterTabActive]}
+            style={[styles.filterTab, { backgroundColor: colors.gray[100] }, activeFilter === tab && { backgroundColor: colors.primary[600] }]}
             onPress={() => setActiveFilter(tab)}
           >
-            <Text style={[styles.filterTabText, activeFilter === tab && styles.filterTabTextActive]}>
+            <Text style={[styles.filterTabText, { color: colors.gray[500] }, activeFilter === tab && styles.filterTabTextActive]}>
               {tab.charAt(0).toUpperCase() + tab.slice(1)}
             </Text>
           </TouchableOpacity>
@@ -304,15 +306,15 @@ export default function BooksScreen() {
       </View>
 
       {/* Search Bar */}
-      <View style={styles.searchContainer}>
-        <View style={styles.searchBar}>
-          <Search size={18} color={Colors.gray[400]} style={{ marginRight: 8 }} />
+      <View style={[styles.searchContainer, { backgroundColor: colors.white }]}>
+        <View style={[styles.searchBar, { backgroundColor: colors.gray[100] }]}>
+          <Search size={18} color={colors.gray[400]} style={{ marginRight: 8 }} />
           <TextInput
-            style={styles.searchInput}
+            style={[styles.searchInput, { color: colors.gray[900] }]}
             placeholder="Search books..."
             value={searchQuery}
             onChangeText={setSearchQuery}
-            placeholderTextColor={Colors.gray[400]}
+            placeholderTextColor={colors.gray[400]}
           />
         </View>
       </View>
@@ -322,14 +324,14 @@ export default function BooksScreen() {
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); fetchData(); }} />}
       >
         {/* Summary Header */}
-        <View style={styles.summaryContainer}>
+        <View style={[styles.summaryContainer, { backgroundColor: colors.white }]}>
           <View style={styles.summaryItem}>
-            <Text style={styles.summaryLabel}>Total Books</Text>
-            <Text style={styles.summaryValue}>{books.length}</Text>
+            <Text style={[styles.summaryLabel, { color: colors.gray[500] }]}>Total Books</Text>
+            <Text style={[styles.summaryValue, { color: colors.gray[900] }]}>{books.length}</Text>
           </View>
-          <View style={[styles.summaryItem, { borderLeftWidth: 1, borderLeftColor: Colors.gray[200], paddingLeft: 20 }]}>
-            <Text style={styles.summaryLabel}>Total Tracked</Text>
-            <Text style={[styles.summaryValue, { color: Colors.primary[600] }]}>
+          <View style={[styles.summaryItem, { borderLeftWidth: 1, borderLeftColor: colors.gray[200], paddingLeft: 20 }]}>
+            <Text style={[styles.summaryLabel, { color: colors.gray[500] }]}>Total Tracked</Text>
+            <Text style={[styles.summaryValue, { color: colors.primary[600] }]}>
               {formatCurrency(totalTracked)}
             </Text>
           </View>
@@ -337,12 +339,12 @@ export default function BooksScreen() {
 
         {/* List */}
         {loading ? (
-          <ActivityIndicator size="large" color={Colors.primary[500]} style={{ marginTop: 40 }} />
+          <ActivityIndicator size="large" color={colors.primary[500]} style={{ marginTop: 40 }} />
         ) : filteredBooks.length > 0 ? (
           filteredBooks.map(book => (
             <Pressable
               key={book.id}
-              style={styles.bookCard}
+              style={[styles.bookCard, { backgroundColor: colors.white }]}
               onPress={() => router.push(`/books/${book.id}` as any)}
             >
               {/* Top Color Bar */}
@@ -353,44 +355,46 @@ export default function BooksScreen() {
                   <Text style={styles.bookEmoji}>{book.cover_emoji || '📒'}</Text>
                   <View style={[
                     styles.statusBadge,
-                    book.status === 'published' ? { backgroundColor: Colors.success[50] } :
-                    book.status === 'archived' ? { backgroundColor: Colors.gray[100] } :
-                    { backgroundColor: Colors.warning[50] }
+                    book.status === 'published'
+                      ? { backgroundColor: isDark ? `${colors.success[500]}22` : colors.success[50] }
+                      : book.status === 'archived'
+                        ? { backgroundColor: colors.gray[100] }
+                        : { backgroundColor: isDark ? `${colors.warning[500]}22` : colors.warning[50] }
                   ]}>
                     <Text style={[
                       styles.statusBadgeText,
-                      book.status === 'published' ? { color: Colors.success[700] } :
-                      book.status === 'archived' ? { color: Colors.gray[500] } :
-                      { color: Colors.warning[700] }
+                      book.status === 'published' ? { color: colors.success[700] } :
+                      book.status === 'archived' ? { color: colors.gray[500] } :
+                      { color: colors.warning[700] }
                     ]}>
                       {book.status === 'published' ? '✅ Published' : book.status === 'archived' ? '📦 Archived' : '✏️ Draft'}
                     </Text>
                   </View>
                 </View>
 
-                <Text style={styles.bookName}>{book.name}</Text>
+                <Text style={[styles.bookName, { color: colors.gray[900] }]}>{book.name}</Text>
                 {book.description ? (
-                  <Text style={styles.bookDesc} numberOfLines={1}>{book.description}</Text>
+                  <Text style={[styles.bookDesc, { color: colors.gray[500] }]} numberOfLines={1}>{book.description}</Text>
                 ) : null}
 
                 <View style={styles.statsRow}>
-                  <Text style={styles.statText}>📝 {book.item_count} entries</Text>
-                  <Text style={styles.statText}>💰 {formatCurrency(book.total_spent)}</Text>
+                  <Text style={[styles.statText, { color: colors.gray[600] }]}>📝 {book.item_count} entries</Text>
+                  <Text style={[styles.statText, { color: colors.gray[600] }]}>💰 {formatCurrency(book.total_spent)}</Text>
                 </View>
 
-                <View style={styles.cardFooter}>
-                  <Text style={styles.dateText}>
+                <View style={[styles.cardFooter, { borderTopColor: colors.gray[100] }]}>
+                  <Text style={[styles.dateText, { color: colors.gray[400] }]}>
                     Updated {new Date(book.last_updated).toLocaleDateString()}
                   </Text>
                   <View style={styles.actionRow}>
                     <TouchableOpacity onPress={() => handleEditBook(book)} style={styles.iconActionBtn}>
-                      <Edit3 size={16} color={Colors.gray[500]} />
+                      <Edit3 size={16} color={colors.gray[500]} />
                     </TouchableOpacity>
                     <TouchableOpacity onPress={() => handleExportPDF(book)} style={styles.iconActionBtn}>
-                      <FileText size={16} color={Colors.gray[500]} />
+                      <FileText size={16} color={colors.gray[500]} />
                     </TouchableOpacity>
                     <TouchableOpacity onPress={() => handleDeleteBook(book)} style={styles.iconActionBtn}>
-                      <Trash2 size={16} color={Colors.danger[500]} />
+                      <Trash2 size={16} color={colors.danger[500]} />
                     </TouchableOpacity>
                   </View>
                 </View>
@@ -400,7 +404,7 @@ export default function BooksScreen() {
         ) : (
           <View style={styles.emptyState}>
             <Text style={styles.emptyEmoji}>📖</Text>
-            <Text style={styles.emptyText}>
+            <Text style={[styles.emptyText, { color: colors.gray[400] }]}>
               {searchQuery ? 'No matching expense books found' : 'No expense books yet.\nCreate one to track a project or vacation!'}
             </Text>
           </View>
@@ -410,44 +414,59 @@ export default function BooksScreen() {
       </ScrollView>
 
       {/* FAB */}
-      <TouchableOpacity style={styles.fab} onPress={() => setModalVisible(true)}>
+      <TouchableOpacity style={[styles.fab, { backgroundColor: colors.primary[600] }]} onPress={() => setModalVisible(true)}>
         <Plus size={28} color="white" />
       </TouchableOpacity>
 
       {/* Create Modal */}
-      <Modal visible={modalVisible} transparent animationType="slide" statusBarTranslucent>
+      <Modal visible={modalVisible} transparent animationType="slide" statusBarTranslucent onRequestClose={() => { setModalVisible(false); resetCreateForm(); }}>
         <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
+          <View style={[styles.modalContent, { backgroundColor: colors.white }]}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>New Expense Book</Text>
+              <Text style={[styles.modalTitle, { color: colors.gray[900] }]}>New Expense Book</Text>
               <TouchableOpacity onPress={() => { setModalVisible(false); resetCreateForm(); }}>
-                <X size={24} color={Colors.gray[500]} />
+                <X size={24} color={colors.gray[500]} />
               </TouchableOpacity>
             </View>
 
             <ScrollView showsVerticalScrollIndicator={false}>
               {/* Template Picker */}
-              <Text style={styles.label}>Choose a Template</Text>
+              <Text style={[styles.label, { color: colors.gray[700] }]}>Choose a Template</Text>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.templateRow}>
                 {TEMPLATES.map(t => (
                   <TouchableOpacity
                     key={t.label}
-                    style={[styles.templateCard, selectedTemplate.label === t.label && styles.templateCardActive]}
+                    style={[
+                      styles.templateCard,
+                      { backgroundColor: colors.gray[50], borderColor: colors.gray[200] },
+                      selectedTemplate.label === t.label && {
+                        borderColor: colors.primary[600],
+                        backgroundColor: isDark ? `${colors.primary[500]}22` : colors.primary[50],
+                      },
+                    ]}
                     onPress={() => handleSelectTemplate(t)}
                   >
                     <Text style={styles.templateEmoji}>{t.emoji}</Text>
-                    <Text style={styles.templateLabel}>{t.label}</Text>
+                    <Text style={[styles.templateLabel, { color: colors.gray[800] }]}>{t.label}</Text>
                   </TouchableOpacity>
                 ))}
               </ScrollView>
 
               {/* Cover Emoji */}
-              <Text style={styles.label}>Cover Emoji</Text>
+              <Text style={[styles.label, { color: colors.gray[700] }]}>Cover Emoji</Text>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 16 }}>
                 {BOOK_EMOJIS.map(emoji => (
                   <TouchableOpacity
                     key={emoji}
-                    style={[styles.emojiBtn, selectedEmoji === emoji && styles.emojiBtnActive]}
+                    style={[
+                      styles.emojiBtn,
+                      { backgroundColor: colors.gray[100] },
+                      selectedEmoji === emoji && {
+                        borderWidth: 2,
+                        borderColor: colors.primary[600],
+                        backgroundColor: isDark ? `${colors.primary[500]}22` : colors.primary[50],
+                      },
+                    ]}
                     onPress={() => setSelectedEmoji(emoji)}
                   >
                     <Text style={{ fontSize: 22 }}>{emoji}</Text>
@@ -456,40 +475,43 @@ export default function BooksScreen() {
               </ScrollView>
 
               {/* Accent Color */}
-              <Text style={styles.label}>Theme Color</Text>
+              <Text style={[styles.label, { color: colors.gray[700] }]}>Theme Color</Text>
               <View style={styles.colorRow}>
                 {BOOK_COLORS.map(color => (
                   <TouchableOpacity
                     key={color}
-                    style={[styles.colorSwatch, { backgroundColor: color }, selectedColor === color && styles.colorSwatchActive]}
+                    style={[styles.colorSwatch, { backgroundColor: color }, selectedColor === color && { borderWidth: 3, borderColor: colors.gray[900] }]}
                     onPress={() => setSelectedColor(color)}
                   />
                 ))}
               </View>
 
               {/* Book Name */}
-              <Text style={styles.label}>Book Name *</Text>
+              <Text style={[styles.label, { color: colors.gray[700] }]}>Book Name *</Text>
               <TextInput
-                style={styles.input}
+                style={[styles.input, { backgroundColor: colors.gray[50], borderColor: colors.gray[200], color: colors.gray[900] }]}
                 placeholder="e.g. Goa Trip 2026"
+                placeholderTextColor={colors.gray[400]}
                 value={name}
                 onChangeText={setName}
               />
 
               {/* Description */}
-              <Text style={styles.label}>Description (Optional)</Text>
+              <Text style={[styles.label, { color: colors.gray[700] }]}>Description (Optional)</Text>
               <TextInput
-                style={styles.input}
+                style={[styles.input, { backgroundColor: colors.gray[50], borderColor: colors.gray[200], color: colors.gray[900] }]}
                 placeholder="e.g. Flight, hotel, meals and local expenses"
+                placeholderTextColor={colors.gray[400]}
                 value={description}
                 onChangeText={setDescription}
               />
 
               {/* Target Budget */}
-              <Text style={styles.label}>Target Budget (Optional)</Text>
+              <Text style={[styles.label, { color: colors.gray[700] }]}>Target Budget (Optional)</Text>
               <TextInput
-                style={styles.input}
+                style={[styles.input, { backgroundColor: colors.gray[50], borderColor: colors.gray[200], color: colors.gray[900] }]}
                 placeholder="0.00"
+                placeholderTextColor={colors.gray[400]}
                 keyboardType="numeric"
                 value={budget}
                 onChangeText={setBudget}
@@ -504,23 +526,31 @@ export default function BooksScreen() {
       </Modal>
 
       {/* Edit Modal */}
-      <Modal visible={editModalVisible} transparent animationType="slide" statusBarTranslucent>
+      <Modal visible={editModalVisible} transparent animationType="slide" statusBarTranslucent onRequestClose={() => { setEditModalVisible(false); setEditingBook(null); resetCreateForm(); }}>
         <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
+          <View style={[styles.modalContent, { backgroundColor: colors.white }]}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Edit Expense Book</Text>
+              <Text style={[styles.modalTitle, { color: colors.gray[900] }]}>Edit Expense Book</Text>
               <TouchableOpacity onPress={() => { setEditModalVisible(false); setEditingBook(null); resetCreateForm(); }}>
-                <X size={24} color={Colors.gray[500]} />
+                <X size={24} color={colors.gray[500]} />
               </TouchableOpacity>
             </View>
 
             <ScrollView showsVerticalScrollIndicator={false}>
-              <Text style={styles.label}>Cover Emoji</Text>
+              <Text style={[styles.label, { color: colors.gray[700] }]}>Cover Emoji</Text>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 16 }}>
                 {BOOK_EMOJIS.map(emoji => (
                   <TouchableOpacity
                     key={emoji}
-                    style={[styles.emojiBtn, selectedEmoji === emoji && styles.emojiBtnActive]}
+                    style={[
+                      styles.emojiBtn,
+                      { backgroundColor: colors.gray[100] },
+                      selectedEmoji === emoji && {
+                        borderWidth: 2,
+                        borderColor: colors.primary[600],
+                        backgroundColor: isDark ? `${colors.primary[500]}22` : colors.primary[50],
+                      },
+                    ]}
                     onPress={() => setSelectedEmoji(emoji)}
                   >
                     <Text style={{ fontSize: 22 }}>{emoji}</Text>
@@ -528,25 +558,25 @@ export default function BooksScreen() {
                 ))}
               </ScrollView>
 
-              <Text style={styles.label}>Theme Color</Text>
+              <Text style={[styles.label, { color: colors.gray[700] }]}>Theme Color</Text>
               <View style={styles.colorRow}>
                 {BOOK_COLORS.map(color => (
                   <TouchableOpacity
                     key={color}
-                    style={[styles.colorSwatch, { backgroundColor: color }, selectedColor === color && styles.colorSwatchActive]}
+                    style={[styles.colorSwatch, { backgroundColor: color }, selectedColor === color && { borderWidth: 3, borderColor: colors.gray[900] }]}
                     onPress={() => setSelectedColor(color)}
                   />
                 ))}
               </View>
 
-              <Text style={styles.label}>Book Name *</Text>
-              <TextInput style={styles.input} value={name} onChangeText={setName} />
+              <Text style={[styles.label, { color: colors.gray[700] }]}>Book Name *</Text>
+              <TextInput style={[styles.input, { backgroundColor: colors.gray[50], borderColor: colors.gray[200], color: colors.gray[900] }]} placeholderTextColor={colors.gray[400]} value={name} onChangeText={setName} />
 
-              <Text style={styles.label}>Description</Text>
-              <TextInput style={styles.input} value={description} onChangeText={setDescription} />
+              <Text style={[styles.label, { color: colors.gray[700] }]}>Description</Text>
+              <TextInput style={[styles.input, { backgroundColor: colors.gray[50], borderColor: colors.gray[200], color: colors.gray[900] }]} placeholderTextColor={colors.gray[400]} value={description} onChangeText={setDescription} />
 
-              <Text style={styles.label}>Budget Target</Text>
-              <TextInput style={styles.input} value={budget} onChangeText={setBudget} keyboardType="numeric" />
+              <Text style={[styles.label, { color: colors.gray[700] }]}>Budget Target</Text>
+              <TextInput style={[styles.input, { backgroundColor: colors.gray[50], borderColor: colors.gray[200], color: colors.gray[900] }]} placeholderTextColor={colors.gray[400]} value={budget} onChangeText={setBudget} keyboardType="numeric" />
 
               <TouchableOpacity style={[styles.saveBtn, { backgroundColor: selectedColor }]} onPress={handleUpdateBook}>
                 <Text style={styles.saveBtnText}>Save Changes</Text>

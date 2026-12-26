@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import { View, Text, StyleSheet, Dimensions, TouchableOpacity } from 'react-native';
 import { LineChart, BarChart, PieChart } from 'react-native-gifted-charts';
 import { Colors, Layout, Typography } from '../constants/Theme';
+import { useTheme } from '../context/ThemeContext';
 import { CategoryTotal, SubcategoryTotal, ExpenseDistribution, MonthlyCategoryTotal, MonthlyComparison } from '../services/analysis';
 import { format } from 'date-fns';
 import { formatCurrency } from '../utils/currency';
@@ -10,38 +11,42 @@ const screenWidth = Dimensions.get('window').width;
 
 // --- Income vs Expense Trend Chart ---
 export const IncomeExpenseLineChart: React.FC<{ data: MonthlyComparison[], width?: number }> = ({ data, width = screenWidth - 60 }) => {
-    if (!data || data.length === 0) return <Text style={styles.noData}>No comparison data available</Text>;
+    const { colors, isDark } = useTheme();
+    const safeData = useMemo(() => data ?? [], [data]);
 
-    const incomeData = useMemo(() => data.map(item => ({
+    const incomeData = useMemo(() => safeData.map(item => ({
         value: item.income,
         label: format(new Date(item.month + '-01'), 'MMM'),
         dataPointText: item.income > 0 ? formatCurrency(Math.round(item.income)) : '',
-        dataPointColor: Colors.success[500],
-        textColor: Colors.success[700],
+        dataPointColor: colors.success[500],
+        textColor: isDark ? colors.success[400] : colors.success[700],
         textShiftY: -10,
         textFontSize: 11,
         fontFamily: Typography.family.bold
-    })), [data]);
+    })), [safeData, colors, isDark]);
 
-    const expenseData = useMemo(() => data.map(item => ({
+    const expenseData = useMemo(() => safeData.map(item => ({
         value: item.expense,
         dataPointText: item.expense > 0 ? formatCurrency(Math.round(item.expense)) : '',
-        dataPointColor: Colors.danger[500],
-        textColor: Colors.danger[700],
+        dataPointColor: colors.danger[500],
+        textColor: isDark ? colors.danger[400] : colors.danger[700],
         textShiftY: 5,
         textFontSize: 11,
         fontFamily: Typography.family.bold
-    })), [data]);
+    })), [safeData, colors, isDark]);
+
+    if (safeData.length === 0) return <Text style={[styles.noData, { color: colors.gray[500] }]}>No comparison data available</Text>;
 
     return (
         <View style={styles.chartContainer}>
             <View style={styles.legendContainer}>
                 <View style={[styles.legendItem, { marginRight: 20 }]}>
-                    <Text style={styles.legendText}>Income</Text>
+                    <View style={[styles.dot, { backgroundColor: colors.success[500] }]} />
+                    <Text style={[styles.legendText, { color: colors.gray[700] }]}>Income</Text>
                 </View>
                 <View style={styles.legendItem}>
-                    <View style={[styles.dot, { backgroundColor: Colors.danger[500] }]} />
-                    <Text style={styles.legendText}>Expense</Text>
+                    <View style={[styles.dot, { backgroundColor: colors.danger[500] }]} />
+                    <Text style={[styles.legendText, { color: colors.gray[700] }]}>Expense</Text>
                 </View>
             </View>
 
@@ -50,21 +55,21 @@ export const IncomeExpenseLineChart: React.FC<{ data: MonthlyComparison[], width
                 data2={expenseData} // Second line
                 width={width}
                 height={220}
-                color={Colors.success[500]}
-                color2={Colors.danger[500]}
+                color={colors.success[500]}
+                color2={colors.danger[500]}
                 thickness={3}
                 thickness2={3}
-                dataPointsColor={Colors.success[500]}
-                dataPointsColor2={Colors.danger[500]}
+                dataPointsColor={colors.success[500]}
+                dataPointsColor2={colors.danger[500]}
                 curved
                 isAnimated
                 initialSpacing={20}
                 noOfSections={4}
                 yAxisThickness={0}
                 rulesType="solid"
-                rulesColor={Colors.gray[200]}
-                yAxisTextStyle={{ color: Colors.gray[500] }}
-                xAxisLabelTextStyle={{ color: Colors.gray[500], fontSize: 10 }}
+                rulesColor={colors.gray[200]}
+                yAxisTextStyle={{ color: colors.gray[500] }}
+                xAxisLabelTextStyle={{ color: colors.gray[500], fontSize: 10 }}
             />
         </View>
     );
@@ -72,9 +77,10 @@ export const IncomeExpenseLineChart: React.FC<{ data: MonthlyComparison[], width
 
 // --- Trend Line Chart ---
 export const TrendLineChart: React.FC<{ data: any[], type: 'daily' | 'monthly', width?: number, predictedData?: { total: number, label: string } }> = ({ data, type, width = screenWidth - 60, predictedData }) => {
-    if (!data || data.length === 0) return <Text style={styles.noData}>No trend data available</Text>;
+    const { colors, isDark } = useTheme();
+    if (!data || data.length === 0) return <Text style={[styles.noData, { color: colors.gray[500] }]}>No trend data available</Text>;
 
-    const chartData = data.map((item, index) => ({
+    const chartData = data.map((item) => ({
         value: item.total,
         label: type === 'daily' ? format(new Date(item.date), 'd') : format(new Date(item.month + '-01'), 'MMM'),
         dataPointText: formatCurrency(Math.round(item.total)),
@@ -85,8 +91,8 @@ export const TrendLineChart: React.FC<{ data: any[], type: 'daily' | 'monthly', 
             value: predictedData.total,
             label: predictedData.label,
             dataPointText: formatCurrency(Math.round(predictedData.total)),
-            dataPointColor: Colors.primary[300],
-            textColor: Colors.primary[400],
+            dataPointColor: colors.primary[300],
+            textColor: colors.primary[400],
             textShiftY: -10,
         } as any);
     }
@@ -97,20 +103,20 @@ export const TrendLineChart: React.FC<{ data: any[], type: 'daily' | 'monthly', 
                 data={chartData}
                 width={width}
                 height={220}
-                color={Colors.primary[500]}
+                color={colors.primary[500]}
                 thickness={3}
-                dataPointsColor={Colors.primary[700]}
-                startFillColor={Colors.primary[200]}
-                endFillColor={Colors.primary[50]}
+                dataPointsColor={isDark ? colors.primary[400] : colors.primary[700]}
+                startFillColor={colors.primary[200]}
+                endFillColor={isDark ? colors.gray[100] : colors.primary[50]}
                 startOpacity={0.9}
                 endOpacity={0.2}
                 initialSpacing={20}
                 noOfSections={4}
                 yAxisThickness={0}
                 rulesType="solid"
-                rulesColor={Colors.gray[200]}
-                yAxisTextStyle={{ color: Colors.gray[600], fontSize: 10, fontFamily: Typography.family.medium }}
-                xAxisLabelTextStyle={{ color: Colors.gray[600], fontSize: 11, fontFamily: Typography.family.bold }}
+                rulesColor={colors.gray[200]}
+                yAxisTextStyle={{ color: colors.gray[600], fontSize: 10, fontFamily: Typography.family.medium }}
+                xAxisLabelTextStyle={{ color: colors.gray[600], fontSize: 11, fontFamily: Typography.family.bold }}
                 isAnimated
                 curved
             />
@@ -122,20 +128,21 @@ export const TrendLineChart: React.FC<{ data: any[], type: 'daily' | 'monthly', 
 
 // --- Weekly Bar Chart ---
 export const WeeklyBarChart: React.FC<{ data: { week: string, total: number }[], width?: number }> = ({ data, width = screenWidth - 60 }) => {
-    if (!data || data.length === 0) return <Text style={styles.noData}>No weekly data available</Text>;
+    const { colors } = useTheme();
+    if (!data || data.length === 0) return <Text style={[styles.noData, { color: colors.gray[500] }]}>No weekly data available</Text>;
 
     const maxVal = Math.max(...data.map(d => d.total));
 
     // Fix: If all values are 0, showing an empty chart is confusing. Show friendly message instead.
     if (maxVal === 0) {
-        return <Text style={styles.noData}>No spending recorded for this week</Text>;
+        return <Text style={[styles.noData, { color: colors.gray[500] }]}>No spending recorded for this week</Text>;
     }
 
     const chartData = data.map(item => ({
         value: item.total,
         label: item.week,
-        frontColor: Colors.primary[600],
-        topLabelComponent: () => <Text style={{ color: Colors.gray[800], fontSize: 10, fontWeight: '700', marginBottom: 2 }}>{formatCurrency(Math.round(item.total))}</Text>,
+        frontColor: colors.primary[600],
+        topLabelComponent: () => <Text style={{ color: colors.gray[800], fontSize: 10, fontWeight: '700', marginBottom: 2 }}>{formatCurrency(Math.round(item.total))}</Text>,
     }));
 
     return (
@@ -152,10 +159,10 @@ export const WeeklyBarChart: React.FC<{ data: { week: string, total: number }[],
                 barBorderRadius={4}
                 yAxisThickness={0}
                 xAxisThickness={0}
-                rulesColor={Colors.gray[200]}
+                rulesColor={colors.gray[200]}
                 rulesType="solid"
-                yAxisTextStyle={{ color: Colors.gray[500] }}
-                xAxisLabelTextStyle={{ color: Colors.gray[500], fontSize: 12 }}
+                yAxisTextStyle={{ color: colors.gray[500] }}
+                xAxisLabelTextStyle={{ color: colors.gray[500], fontSize: 12 }}
                 isAnimated
             />
         </View>
@@ -164,13 +171,14 @@ export const WeeklyBarChart: React.FC<{ data: { week: string, total: number }[],
 
 // --- Expense Histogram ---
 export const ExpenseHistogram: React.FC<{ data: ExpenseDistribution[], width?: number }> = ({ data, width = screenWidth - 60 }) => {
-    if (!data || data.length === 0) return <Text style={styles.noData}>No distribution data available</Text>;
+    const { colors } = useTheme();
+    if (!data || data.length === 0) return <Text style={[styles.noData, { color: colors.gray[500] }]}>No distribution data available</Text>;
 
     const chartData = data.map(item => ({
         value: item.count,
         label: item.range,
-        frontColor: Colors.primary[500],
-        topLabelComponent: () => <Text style={styles.topLabel}>{item.count}</Text>,
+        frontColor: colors.primary[500],
+        topLabelComponent: () => <Text style={[styles.topLabel, { color: colors.gray[800] }]}>{item.count}</Text>,
     }));
 
     return (
@@ -182,11 +190,11 @@ export const ExpenseHistogram: React.FC<{ data: ExpenseDistribution[], width?: n
                 barWidth={40}
                 noOfSections={3}
                 barBorderRadius={4}
-                frontColor={Colors.primary[500]}
+                frontColor={colors.primary[500]}
                 yAxisThickness={0}
                 xAxisThickness={0}
                 isAnimated
-                xAxisLabelTextStyle={{ color: Colors.gray[500], fontSize: 10, width: 60, textAlign: 'center' }}
+                xAxisLabelTextStyle={{ color: colors.gray[500], fontSize: 10, width: 60, textAlign: 'center' }}
             />
         </View>
     );
@@ -201,6 +209,7 @@ interface CategoryDrilldownProps {
 }
 
 export const CategoryDrillDown: React.FC<CategoryDrilldownProps> = ({ categoryData, onSelectCategory, selectedCategory, subcategoryData }) => {
+    const { colors, radius } = useTheme();
     const pieData = categoryData.map((item, index) => ({
         value: item.total,
         text: Math.round(item.total).toString(),
@@ -228,24 +237,31 @@ export const CategoryDrillDown: React.FC<CategoryDrilldownProps> = ({ categoryDa
 
             <View style={styles.legendContainer}>
                 {pieData.map((item, index) => (
-                    <TouchableOpacity key={index} style={[styles.legendItem, selectedCategory === item.legend && styles.selectedLegend]} onPress={() => item.onPress()}>
+                    <TouchableOpacity
+                        key={index}
+                        style={[
+                            styles.legendItem,
+                            selectedCategory === item.legend && [styles.selectedLegend, { backgroundColor: colors.gray[100] }],
+                        ]}
+                        onPress={() => item.onPress()}
+                    >
                         <View style={[styles.dot, { backgroundColor: item.color }]} />
-                        <Text style={styles.legendText}>{item.legend}</Text>
-                        <Text style={styles.legendValue}>{formatCurrency(Math.round(item.value))}</Text>
+                        <Text style={[styles.legendText, { color: colors.gray[700] }]}>{item.legend}</Text>
+                        <Text style={[styles.legendValue, { color: colors.gray[900] }]}>{formatCurrency(Math.round(item.value))}</Text>
                     </TouchableOpacity>
                 ))}
             </View>
 
             {selectedCategory && (
-                <View style={styles.subCatContainer}>
-                    <Text style={styles.subCatTitle}>Breakdown: {selectedCategory}</Text>
+                <View style={[styles.subCatContainer, { backgroundColor: colors.gray[50], borderRadius: radius.md }]}>
+                    <Text style={[styles.subCatTitle, { color: colors.gray[800] }]}>Breakdown: {selectedCategory}</Text>
                     {subcategoryData.length > 0 ? (
                         <BarChart
                             data={subcategoryData.map(s => ({
                                 value: s.total,
                                 label: s.subcategory,
-                                frontColor: Colors.success[500],
-                                topLabelComponent: () => <Text style={styles.topLabel}>{formatCurrency(Math.round(s.total))}</Text>
+                                frontColor: colors.success[500],
+                                topLabelComponent: () => <Text style={[styles.topLabel, { color: colors.gray[800] }]}>{formatCurrency(Math.round(s.total))}</Text>
                             }))}
                             width={screenWidth - 80}
                             height={180}
@@ -253,10 +269,10 @@ export const CategoryDrillDown: React.FC<CategoryDrilldownProps> = ({ categoryDa
                             noOfSections={3}
                             isAnimated
                             yAxisThickness={0}
-                            xAxisLabelTextStyle={{ fontSize: 10, color: Colors.gray[500] }}
+                            xAxisLabelTextStyle={{ fontSize: 10, color: colors.gray[500] }}
                         />
                     ) : (
-                        <Text style={styles.noData}>No subcategory data</Text>
+                        <Text style={[styles.noData, { color: colors.gray[500] }]}>No subcategory data</Text>
                     )}
                 </View>
             )}
@@ -266,7 +282,8 @@ export const CategoryDrillDown: React.FC<CategoryDrilldownProps> = ({ categoryDa
 
 // --- Monthly Stacked Bar Chart ---
 export const MonthlyStackedBarChart: React.FC<{ data: MonthlyCategoryTotal[], width?: number }> = ({ data, width = screenWidth - 60 }) => {
-    if (!data || data.length === 0) return <Text style={styles.noData}>No history available</Text>;
+    const { colors } = useTheme();
+    if (!data || data.length === 0) return <Text style={[styles.noData, { color: colors.gray[500] }]}>No history available</Text>;
 
     // Group by month
     const months = [...new Set(data.map(d => d.month))];
@@ -275,7 +292,7 @@ export const MonthlyStackedBarChart: React.FC<{ data: MonthlyCategoryTotal[], wi
     // Prepare stacked data
     const stackedData = months.map(month => {
         const monthData = data.filter(d => d.month === month);
-        const stacks = monthData.map((d, index) => ({
+        const stacks = monthData.map((d) => ({
             value: d.total,
             color: getValueColor(categories.indexOf(d.category)),
             marginBottom: 2,
@@ -299,13 +316,13 @@ export const MonthlyStackedBarChart: React.FC<{ data: MonthlyCategoryTotal[], wi
                 isAnimated
                 yAxisThickness={0}
                 xAxisThickness={0}
-                xAxisLabelTextStyle={{ color: Colors.gray[500], fontSize: 10 }}
+                xAxisLabelTextStyle={{ color: colors.gray[500], fontSize: 10 }}
             />
             <View style={styles.legendContainer}>
                 {categories.map((cat, index) => (
                     <View key={index} style={styles.legendItem}>
                         <View style={[styles.dot, { backgroundColor: getValueColor(index) }]} />
-                        <Text style={styles.legendText}>{cat}</Text>
+                        <Text style={[styles.legendText, { color: colors.gray[700] }]}>{cat}</Text>
                     </View>
                 ))}
             </View>

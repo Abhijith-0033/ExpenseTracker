@@ -5,6 +5,7 @@ import {
 } from 'react-native';
 import { Trash2, Edit2, CheckCircle2, AlertTriangle, Info } from 'lucide-react-native';
 import { Colors, Typography, Layout } from '../constants/Theme';
+import { useTheme } from '../context/ThemeContext';
 
 const { height: SCREEN_HEIGHT } = Dimensions.get('window');
 
@@ -21,24 +22,6 @@ interface ConfirmActionSheetProps {
   onCancel: () => void;
 }
 
-const ICONS: Record<ConfirmActionType, React.ReactNode> = {
-  delete:  <Trash2 size={28} color={Colors.danger[600]} />,
-  edit:    <Edit2 size={28} color={Colors.primary[600]} />,
-  approve: <CheckCircle2 size={28} color={Colors.success[600]} />,
-  warning: <AlertTriangle size={28} color={Colors.warning[600]} />,
-  pay:     <CheckCircle2 size={28} color={Colors.success[600]} />,
-  info:    <Info size={28} color={Colors.primary[600]} />,
-};
-
-const ICON_BG: Record<ConfirmActionType, string> = {
-  delete:  Colors.danger[50],
-  edit:    Colors.primary[50],
-  approve: Colors.success[50],
-  warning: '#FEF9C3',
-  pay:     Colors.success[50],
-  info:    Colors.primary[50],
-};
-
 export const ConfirmActionSheet: React.FC<ConfirmActionSheetProps> = ({
   visible,
   title,
@@ -49,72 +32,127 @@ export const ConfirmActionSheet: React.FC<ConfirmActionSheetProps> = ({
   onConfirm,
   onCancel,
 }) => {
+  const { colors, typography, radius, isDark } = useTheme();
+  const [shouldRender, setShouldRender] = React.useState(visible);
+  const shouldRenderRef = React.useRef(visible);
   const slideAnim = React.useRef(new Animated.Value(SCREEN_HEIGHT)).current;
+
+  const icons = React.useMemo<Record<ConfirmActionType, React.ReactNode>>(() => ({
+    delete:  <Trash2 size={28} color={isDark ? colors.danger[400] : colors.danger[600]} />,
+    edit:    <Edit2 size={28} color={isDark ? colors.primary[400] : colors.primary[600]} />,
+    approve: <CheckCircle2 size={28} color={isDark ? colors.success[400] : colors.success[600]} />,
+    warning: <AlertTriangle size={28} color={isDark ? colors.warning[400] : colors.warning[600]} />,
+    pay:     <CheckCircle2 size={28} color={isDark ? colors.success[400] : colors.success[600]} />,
+    info:    <Info size={28} color={isDark ? colors.primary[400] : colors.primary[600]} />,
+  }), [colors, isDark]);
+
+  const iconBg = React.useMemo<Record<ConfirmActionType, string>>(() => ({
+    delete:  isDark ? 'rgba(212, 77, 77, 0.18)' : colors.danger[50],
+    edit:    isDark ? `${colors.primary[500]}24` : colors.primary[50],
+    approve: isDark ? 'rgba(77, 150, 111, 0.18)' : colors.success[50],
+    warning: isDark ? 'rgba(207, 141, 50, 0.18)' : '#FEF9C3',
+    pay:     isDark ? 'rgba(77, 150, 111, 0.18)' : colors.success[50],
+    info:    isDark ? `${colors.primary[500]}24` : colors.primary[50],
+  }), [colors, isDark]);
 
   useEffect(() => {
     if (visible) {
+      shouldRenderRef.current = true;
+      setShouldRender(true);
+      slideAnim.stopAnimation();
       Animated.spring(slideAnim, {
         toValue: 0,
         damping: 20,
         stiffness: 200,
         useNativeDriver: true,
       }).start();
-    } else {
+    } else if (shouldRenderRef.current) {
+      slideAnim.stopAnimation();
       Animated.timing(slideAnim, {
         toValue: SCREEN_HEIGHT,
         duration: 250,
         useNativeDriver: true,
-      }).start();
+      }).start(({ finished }) => {
+        if (finished) {
+          shouldRenderRef.current = false;
+          setShouldRender(false);
+        }
+      });
     }
   }, [visible, slideAnim]);
 
-  if (!visible) return null;
+  if (!shouldRender) return null;
 
-  const btnColor = confirmColor || (actionType === 'delete' ? Colors.danger[600] : Colors.primary[600]);
+  const btnColor = confirmColor || (actionType === 'delete' ? colors.danger[600] : colors.primary[600]);
 
   return (
-    <Modal visible={visible} transparent animationType="none" statusBarTranslucent>
+    <Modal visible={shouldRender} transparent animationType="none" statusBarTranslucent onRequestClose={onCancel}>
       <TouchableWithoutFeedback onPress={onCancel}>
         <View style={styles.backdrop} />
       </TouchableWithoutFeedback>
       <Animated.View
-        style={[styles.sheet, { transform: [{ translateY: slideAnim }] }]}
+        style={[
+          styles.sheet,
+          { backgroundColor: colors.white, transform: [{ translateY: slideAnim }] },
+        ]}
       >
         {/* Drag Handle */}
-        <View style={styles.handle} />
+        <View style={[styles.handle, { backgroundColor: colors.gray[200] }]} />
 
         {/* Icon */}
-        <View style={[styles.iconBox, { backgroundColor: ICON_BG[actionType] }]}>
-          {ICONS[actionType]}
+        <View style={[styles.iconBox, { backgroundColor: iconBg[actionType], borderRadius: radius.lg }]}>
+          {icons[actionType]}
         </View>
 
         {/* Title */}
-        <Text style={styles.title}>{title}</Text>
+        <Text style={[styles.title, { color: colors.gray[900], fontSize: typography.size.xl }]}>{title}</Text>
 
         {/* Description */}
-        <Text style={styles.description}>{description}</Text>
+        <Text style={[styles.description, { color: colors.gray[500], fontSize: typography.size.sm }]}>{description}</Text>
 
         {/* NOTE: This cannot be undone — shown ONLY for delete/warning */}
         {(actionType === 'delete' || actionType === 'warning') && (
-          <View style={styles.irreversibleRow}>
-            <AlertTriangle size={12} color={Colors.danger[500]} />
-            <Text style={styles.irreversibleText}>This action cannot be undone.</Text>
+          <View
+            style={[
+              styles.irreversibleRow,
+              {
+                backgroundColor: isDark ? 'rgba(212, 77, 77, 0.16)' : colors.danger[50],
+                borderRadius: radius.sm,
+              },
+            ]}
+          >
+            <AlertTriangle size={12} color={isDark ? colors.danger[400] : colors.danger[500]} />
+            <Text
+              style={[
+                styles.irreversibleText,
+                {
+                  color: isDark ? colors.danger[400] : colors.danger[600],
+                  fontSize: typography.size.xs,
+                },
+              ]}
+            >
+              This action cannot be undone.
+            </Text>
           </View>
         )}
 
         {/* Buttons */}
         <View style={styles.btnRow}>
           {actionType !== 'info' && (
-            <TouchableOpacity style={styles.cancelBtn} onPress={onCancel} activeOpacity={0.8}>
-              <Text style={styles.cancelBtnText}>Cancel</Text>
+            <TouchableOpacity
+              style={[styles.cancelBtn, { backgroundColor: colors.gray[100], borderRadius: radius.lg }]}
+              onPress={onCancel}
+              activeOpacity={0.8}
+            >
+              <Text style={[styles.cancelBtnText, { color: colors.gray[700], fontSize: typography.size.md }]}>Cancel</Text>
             </TouchableOpacity>
           )}
           <TouchableOpacity
-            style={[styles.confirmBtn, { backgroundColor: btnColor }]}
+            style={[styles.confirmBtn, { backgroundColor: btnColor, borderRadius: radius.lg }]}
             onPress={onConfirm}
             activeOpacity={0.8}
           >
-            <Text style={styles.confirmBtnText}>{confirmLabel}</Text>
+            <Text style={[styles.confirmBtnText, { color: '#FFFFFF', fontSize: typography.size.md }]}>{confirmLabel}</Text>
           </TouchableOpacity>
         </View>
       </Animated.View>

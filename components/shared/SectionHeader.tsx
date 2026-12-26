@@ -1,7 +1,8 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, ViewStyle } from 'react-native';
+import { View, Text, Pressable, StyleSheet, ViewStyle } from 'react-native';
 import { ChevronRight } from 'lucide-react-native';
-import { Colors, Typography, Layout } from '../../constants/Theme';
+import { Typography, Layout } from '../../constants/Theme';
+import { useTheme } from '../../context/ThemeContext';
 
 interface SectionHeaderProps {
     title: string;
@@ -16,14 +17,18 @@ export const SectionHeader: React.FC<SectionHeaderProps> = ({
     onAction,
     style
 }) => {
+    const { colors, typography } = useTheme();
     return (
         <View style={[styles.container, style]}>
-            <Text style={styles.title}>{title}</Text>
+            <Text style={[styles.title, { color: colors.gray[900], fontSize: typography.size.lg }]}>{title}</Text>
             {actionLabel && onAction && (
-                <TouchableOpacity style={styles.actionBtn} onPress={onAction}>
-                    <Text style={styles.actionText}>{actionLabel}</Text>
-                    <ChevronRight size={16} color={Colors.primary[600]} />
-                </TouchableOpacity>
+                <Pressable
+                    style={({ pressed }) => [styles.actionBtn, pressed && styles.pressed]}
+                    onPress={onAction}
+                >
+                    <Text style={[styles.actionText, { color: colors.primary[600], fontSize: typography.size.sm }]}>{actionLabel}</Text>
+                    <ChevronRight size={16} color={colors.primary[600]} />
+                </Pressable>
             )}
         </View>
     );
@@ -39,7 +44,6 @@ const styles = StyleSheet.create({
     title: {
         fontSize: Typography.size.lg,
         fontFamily: Typography.family.bold,
-        color: Colors.gray[900],
     },
     actionBtn: {
         flexDirection: 'row',
@@ -48,7 +52,10 @@ const styles = StyleSheet.create({
     actionText: {
         fontSize: Typography.size.sm,
         fontFamily: Typography.family.medium,
-        color: Colors.primary[600],
         marginRight: 4,
-    }
+    },
+    pressed: {
+        opacity: 0.85,
+        transform: [{ scale: 0.97 }],
+    },
 });

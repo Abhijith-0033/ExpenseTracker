@@ -12,7 +12,7 @@ import {
   Share,
   Linking,
 } from 'react-native';
-import { ScrollView, GestureHandlerRootView } from 'react-native-gesture-handler';
+import { ScrollView } from 'react-native-gesture-handler';
 import { useRouter, useLocalSearchParams, useFocusEffect } from 'expo-router';
 import {
   ArrowLeft,
@@ -34,6 +34,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { isToday, isYesterday, format } from 'date-fns';
 
 import { Colors, Layout, Typography } from '../../constants/Theme';
+import { useTheme } from '../../context/ThemeContext';
 import {
   getGroupById,
   getGroupMembers,
@@ -66,6 +67,7 @@ const MY_MEMBER_KEY = (groupId: number) => `bill_splitter_me_${groupId}`;
 export default function GroupDetailsScreen() {
   const router = useRouter();
   const params = useLocalSearchParams();
+  const { colors, radius, isDark } = useTheme();
   const groupId = parseInt(params.id as string, 10);
 
   const [group, setGroup] = useState<BillGroup | null>(null);
@@ -286,30 +288,30 @@ export default function GroupDetailsScreen() {
 
   if (loading || !group) {
     return (
-      <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color={Colors.primary[600]} />
+      <View style={[styles.loadingContainer, { backgroundColor: colors.gray[50] }]}>
+        <ActivityIndicator size="large" color={colors.primary[600]} />
       </View>
     );
   }
 
   return (
-    <GestureHandlerRootView style={{ flex: 1 }}>
-      <View style={styles.container}>
+    <View style={{ flex: 1 }}>
+      <View style={[styles.container, { backgroundColor: colors.gray[50] }]}>
         {/* Header */}
-        <View style={styles.header}>
+        <View style={[styles.header, { backgroundColor: colors.white, borderBottomColor: colors.gray[200] }]}>
           <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
-            <ArrowLeft size={24} color={Colors.gray[900]} />
+            <ArrowLeft size={24} color={colors.gray[900]} />
           </TouchableOpacity>
 
           <View style={styles.headerTextContainer}>
             <View style={styles.groupHeaderRow}>
               <Text style={styles.groupEmoji}>{group.emoji || '🧾'}</Text>
-              <Text style={styles.headerTitle} numberOfLines={1}>
+              <Text style={[styles.headerTitle, { color: colors.gray[900] }]} numberOfLines={1}>
                 {group.name}
               </Text>
             </View>
             {group.description ? (
-              <Text style={styles.headerSubtitle} numberOfLines={1}>
+              <Text style={[styles.headerSubtitle, { color: colors.gray[500] }]} numberOfLines={1}>
                 {group.description}
               </Text>
             ) : null}
@@ -317,62 +319,74 @@ export default function GroupDetailsScreen() {
 
           <View style={styles.headerActions}>
             <TouchableOpacity onPress={() => setShowMembersModal(true)} hitSlop={8}>
-              <Users size={20} color={Colors.gray[700]} />
+              <Users size={20} color={colors.gray[700]} />
             </TouchableOpacity>
             <TouchableOpacity onPress={() => setShowExportOptions(true)} hitSlop={8}>
-              <Share2 size={20} color={Colors.primary[600]} />
+              <Share2 size={20} color={colors.primary[600]} />
             </TouchableOpacity>
             <TouchableOpacity
               onPress={() => router.push(`/bill-splitter/manage-group?id=${groupId}`)}
               hitSlop={8}
             >
-              <Settings size={20} color={Colors.gray[800]} />
+              <Settings size={20} color={colors.gray[800]} />
             </TouchableOpacity>
           </View>
         </View>
 
         {/* 3-Tab Selector */}
-        <View style={styles.tabBar}>
+        <View style={[styles.tabBar, { backgroundColor: colors.gray[50], borderBottomColor: colors.gray[200] }]}>
           <TouchableOpacity
-            style={[styles.tabItem, activeTab === 'expenses' && styles.tabItemActive]}
+            style={[styles.tabItem, activeTab === 'expenses' && { borderBottomColor: colors.primary[600], backgroundColor: colors.white }]}
             onPress={() => setActiveTab('expenses')}
           >
             <Receipt
               size={16}
-              color={activeTab === 'expenses' ? Colors.primary[700] : Colors.gray[500]}
+              color={activeTab === 'expenses' ? (isDark ? colors.primary[400] : colors.primary[700]) : colors.gray[500]}
             />
             <Text
-              style={[styles.tabLabel, activeTab === 'expenses' && styles.tabLabelActive]}
+              style={[
+                styles.tabLabel,
+                { color: colors.gray[500] },
+                activeTab === 'expenses' && { color: isDark ? colors.primary[400] : colors.primary[700], fontWeight: '700' },
+              ]}
             >
               Expenses
             </Text>
           </TouchableOpacity>
 
           <TouchableOpacity
-            style={[styles.tabItem, activeTab === 'balances' && styles.tabItemActive]}
+            style={[styles.tabItem, activeTab === 'balances' && { borderBottomColor: colors.primary[600], backgroundColor: colors.white }]}
             onPress={() => setActiveTab('balances')}
           >
             <Scale
               size={16}
-              color={activeTab === 'balances' ? Colors.primary[700] : Colors.gray[500]}
+              color={activeTab === 'balances' ? (isDark ? colors.primary[400] : colors.primary[700]) : colors.gray[500]}
             />
             <Text
-              style={[styles.tabLabel, activeTab === 'balances' && styles.tabLabelActive]}
+              style={[
+                styles.tabLabel,
+                { color: colors.gray[500] },
+                activeTab === 'balances' && { color: isDark ? colors.primary[400] : colors.primary[700], fontWeight: '700' },
+              ]}
             >
               Balances
             </Text>
           </TouchableOpacity>
 
           <TouchableOpacity
-            style={[styles.tabItem, activeTab === 'summary' && styles.tabItemActive]}
+            style={[styles.tabItem, activeTab === 'summary' && { borderBottomColor: colors.primary[600], backgroundColor: colors.white }]}
             onPress={() => setActiveTab('summary')}
           >
             <PieChart
               size={16}
-              color={activeTab === 'summary' ? Colors.primary[700] : Colors.gray[500]}
+              color={activeTab === 'summary' ? (isDark ? colors.primary[400] : colors.primary[700]) : colors.gray[500]}
             />
             <Text
-              style={[styles.tabLabel, activeTab === 'summary' && styles.tabLabelActive]}
+              style={[
+                styles.tabLabel,
+                { color: colors.gray[500] },
+                activeTab === 'summary' && { color: isDark ? colors.primary[400] : colors.primary[700], fontWeight: '700' },
+              ]}
             >
               Summary
             </Text>
@@ -389,6 +403,7 @@ export default function GroupDetailsScreen() {
                 setRefreshing(true);
                 fetchData();
               }}
+              tintColor={colors.primary[500]}
             />
           }
         >
@@ -396,18 +411,18 @@ export default function GroupDetailsScreen() {
           {activeTab === 'expenses' && (
             <View>
               {/* Search Bar */}
-              <View style={styles.searchBar}>
-                <Search size={16} color={Colors.gray[400]} />
+              <View style={[styles.searchBar, { backgroundColor: colors.gray[100], borderRadius: radius.lg }]}>
+                <Search size={16} color={colors.gray[400]} />
                 <TextInput
-                  style={styles.searchInput}
+                  style={[styles.searchInput, { color: colors.gray[900] }]}
                   placeholder="Search group expenses..."
-                  placeholderTextColor={Colors.gray[400]}
+                  placeholderTextColor={colors.gray[400]}
                   value={searchQuery}
                   onChangeText={setSearchQuery}
                 />
                 {searchQuery.length > 0 && (
                   <TouchableOpacity onPress={() => setSearchQuery('')}>
-                    <X size={16} color={Colors.gray[400]} />
+                    <X size={16} color={colors.gray[400]} />
                   </TouchableOpacity>
                 )}
               </View>
@@ -416,7 +431,7 @@ export default function GroupDetailsScreen() {
               {groupedExpenses.length > 0 ? (
                 groupedExpenses.map(dayGroup => (
                   <View key={dayGroup.title} style={styles.dayGroupSection}>
-                    <Text style={styles.dayGroupHeader}>{dayGroup.title}</Text>
+                    <Text style={[styles.dayGroupHeader, { color: colors.gray[500] }]}>{dayGroup.title}</Text>
                     {dayGroup.items.map(expense => (
                       <SwipeableRow
                         key={expense.id}
@@ -444,10 +459,10 @@ export default function GroupDetailsScreen() {
               ) : (
                 <View style={styles.emptyContainer}>
                   <Text style={styles.emptyEmoji}>🧾</Text>
-                  <Text style={styles.emptyTitle}>
+                  <Text style={[styles.emptyTitle, { color: colors.gray[800] }]}>
                     {searchQuery ? 'No matching expenses' : 'No expenses yet'}
                   </Text>
-                  <Text style={styles.emptyText}>
+                  <Text style={[styles.emptyText, { color: colors.gray[500] }]}>
                     {searchQuery
                       ? 'Try another search term'
                       : 'Tap the + button to add the first shared expense!'}
@@ -488,11 +503,11 @@ export default function GroupDetailsScreen() {
         {/* Floating Add Expense Button */}
         {activeTab === 'expenses' && (
           <TouchableOpacity
-            style={styles.fab}
+            style={[styles.fab, { backgroundColor: colors.primary[600] }]}
             onPress={() => router.push(`/bill-splitter/add-group-expense?groupId=${groupId}`)}
             activeOpacity={0.8}
           >
-            <Plus size={28} color="white" />
+            <Plus size={28} color="#FFFFFF" />
           </TouchableOpacity>
         )}
 
@@ -508,41 +523,41 @@ export default function GroupDetailsScreen() {
             activeOpacity={1}
             onPress={() => setShowExportOptions(false)}
           >
-            <View style={styles.exportSheet}>
-              <View style={styles.sheetHandle} />
-              <Text style={styles.sheetTitle}>Share & Export</Text>
+            <View style={[styles.exportSheet, { backgroundColor: colors.white, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl }]}>
+              <View style={[styles.sheetHandle, { backgroundColor: colors.gray[300] }]} />
+              <Text style={[styles.sheetTitle, { color: colors.gray[900] }]}>Share & Export</Text>
 
               <TouchableOpacity
-                style={styles.exportOption}
+                style={[styles.exportOption, { borderBottomColor: colors.gray[100] }]}
                 onPress={() => {
                   setShowExportOptions(false);
                   handleShareWhatsApp();
                 }}
               >
-                <View style={[styles.exportIcon, { backgroundColor: '#E8F5E9' }]}>
+                <View style={[styles.exportIcon, { backgroundColor: isDark ? 'rgba(37, 211, 102, 0.16)' : '#E8F5E9' }]}>
                   <MessageSquare size={20} color="#25D366" />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.exportLabel}>Share on WhatsApp</Text>
-                  <Text style={styles.exportSubLabel}>Quick text summary of balances and splits</Text>
+                  <Text style={[styles.exportLabel, { color: colors.gray[900] }]}>Share on WhatsApp</Text>
+                  <Text style={[styles.exportSubLabel, { color: colors.gray[500] }]}>Quick text summary of balances and splits</Text>
                 </View>
               </TouchableOpacity>
 
               <TouchableOpacity
-                style={styles.exportOption}
+                style={[styles.exportOption, { borderBottomColor: colors.gray[100] }]}
                 onPress={handleExportPdf}
                 disabled={exportingPdf}
               >
-                <View style={[styles.exportIcon, { backgroundColor: Colors.primary[50] }]}>
+                <View style={[styles.exportIcon, { backgroundColor: isDark ? `${colors.primary[500]}22` : colors.primary[50] }]}>
                   {exportingPdf ? (
-                    <ActivityIndicator size="small" color={Colors.primary[600]} />
+                    <ActivityIndicator size="small" color={colors.primary[600]} />
                   ) : (
-                    <FileText size={20} color={Colors.primary[600]} />
+                    <FileText size={20} color={colors.primary[600]} />
                   )}
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.exportLabel}>Export PDF Report</Text>
-                  <Text style={styles.exportSubLabel}>Full breakdown with pie chart and details</Text>
+                  <Text style={[styles.exportLabel, { color: colors.gray[900] }]}>Export PDF Report</Text>
+                  <Text style={[styles.exportSubLabel, { color: colors.gray[500] }]}>Full breakdown with pie chart and details</Text>
                 </View>
               </TouchableOpacity>
             </View>
@@ -557,28 +572,28 @@ export default function GroupDetailsScreen() {
           onRequestClose={() => setShowMembersModal(false)}
         >
           <View style={styles.modalOverlay}>
-            <View style={styles.membersSheetContent}>
+            <View style={[styles.membersSheetContent, { backgroundColor: colors.white, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl }]}>
               <View style={styles.modalHeader}>
-                <Text style={styles.modalTitle}>Group Members ({members.length})</Text>
+                <Text style={[styles.modalTitle, { color: colors.gray[900] }]}>Group Members ({members.length})</Text>
                 <TouchableOpacity onPress={() => setShowMembersModal(false)}>
-                  <X size={20} color={Colors.gray[500]} />
+                  <X size={20} color={colors.gray[500]} />
                 </TouchableOpacity>
               </View>
 
               <ScrollView style={{ maxHeight: 300 }}>
                 {members.map(m => (
-                  <View key={`member-${m.id}`} style={styles.memberListItem}>
-                    <View style={styles.memberAvatarCircle}>
-                      <Text style={styles.memberAvatarChar}>{m.name.charAt(0).toUpperCase()}</Text>
+                  <View key={`member-${m.id}`} style={[styles.memberListItem, { borderBottomColor: colors.gray[100] }]}>
+                    <View style={[styles.memberAvatarCircle, { backgroundColor: isDark ? `${colors.primary[500]}22` : colors.primary[50] }]}>
+                      <Text style={[styles.memberAvatarChar, { color: isDark ? colors.primary[400] : colors.primary[700] }]}>{m.name.charAt(0).toUpperCase()}</Text>
                     </View>
                     <View style={{ flex: 1 }}>
-                      <Text style={styles.memberNameText}>
+                      <Text style={[styles.memberNameText, { color: colors.gray[900] }]}>
                         {m.name} {m.id === myMemberId ? '(You)' : ''}
                       </Text>
                       {m.upi_id ? (
-                        <Text style={styles.memberUpiText}>UPI: {m.upi_id}</Text>
+                        <Text style={[styles.memberUpiText, { color: colors.primary[600] }]}>UPI: {m.upi_id}</Text>
                       ) : (
-                        <Text style={styles.noUpiText}>No UPI saved</Text>
+                        <Text style={[styles.noUpiText, { color: colors.gray[400] }]}>No UPI saved</Text>
                       )}
                     </View>
                   </View>
@@ -586,30 +601,50 @@ export default function GroupDetailsScreen() {
               </ScrollView>
 
               <View style={styles.addMemberSection}>
-                <Text style={styles.addMemberSectionTitle}>Add New Member</Text>
+                <Text style={[styles.addMemberSectionTitle, { color: colors.gray[700] }]}>Add New Member</Text>
                 <TextInput
-                  style={styles.inlineMemberInput}
+                  style={[
+                    styles.inlineMemberInput,
+                    {
+                      backgroundColor: colors.gray[100],
+                      borderColor: colors.gray[200],
+                      borderRadius: radius.md,
+                      color: colors.gray[900],
+                    },
+                  ]}
                   placeholder="Member Name"
-                  placeholderTextColor={Colors.gray[400]}
+                  placeholderTextColor={colors.gray[400]}
                   value={newMemberName}
                   onChangeText={setNewMemberName}
                 />
                 <TextInput
-                  style={styles.inlineMemberInput}
+                  style={[
+                    styles.inlineMemberInput,
+                    {
+                      backgroundColor: colors.gray[100],
+                      borderColor: colors.gray[200],
+                      borderRadius: radius.md,
+                      color: colors.gray[900],
+                    },
+                  ]}
                   placeholder="UPI ID (optional)"
-                  placeholderTextColor={Colors.gray[400]}
+                  placeholderTextColor={colors.gray[400]}
                   value={newMemberUpi}
                   onChangeText={setNewMemberUpi}
                   autoCapitalize="none"
                   keyboardType="email-address"
                 />
                 <TouchableOpacity
-                  style={[styles.addMemberSubmitBtn, savingMember && { opacity: 0.7 }]}
+                  style={[
+                    styles.addMemberSubmitBtn,
+                    { backgroundColor: colors.primary[600], borderRadius: radius.md },
+                    savingMember && { opacity: 0.7 },
+                  ]}
                   onPress={handleAddNewMember}
                   disabled={savingMember}
                 >
                   {savingMember ? (
-                    <ActivityIndicator size="small" color="white" />
+                    <ActivityIndicator size="small" color="#FFFFFF" />
                   ) : (
                     <Text style={styles.addMemberSubmitText}>Add to Group</Text>
                   )}
@@ -631,7 +666,7 @@ export default function GroupDetailsScreen() {
           />
         )}
       </View>
-    </GestureHandlerRootView>
+    </View>
   );
 }
 

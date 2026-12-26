@@ -3,11 +3,13 @@ import { ErrorBoundary } from 'react-error-boundary';
 import { TabErrorFallback } from '../../components/ErrorBoundary';
 import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Alert, Switch, Linking, Pressable } from 'react-native';
 import { useRouter, Link } from 'expo-router';
-import { ChevronRight, Wallet, Tag, Database, Bell, FileUp, FileDown, FileText, Info, Calendar, Users, Target, CalendarClock, RefreshCw, FileBarChart, Send, Lock, PiggyBank, Trash2, Palette, Mail } from 'lucide-react-native';
+import { ChevronRight, Wallet, Tag, Database, Bell, FileUp, FileDown, FileText, Info, Calendar, Users, Target, CalendarClock, RefreshCw, FileBarChart, Send, Lock, PiggyBank, Trash2, Palette, Mail, Briefcase, TrendingUp, Smartphone, Cloud } from 'lucide-react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useApp } from '../../context/AppContext';
 import { useTheme } from '../../context/ThemeContext';
 import { Colors, Typography, Layout } from '../../constants/Theme';
+import { ROUTES } from '../../constants/routes';
+import { getConfiguredSalaryDay, setConfiguredSalaryDay } from '../../services/salary/salaryEngine';
 import { checkReminderStatus, scheduleDailyReminder } from '../../services/notifications';
 import { exportData, exportCSV, restoreData } from '../../services/backup';
 import { COFFEE_CONFIG } from '../../src/support/coffeeConfig';
@@ -16,9 +18,20 @@ import { BuyMeACoffeeIcon } from '../../src/support/BuyMeACoffeeIcon';
 
 function SettingsContent() {
     const router = useRouter();
-    const { soundEnabled, setSoundEnabled } = useApp();
+    const { soundEnabled, setSoundEnabled, refreshData } = useApp();
     const { floatingEnabled, setFloatingEnabled } = useCoffeeSettings();
     const [reminderEnabled, setReminderEnabled] = useState(true);
+    const [salaryDay, setSalaryDay] = useState(1);
+
+    useEffect(() => {
+        getConfiguredSalaryDay().then(setSalaryDay);
+    }, []);
+
+    const cycleSalaryDay = async (delta: number) => {
+        const next = Math.max(1, Math.min(28, salaryDay + delta));
+        const saved = await setConfiguredSalaryDay(next);
+        setSalaryDay(saved);
+    };
 
     const handleBackupJSON = () => {
         exportData();
@@ -29,7 +42,7 @@ function SettingsContent() {
     };
 
     const handleRestore = () => {
-        restoreData();
+        restoreData(refreshData);
     };
 
     useEffect(() => {
@@ -60,6 +73,20 @@ function SettingsContent() {
 
                 <TouchableOpacity
                     style={styles.row}
+                    onPress={() => router.push('/cloud-sync-settings' as any)}
+                >
+                    <View style={[styles.rowIcon, { backgroundColor: '#ECFDF5' }]}>
+                        <Cloud size={20} color="#059669" />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                        <Text style={styles.rowText}>Cloud Sync & Account</Text>
+                        <Text style={styles.rowSubtext}>Multi-device sync, status, backup & sign out</Text>
+                    </View>
+                    <ChevronRight size={20} color="#9ca3af" />
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                    style={styles.row}
                     onPress={() => router.push('/theme-settings' as any)}
                 >
                     <View style={[styles.rowIcon, { backgroundColor: 'rgba(232, 145, 122, 0.15)' }]}>
@@ -68,6 +95,20 @@ function SettingsContent() {
                     <View style={{ flex: 1 }}>
                         <Text style={styles.rowText}>Appearance & Dashboard</Text>
                         <Text style={styles.rowSubtext}>Themes, dark mode, colors & widget layout</Text>
+                    </View>
+                    <ChevronRight size={20} color="#9ca3af" />
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                    style={styles.row}
+                    onPress={() => router.push('/widget-settings' as any)}
+                >
+                    <View style={[styles.rowIcon, { backgroundColor: '#E0F2FE' }]}>
+                        <Smartphone size={20} color="#0284C7" />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                        <Text style={styles.rowText}>Home Screen Widgets</Text>
+                        <Text style={styles.rowSubtext}>Customize Safe to Spend, Quick Add & Savings Goal</Text>
                     </View>
                     <ChevronRight size={20} color="#9ca3af" />
                 </TouchableOpacity>
@@ -157,6 +198,28 @@ function SettingsContent() {
             {/* Features Section */}
             <View style={styles.section}>
                 <Text style={styles.sectionTitle}>Features</Text>
+
+                <TouchableOpacity style={styles.row} onPress={() => router.push(ROUTES.SALARY_HUB as any)}>
+                    <View style={[styles.rowIcon, { backgroundColor: 'rgba(16,185,129,0.12)' }]}>
+                        <Briefcase size={20} color="#059669" />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                        <Text style={styles.rowText}>Salary Hub & Rules</Text>
+                        <Text style={styles.rowSubtext}>Safe-to-spend runway, allocation rules & hikes</Text>
+                    </View>
+                    <ChevronRight size={20} color="#9ca3af" />
+                </TouchableOpacity>
+
+                <TouchableOpacity style={styles.row} onPress={() => router.push(ROUTES.INVESTMENTS as any)}>
+                    <View style={[styles.rowIcon, { backgroundColor: 'rgba(14,165,233,0.12)' }]}>
+                        <TrendingUp size={20} color="#0284C7" />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                        <Text style={styles.rowText}>Investment Tracker</Text>
+                        <Text style={styles.rowSubtext}>Mutual funds (AMFI), stocks, FD/RD & SIPs</Text>
+                    </View>
+                    <ChevronRight size={20} color="#9ca3af" />
+                </TouchableOpacity>
                 
                 <TouchableOpacity style={styles.row} onPress={() => router.push('/savings-goals' as any)}>
                     <View style={[styles.rowIcon, { backgroundColor: '#F3E8FF' }]}>
@@ -272,6 +335,31 @@ function SettingsContent() {
                         trackColor={{ true: Colors.primary[500], false: Colors.gray[200] }}
                         thumbColor={Colors.white}
                     />
+                </View>
+
+                <View style={styles.row}>
+                    <View style={[styles.rowIcon, { backgroundColor: Colors.primary[50] }]}>
+                        <Calendar size={20} color={Colors.primary[600]} />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                        <Text style={styles.rowText}>Salary Cycle Day</Text>
+                        <Text style={styles.rowSubtext}>Day {salaryDay} of every month (1–28)</Text>
+                    </View>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                        <TouchableOpacity
+                            onPress={() => cycleSalaryDay(-1)}
+                            style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: Colors.gray[100], alignItems: 'center', justifyContent: 'center' }}
+                        >
+                            <Text style={{ fontFamily: Typography.family.bold, color: Colors.gray[800] }}>-</Text>
+                        </TouchableOpacity>
+                        <Text style={{ fontFamily: Typography.family.bold, color: Colors.gray[900], minWidth: 20, textAlign: 'center' }}>{salaryDay}</Text>
+                        <TouchableOpacity
+                            onPress={() => cycleSalaryDay(1)}
+                            style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: Colors.gray[100], alignItems: 'center', justifyContent: 'center' }}
+                        >
+                            <Text style={{ fontFamily: Typography.family.bold, color: Colors.gray[800] }}>+</Text>
+                        </TouchableOpacity>
+                    </View>
                 </View>
 
                 <View style={[styles.row, { borderBottomWidth: 0 }]}>
@@ -408,7 +496,7 @@ function SettingsContent() {
                     </View>
                     <View style={{ flex: 1 }}>
                         <Text style={styles.rowText}>Version</Text>
-                        <Text style={{ fontSize: Typography.size.xs, color: Colors.gray[500], fontFamily: Typography.family.regular }}>4.1.0 (Build 50)</Text>
+                        <Text style={{ fontSize: Typography.size.xs, color: Colors.gray[500], fontFamily: Typography.family.regular }}>4.2.0 (Build 50)</Text>
                     </View>
                 </View>
             </View>

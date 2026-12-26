@@ -3,7 +3,8 @@ import { View, Text, StyleSheet, Pressable, Platform } from 'react-native';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { subDays, isSameDay } from 'date-fns';
 import { BottomSheet } from './BottomSheet';
-import { Colors, Typography } from '../../../constants/Theme';
+import { Typography } from '../../../constants/Theme';
+import { useTheme } from '../../../context/ThemeContext';
 
 export interface DatePickerSheetProps {
   visible: boolean;
@@ -20,6 +21,7 @@ export const DatePickerSheet: React.FC<DatePickerSheetProps> = ({
   onSelectDate,
   typeColor,
 }) => {
+  const { colors } = useTheme();
   const [showCustomPicker, setShowCustomPicker] = useState(false);
 
   const today = new Date();
@@ -44,11 +46,12 @@ export const DatePickerSheet: React.FC<DatePickerSheetProps> = ({
             onPress={() => handleSelectQuick(today)}
             style={({ pressed }) => [
               styles.pill,
+              { backgroundColor: colors.gray[100] },
               isTodaySelected && { backgroundColor: typeColor },
               pressed && styles.pressed,
             ]}
           >
-            <Text style={[styles.pillText, isTodaySelected && styles.activePillText]}>
+            <Text style={[styles.pillText, { color: colors.gray[700] }, isTodaySelected && styles.activePillText]}>
               Today
             </Text>
           </Pressable>
@@ -57,11 +60,12 @@ export const DatePickerSheet: React.FC<DatePickerSheetProps> = ({
             onPress={() => handleSelectQuick(yesterday)}
             style={({ pressed }) => [
               styles.pill,
+              { backgroundColor: colors.gray[100] },
               isYesterdaySelected && { backgroundColor: typeColor },
               pressed && styles.pressed,
             ]}
           >
-            <Text style={[styles.pillText, isYesterdaySelected && styles.activePillText]}>
+            <Text style={[styles.pillText, { color: colors.gray[700] }, isYesterdaySelected && styles.activePillText]}>
               Yesterday
             </Text>
           </Pressable>
@@ -70,11 +74,12 @@ export const DatePickerSheet: React.FC<DatePickerSheetProps> = ({
             onPress={() => setShowCustomPicker(true)}
             style={({ pressed }) => [
               styles.pill,
+              { backgroundColor: colors.gray[100] },
               (isCustomSelected || showCustomPicker) && { backgroundColor: typeColor },
               pressed && styles.pressed,
             ]}
           >
-            <Text style={[styles.pillText, (isCustomSelected || showCustomPicker) && styles.activePillText]}>
+            <Text style={[styles.pillText, { color: colors.gray[700] }, (isCustomSelected || showCustomPicker) && styles.activePillText]}>
               Custom Date
             </Text>
           </Pressable>
@@ -125,7 +130,6 @@ const styles = StyleSheet.create({
     flex: 1,
     height: 40,
     borderRadius: 14,
-    backgroundColor: Colors.gray[100],
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -135,10 +139,9 @@ const styles = StyleSheet.create({
   pillText: {
     fontSize: Typography.size.xs,
     fontFamily: Typography.family.bold,
-    color: Colors.gray[700],
   },
   activePillText: {
-    color: Colors.white,
+    color: '#FFFFFF',
   },
   pickerWrapper: {
     alignItems: 'center',
@@ -153,7 +156,7 @@ const styles = StyleSheet.create({
     marginTop: 12,
   },
   doneBtnText: {
-    color: Colors.white,
+    color: '#FFFFFF',
     fontFamily: Typography.family.bold,
     fontSize: Typography.size.sm,
   },

@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Modal, TextInput, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Colors, Typography } from '../constants/Theme';
+import { useTheme } from '../context/ThemeContext';
 import { ArrowLeft, Target, Plus, CheckCircle2, Edit2, Trash2, X } from 'lucide-react-native';
 import { router } from 'expo-router';
 import { Card } from '../components/ui/Card';
@@ -14,13 +15,13 @@ import { ConfirmActionSheet, ConfirmActionType } from '../components/ConfirmActi
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { BarChart } from 'react-native-gifted-charts';
 
-const ProgressRing = ({ progress, size = 60, strokeWidth = 6, color = Colors.primary[500] }: { progress: number, size?: number, strokeWidth?: number, color?: string }) => {
+const ProgressRing = ({ progress, size = 60, strokeWidth = 6, color = Colors.primary[500], trackColor = Colors.gray[200] }: { progress: number, size?: number, strokeWidth?: number, color?: string, trackColor?: string }) => {
     const radius = (size - strokeWidth) / 2;
     const circumference = radius * 2 * Math.PI;
     const strokeDashoffset = circumference - progress * circumference;
     return (
         <Svg width={size} height={size}>
-            <Circle stroke={Colors.gray[200]} fill="none" cx={size/2} cy={size/2} r={radius} strokeWidth={strokeWidth} />
+            <Circle stroke={trackColor} fill="none" cx={size/2} cy={size/2} r={radius} strokeWidth={strokeWidth} />
             <Circle stroke={color} fill="none" cx={size/2} cy={size/2} r={radius} strokeWidth={strokeWidth}
                 strokeDasharray={circumference} strokeDashoffset={strokeDashoffset}
                 strokeLinecap="round" transform={`rotate(-90 ${size/2} ${size/2})`} />
@@ -32,6 +33,7 @@ export default function SavingsGoalsScreen() {
 }
 
 function SavingsGoalsContent() {
+    const { colors, typography, radius, isDark } = useTheme();
     const [goals, setGoals] = useState<SavingsGoal[]>([]);
     const [completedGoals, setCompletedGoals] = useState<SavingsGoal[]>([]);
     const [showAddModal, setShowAddModal] = useState(false);
@@ -65,12 +67,17 @@ function SavingsGoalsContent() {
     }, []);
 
     const loadData = async () => {
-        const [active, completed] = await Promise.all([
-            getGoals(),
-            getCompletedGoals()
-        ]);
-        setGoals(active);
-        setCompletedGoals(completed);
+        try {
+            const [active, completed] = await Promise.all([
+                getGoals(),
+                getCompletedGoals()
+            ]);
+            setGoals(active);
+            setCompletedGoals(completed);
+        } catch (error) {
+            console.error('Failed to load savings goals:', error);
+            Alert.alert('Error', 'Failed to load savings goals.');
+        }
     };
 
     const requestAddGoal = () => {
@@ -101,29 +108,36 @@ function SavingsGoalsContent() {
     };
 
     const commitAddGoal = async () => {
-        if (editingGoal) {
-            await updateGoal(editingGoal.id, {
-                name: newName,
-                target_amount: parseFloat(newTarget),
-                deadline: newDeadline.toISOString().split('T')[0]
-            });
-        } else {
-            await addGoal(newName, parseFloat(newTarget), newDeadline.toISOString().split('T')[0], null);
+        try {
+            if (editingGoal) {
+                await updateGoal(editingGoal.id, {
+                    name: newName,
+                    target_amount: parseFloat(newTarget),
+                    deadline: newDeadline.toISOString().split('T')[0]
+                });
+            } else {
+                await addGoal(newName, parseFloat(newTarget), newDeadline.toISOString().split('T')[0], null);
+            }
+
+            setShowAddModal(false);
+            setEditingGoal(null);
+            setErrors({});
+            setNewName('');
+            setNewTarget('');
+            await loadData();
+        } catch (error) {
+            console.error('Failed to save savings goal:', error);
+            Alert.alert('Error', 'Failed to save savings goal.');
         }
-        
-        setShowAddModal(false);
-        setEditingGoal(null);
-        setErrors({});
-        setNewName('');
-        setNewTarget('');
-        loadData();
     };
 
     const openEditModal = (goal: SavingsGoal) => {
+        setShowGoalDetailsModal(false);
         setEditingGoal(goal);
         setNewName(goal.name);
         setNewTarget(goal.target_amount.toString());
-        setNewDeadline(new Date(goal.deadline));
+        const parsedDeadline = goal.deadline ? new Date(goal.deadline) : new Date();
+        setNewDeadline(!isNaN(parsedDeadline.getTime()) ? parsedDeadline : new Date());
         setShowAddModal(true);
     };
 
@@ -136,9 +150,14 @@ function SavingsGoalsContent() {
     };
 
     const openGoalDetails = async (goal: SavingsGoal) => {
-        setSelectedGoal(goal);
-        setContributions(await getContributions(goal.id));
-        setShowGoalDetailsModal(true);
+        try {
+            setSelectedGoal(goal);
+            setContributions(await getContributions(goal.id));
+            setShowGoalDetailsModal(true);
+        } catch (error) {
+            console.error('Failed to load goal details:', error);
+            Alert.alert('Error', 'Failed to load goal details.');
+        }
     };
 
     const refreshSelectedGoal = async (goalId: number) => {
@@ -157,13 +176,18 @@ function SavingsGoalsContent() {
             actionType: 'delete',
             onConfirm: async () => {
                 setConfirmSheet(null);
-                await deleteGoal(goal.id);
-                if (selectedGoal?.id === goal.id) {
-                    setShowGoalDetailsModal(false);
-                    setSelectedGoal(null);
+                try {
+                    await deleteGoal(goal.id);
+                    if (selectedGoal?.id === goal.id) {
+                        setShowGoalDetailsModal(false);
+                        setSelectedGoal(null);
+                    }
+                    closeGoalModal();
+                    await loadData();
+                } catch (error) {
+                    console.error('Failed to delete savings goal:', error);
+                    Alert.alert('Error', 'Failed to delete savings goal.');
                 }
-                closeGoalModal();
-                loadData();
             }
         });
     };
@@ -190,19 +214,26 @@ function SavingsGoalsContent() {
     };
 
     const commitAddContribution = async (amount: number) => {
-        if (editingContribution) {
-            await updateContribution(editingContribution.id, amount, contribNotes);
-        } else {
-            await addContribution(selectedGoal!.id, amount, contribNotes || 'Manual contribution');
+        if (!selectedGoal) return;
+        try {
+            if (editingContribution) {
+                await updateContribution(editingContribution.id, amount, contribNotes);
+            } else {
+                await addContribution(selectedGoal.id, amount, contribNotes || 'Manual contribution');
+            }
+            setShowContributeModal(false);
+            setContribAmount('');
+            setContribNotes('');
+            setEditingContribution(null);
+            await refreshSelectedGoal(selectedGoal.id);
+        } catch (error) {
+            console.error('Failed to save contribution:', error);
+            Alert.alert('Error', 'Failed to save contribution.');
         }
-        setShowContributeModal(false);
-        setContribAmount('');
-        setContribNotes('');
-        setEditingContribution(null);
-        await refreshSelectedGoal(selectedGoal!.id);
     };
 
     const openContributionModal = (goal: SavingsGoal, contribution?: SavingsContribution) => {
+        setShowGoalDetailsModal(false);
         setSelectedGoal(goal);
         setEditingContribution(contribution || null);
         setContribAmount(contribution ? contribution.amount.toString() : '');
@@ -225,43 +256,48 @@ function SavingsGoalsContent() {
             actionType: 'delete',
             onConfirm: async () => {
                 setConfirmSheet(null);
-                await deleteContribution(contribution.id);
-                if (selectedGoal) await refreshSelectedGoal(selectedGoal.id);
+                try {
+                    await deleteContribution(contribution.id);
+                    if (selectedGoal) await refreshSelectedGoal(selectedGoal.id);
+                } catch (error) {
+                    console.error('Failed to delete contribution:', error);
+                    Alert.alert('Error', 'Failed to delete contribution.');
+                }
             }
         });
     };
 
     return (
-        <SafeAreaView style={styles.container} edges={['top']}>
+        <SafeAreaView style={[styles.container, { backgroundColor: colors.gray[50] }]} edges={['top']}>
             <View style={styles.header}>
                 <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
-                    <ArrowLeft size={24} color={Colors.gray[800]} />
+                    <ArrowLeft size={24} color={colors.gray[800]} />
                 </TouchableOpacity>
-                <Text style={styles.headerTitle}>Savings Goals</Text>
+                <Text style={[styles.headerTitle, { color: colors.gray[900], fontSize: typography.size.xl }]}>Savings Goals</Text>
                 <TouchableOpacity onPress={() => setShowAddModal(true)} style={styles.addButton}>
-                    <Plus size={24} color={Colors.primary[600]} />
+                    <Plus size={24} color={colors.primary[600]} />
                 </TouchableOpacity>
             </View>
 
             <ScrollView contentContainerStyle={styles.content}>
                 {goals.length === 0 && completedGoals.length === 0 ? (
                     <View style={styles.emptyState}>
-                        <Target size={48} color={Colors.gray[300]} />
-                        <Text style={styles.emptyText}>No savings goals yet</Text>
+                        <Target size={48} color={colors.gray[300]} />
+                        <Text style={[styles.emptyText, { color: colors.gray[500] }]}>No savings goals yet</Text>
                         <Button title="Create Goal" onPress={() => setShowAddModal(true)} style={{marginTop: 16}} />
                     </View>
                 ) : (
                     <>
                         {goals.length > 0 && (
-                            <Card style={{ marginBottom: 24, paddingVertical: 24, alignItems: 'center' }}>
-                                <Text style={[styles.sectionTitle, { alignSelf: 'flex-start', marginLeft: 20, marginTop: -4 }]}>Progress Overview</Text>
+                            <Card style={{ marginBottom: 24, paddingVertical: 24, alignItems: 'center', backgroundColor: colors.white, borderRadius: radius.lg }}>
+                                <Text style={[styles.sectionTitle, { color: colors.gray[900], alignSelf: 'flex-start', marginLeft: 20, marginTop: -4 }]}>Progress Overview</Text>
                                 <BarChart
                                     data={goals.map(g => ({
                                         value: g.current_amount,
                                         label: g.name.length > 6 ? g.name.substring(0, 5) + '..' : g.name,
-                                        frontColor: g.color || Colors.primary[500],
+                                        frontColor: g.color || colors.primary[500],
                                         topLabelComponent: () => (
-                                            <Text style={{color: Colors.gray[500], fontSize: 10, marginBottom: 4}}>
+                                            <Text style={{color: colors.gray[500], fontSize: 10, marginBottom: 4}}>
                                                 {Math.round(getGoalProgress(g) * 100)}%
                                             </Text>
                                         )
@@ -272,7 +308,8 @@ function SavingsGoalsContent() {
                                     hideRules
                                     xAxisThickness={0}
                                     yAxisThickness={0}
-                                    yAxisTextStyle={{color: Colors.gray[500], fontSize: 10}}
+                                    xAxisLabelTextStyle={{ color: colors.gray[500], fontSize: 10 }}
+                                    yAxisTextStyle={{color: colors.gray[500], fontSize: 10}}
                                     noOfSections={3}
                                     maxValue={Math.max(...goals.map(g => g.current_amount)) * 1.3 || 100}
                                     isAnimated
@@ -284,34 +321,34 @@ function SavingsGoalsContent() {
                             const weekly = calculateWeeklyTarget(goal);
                             return (
                                 <TouchableOpacity key={goal.id} activeOpacity={0.9} onPress={() => openGoalDetails(goal)}>
-                                <Card style={styles.goalCard}>
+                                <Card style={[styles.goalCard, { backgroundColor: colors.white, borderRadius: radius.lg }]}>
                                     <View style={styles.goalHeader}>
-                                        <View style={styles.goalIconBox}>
+                                        <View style={[styles.goalIconBox, { backgroundColor: colors.gray[100] }]}>
                                             <Text style={{fontSize: 24}}>{goal.icon}</Text>
                                         </View>
                                         <View style={styles.goalInfo}>
                                             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                                                <Text style={styles.goalName}>{goal.name}</Text>
+                                                <Text style={[styles.goalName, { color: colors.gray[900] }]}>{goal.name}</Text>
                                                 <TouchableOpacity onPress={() => openEditModal(goal)} style={{ padding: 4 }}>
-                                                    <Edit2 size={16} color={Colors.primary[500]} />
+                                                    <Edit2 size={16} color={colors.primary[500]} />
                                                 </TouchableOpacity>
                                             </View>
-                                            <Text style={styles.goalTarget}>Target: {formatCurrency(goal.target_amount)}</Text>
+                                            <Text style={[styles.goalTarget, { color: colors.gray[500] }]}>Target: {formatCurrency(goal.target_amount)}</Text>
                                         </View>
                                         <View style={styles.progressContainer}>
-                                            <ProgressRing progress={progress} color={goal.color} />
-                                            <Text style={styles.progressText}>{Math.round(progress * 100)}%</Text>
+                                            <ProgressRing progress={progress} color={goal.color || colors.primary[500]} trackColor={colors.gray[200]} />
+                                            <Text style={[styles.progressText, { color: colors.gray[700] }]}>{Math.round(progress * 100)}%</Text>
                                         </View>
                                     </View>
                                     
-                                    <View style={styles.goalStats}>
+                                    <View style={[styles.goalStats, { borderTopColor: colors.gray[100] }]}>
                                         <View>
-                                            <Text style={styles.statLabel}>Saved so far</Text>
-                                            <Text style={styles.statValue}>{formatCurrency(goal.current_amount)}</Text>
+                                            <Text style={[styles.statLabel, { color: colors.gray[500] }]}>Saved so far</Text>
+                                            <Text style={[styles.statValue, { color: colors.gray[900] }]}>{formatCurrency(goal.current_amount)}</Text>
                                         </View>
                                         <View style={{alignItems: 'flex-end'}}>
-                                            <Text style={styles.statLabel}>Needed Weekly</Text>
-                                            <Text style={[styles.statValue, {color: Colors.primary[500]}]}>{formatCurrency(weekly)}</Text>
+                                            <Text style={[styles.statLabel, { color: colors.gray[500] }]}>Needed Weekly</Text>
+                                            <Text style={[styles.statValue, {color: colors.primary[500]}]}>{formatCurrency(weekly)}</Text>
                                         </View>
                                     </View>
                                     
@@ -330,16 +367,16 @@ function SavingsGoalsContent() {
 
                         {completedGoals.length > 0 && (
                             <View style={styles.completedSection}>
-                                <Text style={styles.sectionTitle}>Completed</Text>
+                                <Text style={[styles.sectionTitle, { color: colors.gray[900] }]}>Completed</Text>
                                 {completedGoals.map(goal => (
-                                    <Card key={goal.id} style={[styles.goalCard, {opacity: 0.8}]}>
+                                    <Card key={goal.id} style={[styles.goalCard, {opacity: 0.8, backgroundColor: colors.white, borderRadius: radius.lg}]}>
                                         <View style={styles.goalHeader}>
-                                            <View style={[styles.goalIconBox, {backgroundColor: Colors.success[100]}]}>
-                                                <CheckCircle2 size={24} color={Colors.success[600]} />
+                                            <View style={[styles.goalIconBox, {backgroundColor: isDark ? 'rgba(77, 150, 111, 0.2)' : colors.success[100]}]}>
+                                                <CheckCircle2 size={24} color={isDark ? colors.success[400] : colors.success[600]} />
                                             </View>
                                             <View style={styles.goalInfo}>
-                                                <Text style={[styles.goalName, {textDecorationLine: 'line-through'}]}>{goal.name}</Text>
-                                                <Text style={styles.goalTarget}>Reached {formatCurrency(goal.target_amount)}</Text>
+                                                <Text style={[styles.goalName, {color: colors.gray[900], textDecorationLine: 'line-through'}]}>{goal.name}</Text>
+                                                <Text style={[styles.goalTarget, { color: colors.gray[500] }]}>Reached {formatCurrency(goal.target_amount)}</Text>
                                             </View>
                                         </View>
                                     </Card>
@@ -352,13 +389,18 @@ function SavingsGoalsContent() {
 
             <Modal visible={showAddModal} animationType="slide" transparent>
                 <View style={styles.modalOverlay}>
-                    <View style={styles.modalContent}>
-                        <Text style={styles.modalTitle}>{editingGoal ? 'Edit Savings Goal' : 'New Savings Goal'}</Text>
+                    <View style={[styles.modalContent, { backgroundColor: colors.white, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl }]}>
+                        <Text style={[styles.modalTitle, { color: colors.gray[900] }]}>{editingGoal ? 'Edit Savings Goal' : 'New Savings Goal'}</Text>
                         
-                        <Text style={styles.inputLabel}>Goal Name</Text>
+                        <Text style={[styles.inputLabel, { color: colors.gray[700] }]}>Goal Name</Text>
                         <TextInput
-                            style={[styles.input, errors.name && { borderColor: Colors.danger[300], borderWidth: 1 }]}
+                            style={[
+                                styles.input,
+                                { backgroundColor: colors.gray[100], color: colors.gray[900], borderRadius: radius.md },
+                                errors.name && { borderColor: colors.danger[300], borderWidth: 1 },
+                            ]}
                             placeholder="e.g. New Macbook"
+                            placeholderTextColor={colors.gray[400]}
                             value={newName}
                             onChangeText={(val) => {
                                 setNewName(val);
@@ -367,10 +409,15 @@ function SavingsGoalsContent() {
                         />
                         {errors.name && <Text style={styles.errorText}>{errors.name}</Text>}
                         
-                        <Text style={styles.inputLabel}>Target Amount</Text>
+                        <Text style={[styles.inputLabel, { color: colors.gray[700] }]}>Target Amount</Text>
                         <TextInput
-                            style={[styles.input, errors.target && { borderColor: Colors.danger[300], borderWidth: 1 }]}
+                            style={[
+                                styles.input,
+                                { backgroundColor: colors.gray[100], color: colors.gray[900], borderRadius: radius.md },
+                                errors.target && { borderColor: colors.danger[300], borderWidth: 1 },
+                            ]}
                             placeholder="₹0"
+                            placeholderTextColor={colors.gray[400]}
                             keyboardType="numeric"
                             value={newTarget}
                             onChangeText={(val) => {
@@ -380,12 +427,12 @@ function SavingsGoalsContent() {
                         />
                         {errors.target && <Text style={styles.errorText}>{errors.target}</Text>}
 
-                        <Text style={styles.inputLabel}>Deadline</Text>
+                        <Text style={[styles.inputLabel, { color: colors.gray[700] }]}>Deadline</Text>
                         <TouchableOpacity 
-                            style={styles.input} 
+                            style={[styles.input, { backgroundColor: colors.gray[100], borderRadius: radius.md }]} 
                             onPress={() => setShowDatePicker(true)}
                         >
-                            <Text>{format(newDeadline, 'MMM dd, yyyy')}</Text>
+                            <Text style={{ color: colors.gray[900], fontSize: typography.size.md }}>{format(newDeadline, 'MMM dd, yyyy')}</Text>
                         </TouchableOpacity>
 
                         {showDatePicker && (
@@ -402,12 +449,18 @@ function SavingsGoalsContent() {
 
                         <View style={styles.modalButtons}>
                             {editingGoal && (
-                                <TouchableOpacity onPress={() => handleDeleteGoal(editingGoal)} style={styles.deleteGoalButton}>
-                                    <Trash2 size={18} color={Colors.danger[600]} />
+                                <TouchableOpacity
+                                    onPress={() => handleDeleteGoal(editingGoal)}
+                                    style={[
+                                        styles.deleteGoalButton,
+                                        { backgroundColor: isDark ? 'rgba(212, 77, 77, 0.2)' : colors.danger[50] },
+                                    ]}
+                                >
+                                    <Trash2 size={18} color={isDark ? colors.danger[400] : colors.danger[600]} />
                                 </TouchableOpacity>
                             )}
-                            <Button title="Cancel" variant="ghost" onPress={closeGoalModal} style={{flex: 1}} />
-                            <Button title={editingGoal ? "Update Goal" : "Save Goal"} onPress={requestAddGoal} style={{flex: 1, marginLeft: 8}} />
+                            <Button title="Cancel" variant="ghost" onPress={closeGoalModal} containerStyle={{flex: 1}} />
+                            <Button title={editingGoal ? "Update Goal" : "Save Goal"} onPress={requestAddGoal} containerStyle={{flex: 1, marginLeft: 8}} />
                         </View>
                     </View>
                 </View>
@@ -415,19 +468,27 @@ function SavingsGoalsContent() {
 
             <Modal visible={showGoalDetailsModal} animationType="slide" transparent>
                 <View style={styles.modalOverlay}>
-                    <View style={styles.modalContent}>
+                    <View style={[styles.modalContent, { backgroundColor: colors.white, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl }]}>
                         <View style={styles.modalHeader}>
-                            <Text style={styles.modalTitle}>{selectedGoal?.name}</Text>
+                            <Text style={[styles.modalTitle, { color: colors.gray[900] }]}>{selectedGoal?.name}</Text>
                             <TouchableOpacity onPress={() => setShowGoalDetailsModal(false)} style={styles.iconButton}>
-                                <X size={22} color={Colors.gray[600]} />
+                                <X size={22} color={colors.gray[600]} />
                             </TouchableOpacity>
                         </View>
 
                         {selectedGoal && (
-                            <View style={styles.detailSummary}>
-                                <Text style={styles.statLabel}>Current contribution</Text>
-                                <Text style={styles.detailAmount}>{formatCurrency(selectedGoal.current_amount)}</Text>
-                                <Text style={styles.goalTarget}>Target: {formatCurrency(selectedGoal.target_amount)}</Text>
+                            <View
+                                style={[
+                                    styles.detailSummary,
+                                    {
+                                        backgroundColor: isDark ? `${colors.primary[500]}20` : colors.primary[50],
+                                        borderRadius: radius.lg,
+                                    },
+                                ]}
+                            >
+                                <Text style={[styles.statLabel, { color: colors.gray[500] }]}>Current contribution</Text>
+                                <Text style={[styles.detailAmount, { color: isDark ? colors.primary[300] : colors.primary[700] }]}>{formatCurrency(selectedGoal.current_amount)}</Text>
+                                <Text style={[styles.goalTarget, { color: colors.gray[500] }]}>Target: {formatCurrency(selectedGoal.target_amount)}</Text>
                             </View>
                         )}
 
@@ -437,23 +498,23 @@ function SavingsGoalsContent() {
                         </View>
 
 
-                        <Text style={styles.sectionTitle}>Contributions</Text>
+                        <Text style={[styles.sectionTitle, { color: colors.gray[900] }]}>Contributions</Text>
                         <ScrollView style={{ maxHeight: 260 }}>
                             {contributions.length === 0 ? (
-                                <Text style={styles.emptyEvents}>No contributions yet.</Text>
+                                <Text style={[styles.emptyEvents, { color: colors.gray[500] }]}>No contributions yet.</Text>
                             ) : contributions.map(item => (
-                                <View key={item.id} style={styles.contributionRow}>
+                                <View key={item.id} style={[styles.contributionRow, { borderBottomColor: colors.gray[100] }]}>
                                     <View style={{ flex: 1 }}>
-                                        <Text style={styles.contributionAmount}>{formatCurrency(item.amount)}</Text>
-                                        <Text style={styles.contributionMeta}>{format(new Date(item.date), 'MMM dd, yyyy')} {item.notes ? `- ${item.notes}` : ''}</Text>
+                                        <Text style={[styles.contributionAmount, { color: colors.gray[900] }]}>{formatCurrency(item.amount)}</Text>
+                                        <Text style={[styles.contributionMeta, { color: colors.gray[500] }]}>{format(new Date(item.date), 'MMM dd, yyyy')} {item.notes ? `- ${item.notes}` : ''}</Text>
                                     </View>
                                     {!item.auto_detected && (
                                         <View style={styles.rowActions}>
                                             <TouchableOpacity onPress={() => selectedGoal && openContributionModal(selectedGoal, item)} style={styles.iconButton}>
-                                                <Edit2 size={16} color={Colors.primary[600]} />
+                                                <Edit2 size={16} color={colors.primary[600]} />
                                             </TouchableOpacity>
                                             <TouchableOpacity onPress={() => handleDeleteContribution(item)} style={styles.iconButton}>
-                                                <Trash2 size={16} color={Colors.danger[600]} />
+                                                <Trash2 size={16} color={isDark ? colors.danger[400] : colors.danger[600]} />
                                             </TouchableOpacity>
                                         </View>
                                     )}
@@ -466,35 +527,37 @@ function SavingsGoalsContent() {
 
             <Modal visible={showContributeModal} animationType="slide" transparent>
                 <View style={styles.modalOverlay}>
-                    <View style={styles.modalContent}>
+                    <View style={[styles.modalContent, { backgroundColor: colors.white, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl }]}>
                         <View style={styles.modalHeader}>
-                            <Text style={styles.modalTitle}>{editingContribution ? 'Edit Contribution' : 'Add Contribution'}</Text>
+                            <Text style={[styles.modalTitle, { color: colors.gray[900] }]}>{editingContribution ? 'Edit Contribution' : 'Add Contribution'}</Text>
                             <TouchableOpacity onPress={closeContributionModal} style={styles.iconButton}>
-                                <X size={22} color={Colors.gray[600]} />
+                                <X size={22} color={colors.gray[600]} />
                             </TouchableOpacity>
                         </View>
-                        <Text style={{marginBottom: 16, color: Colors.gray[600]}}>To: {selectedGoal?.name}</Text>
+                        <Text style={{marginBottom: 16, color: colors.gray[600]}}>To: {selectedGoal?.name}</Text>
                         
-                        <Text style={styles.inputLabel}>Amount</Text>
+                        <Text style={[styles.inputLabel, { color: colors.gray[700] }]}>Amount</Text>
                         <TextInput
-                            style={styles.input}
+                            style={[styles.input, { backgroundColor: colors.gray[100], color: colors.gray[900], borderRadius: radius.md }]}
                             placeholder="₹0"
+                            placeholderTextColor={colors.gray[400]}
                             keyboardType="numeric"
                             value={contribAmount}
                             onChangeText={setContribAmount}
                             autoFocus
                         />
-                        <Text style={styles.inputLabel}>Notes</Text>
+                        <Text style={[styles.inputLabel, { color: colors.gray[700] }]}>Notes</Text>
                         <TextInput
-                            style={styles.input}
+                            style={[styles.input, { backgroundColor: colors.gray[100], color: colors.gray[900], borderRadius: radius.md }]}
                             placeholder="Optional note"
+                            placeholderTextColor={colors.gray[400]}
                             value={contribNotes}
                             onChangeText={setContribNotes}
                         />
 
                         <View style={styles.modalButtons}>
-                            <Button title="Close" variant="ghost" onPress={closeContributionModal} style={{flex: 1}} />
-                            <Button title={editingContribution ? 'Save' : 'Add'} onPress={requestAddContribution} style={{flex: 1, marginLeft: 8}} />
+                            <Button title="Close" variant="ghost" onPress={closeContributionModal} containerStyle={{flex: 1}} />
+                            <Button title={editingContribution ? 'Save' : 'Add'} onPress={requestAddContribution} containerStyle={{flex: 1, marginLeft: 8}} />
                         </View>
                     </View>
                 </View>

@@ -11,6 +11,7 @@ import { PieChart } from 'react-native-gifted-charts';
 import { HourBarChart } from '../../components/reports/CustomBarChart';
 import { format } from 'date-fns';
 import { Colors, Typography, Layout } from '../../constants/Theme';
+import { useTheme } from '../../context/ThemeContext';
 import {
   fetchPeriodData, computeMetrics, generateInsights,
   PeriodData, ComputedMetrics, Insight, getDailyRange,
@@ -34,6 +35,7 @@ const DAILY_TIPS: { [key: number]: string } = {
 };
 
 export default function ReportsDailyScreen() {
+  const { colors, isDark } = useTheme();
   const params = useLocalSearchParams<{ date?: string }>();
   const initialDate = params.date ? new Date(params.date) : new Date();
 
@@ -85,9 +87,9 @@ export default function ReportsDailyScreen() {
 
   if (loading) {
     return (
-      <SafeAreaView style={styles.container} edges={['top']}>
+      <SafeAreaView style={[styles.container, { backgroundColor: colors.gray[50] }]} edges={['top']}>
         <View style={styles.loadingCenter}>
-          <ActivityIndicator size="large" color={Colors.primary[500]} />
+          <ActivityIndicator size="large" color={colors.primary[500]} />
         </View>
       </SafeAreaView>
     );
@@ -135,15 +137,15 @@ export default function ReportsDailyScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
-      <StatusBar barStyle="dark-content" backgroundColor="transparent" translucent />
+    <SafeAreaView style={[styles.container, { backgroundColor: colors.gray[50] }]} edges={['top']}>
+      <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} backgroundColor="transparent" translucent />
 
       {/* Top Nav */}
       <View style={styles.topNav}>
         <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
-          <ArrowLeft size={22} color={Colors.gray[800]} />
+          <ArrowLeft size={22} color={colors.gray[800]} />
         </TouchableOpacity>
-        <Text style={styles.navTitle}>Financial Report</Text>
+        <Text style={[styles.navTitle, { color: colors.gray[900] }]}>Financial Report</Text>
         <View style={{ width: 38 }} />
       </View>
 
@@ -221,8 +223,8 @@ export default function ReportsDailyScreen() {
                 focusOnPress
                 centerLabelComponent={() => (
                   <View style={{ alignItems: 'center' }}>
-                    <Text style={styles.donutCenter}>{formatCurrency(metrics?.totalExpense ?? 0)}</Text>
-                    <Text style={styles.donutCenterSub}>Total Spent</Text>
+                    <Text style={[styles.donutCenter, { color: colors.gray[900] }]}>{formatCurrency(metrics?.totalExpense ?? 0)}</Text>
+                    <Text style={[styles.donutCenterSub, { color: colors.gray[500] }]}>Total Spent</Text>
                   </View>
                 )}
               />
@@ -231,15 +233,15 @@ export default function ReportsDailyScreen() {
             {periodData?.categoryBreakdown.map((cat, i) => {
               const pct = safeDivide(cat.total, metrics?.totalExpense ?? 1, 0) * 100;
               return (
-                <TouchableOpacity key={cat.name} style={styles.catLegendRow} onPress={() => setSelectedCatIndex(selectedCatIndex === i ? null : i)}>
+                <TouchableOpacity key={cat.name} style={[styles.catLegendRow, { borderBottomColor: colors.gray[100] }]} onPress={() => setSelectedCatIndex(selectedCatIndex === i ? null : i)}>
                   <View style={[styles.catDot, { backgroundColor: getCategoryColor(cat.name) }]} />
-                  <Text style={styles.catLegendName}>{cat.name}</Text>
-                  <View style={styles.catBarWrapper}>
+                  <Text style={[styles.catLegendName, { color: colors.gray[700] }]}>{cat.name}</Text>
+                  <View style={[styles.catBarWrapper, { backgroundColor: colors.gray[100] }]}>
                     <View style={[styles.catBar, { width: `${pct}%`, backgroundColor: getCategoryColor(cat.name) }]} />
                   </View>
                   <View style={styles.catRight}>
-                    <Text style={styles.catLegendAmt} numberOfLines={1}>{formatCurrency(Math.round(cat.total))}</Text>
-                    <Text style={styles.catLegendPct}>{pct.toFixed(0)}%</Text>
+                    <Text style={[styles.catLegendAmt, { color: colors.gray[900] }]} numberOfLines={1}>{formatCurrency(Math.round(cat.total))}</Text>
+                    <Text style={[styles.catLegendPct, { color: colors.gray[500] }]}>{pct.toFixed(0)}%</Text>
                   </View>
                 </TouchableOpacity>
               );
@@ -257,10 +259,10 @@ export default function ReportsDailyScreen() {
               return (
                 <View key={period}>
                   <View style={styles.timeGroupHeader}>
-                    <Text style={styles.timeGroupTitle}>{period} • {formatCurrency(Math.round(groupTotal))}</Text>
+                    <Text style={[styles.timeGroupTitle, { color: colors.gray[500] }]}>{period} • {formatCurrency(Math.round(groupTotal))}</Text>
                   </View>
                   <View style={styles.timelineContainer}>
-                    <View style={styles.timelineLine} />
+                    <View style={[styles.timelineLine, { backgroundColor: colors.gray[200] }]} />
                     {txs.map(tx => (
                       <TouchableOpacity
                         key={tx.id}
@@ -270,15 +272,15 @@ export default function ReportsDailyScreen() {
                       >
                         <View style={[styles.txDot, { backgroundColor: getCategoryColor(tx.category) }]} />
                         <View style={styles.txInfo}>
-                          <Text style={styles.txTime}>{format(new Date(tx.created_at), 'h:mm a')}</Text>
-                          <Text style={styles.txDesc}>{tx.description || tx.category}</Text>
+                          <Text style={[styles.txTime, { color: colors.gray[400] }]}>{format(new Date(tx.created_at), 'h:mm a')}</Text>
+                          <Text style={[styles.txDesc, { color: colors.gray[800] }]}>{tx.description || tx.category}</Text>
                           <View style={styles.txMeta}>
                             <View style={[styles.txCategoryChip, { backgroundColor: getCategoryColor(tx.category) + '20' }]}>
                               <Text style={[styles.txCategoryText, { color: getCategoryColor(tx.category) }]}>{tx.subcategory || tx.category}</Text>
                             </View>
                           </View>
                         </View>
-                        <Text style={[styles.txAmount, { color: tx.category === 'Income' ? Colors.success[600] : Colors.danger[600] }]}>
+                        <Text style={[styles.txAmount, { color: tx.category === 'Income' ? colors.success[600] : colors.danger[600] }]}>
                           {tx.category === 'Income' ? '+' : '-'}{formatCurrency(Math.round(tx.amount))}
                         </Text>
                       </TouchableOpacity>
@@ -310,8 +312,8 @@ export default function ReportsDailyScreen() {
         {periodData?.transactions.length === 0 && (
           <View style={styles.emptyState}>
             <Text style={styles.emptyEmoji}>💸</Text>
-            <Text style={styles.emptyTitle}>No transactions today</Text>
-            <Text style={styles.emptySub}>Your spending and income for this day will appear here</Text>
+            <Text style={[styles.emptyTitle, { color: colors.gray[800] }]}>No transactions today</Text>
+            <Text style={[styles.emptySub, { color: colors.gray[500] }]}>Your spending and income for this day will appear here</Text>
           </View>
         )}
 
@@ -340,14 +342,14 @@ const styles = StyleSheet.create({
   decCircle1: { position: 'absolute', top: -20, right: -20, width: 120, height: 120, borderRadius: 60, backgroundColor: 'rgba(255,255,255,0.08)' },
   decCircle2: { position: 'absolute', bottom: -40, left: 10, width: 100, height: 100, borderRadius: 50, backgroundColor: 'rgba(255,255,255,0.06)' },
   compBadge: { position: 'absolute', top: 16, right: 16, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12 },
-  compBadgeText: { fontSize: 11, fontFamily: Typography.family.bold, color: Colors.white },
+  compBadgeText: { fontSize: 11, fontFamily: Typography.family.bold, color: '#FFFFFF' },
   heroDate: { fontSize: 10, fontFamily: Typography.family.bold, color: 'rgba(255,255,255,0.7)', letterSpacing: 1.2, marginBottom: 8 },
-  heroAmount: { fontSize: 40, fontFamily: Typography.family.bold, color: Colors.white, marginBottom: 4 },
+  heroAmount: { fontSize: 40, fontFamily: Typography.family.bold, color: '#FFFFFF', marginBottom: 4 },
   heroSubtitle: { fontSize: Typography.size.sm, color: 'rgba(255,255,255,0.8)', marginBottom: 20 },
   miniStatsRow: { flexDirection: 'row', gap: 10 },
   miniStat: { flex: 1, backgroundColor: 'rgba(255,255,255,0.15)', borderRadius: 10, padding: 10, alignItems: 'center' },
   miniStatEmoji: { fontSize: 16, marginBottom: 2 },
-  miniStatVal: { fontSize: 11, fontFamily: Typography.family.bold, color: Colors.white },
+  miniStatVal: { fontSize: 11, fontFamily: Typography.family.bold, color: '#FFFFFF' },
 
   // Charts
   chartWrapper: { alignItems: 'center', marginVertical: 8 },
@@ -383,7 +385,7 @@ const styles = StyleSheet.create({
   // Tip Card
   tipCard: { borderRadius: 20, padding: 20, marginBottom: Layout.spacing.md },
   tipEmoji: { fontSize: 28, marginBottom: 8 },
-  tipTitle: { fontSize: Typography.size.md, fontFamily: Typography.family.bold, color: Colors.white, marginBottom: 8 },
+  tipTitle: { fontSize: Typography.size.md, fontFamily: Typography.family.bold, color: '#FFFFFF', marginBottom: 8 },
   tipBody: { fontSize: Typography.size.sm, fontFamily: Typography.family.regular, color: 'rgba(255,255,255,0.9)', lineHeight: 22 },
 
   // Empty State

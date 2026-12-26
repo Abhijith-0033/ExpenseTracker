@@ -10,6 +10,7 @@ import { Calendar as CalendarIcon, Wallet as WalletIcon, Tag as TagIcon, X, Brie
 import { format } from 'date-fns';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { Colors, Layout, Typography } from '../constants/Theme';
+import { useTheme } from '../context/ThemeContext';
 import { commonStyles } from '../theme/commonStyles';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PressableScale } from '../components/ui/PressableScale';
@@ -21,9 +22,18 @@ import { checkDuplicate } from '../services/duplicateCheck';
 import { DuplicateWarningSheet } from '../components/DuplicateWarningSheet';
 import { safeBack } from '../utils/navigation';
 import { TransactionForm } from '../components/transaction/TransactionForm';
+import {
+    detectSalaryCredit,
+    getActiveRuleSet,
+    SalaryDetectionResult,
+    SalaryRuleSet,
+} from '../services/salary/salaryEngine';
+import { HikeDetectedSheet } from '../components/salary/HikeDetectedSheet';
+import { AllocationWizardSheet } from '../components/salary/AllocationWizardSheet';
 
 export default function AddIncomeScreen() {
     const router = useRouter();
+    const { colors } = useTheme();
     const insets = useSafeAreaInsets();
     const { accounts, refreshData, soundEnabled } = useApp();
 
@@ -43,6 +53,13 @@ export default function AddIncomeScreen() {
     const [incomeSubcategory, setIncomeSubcategory] = useState<string | undefined>(undefined);
     const [incomeSources, setIncomeSources] = useState<any[]>([]);
     const [selectedSourceIcon, setSelectedSourceIcon] = useState('Briefcase');
+    const [salaryHook, setSalaryHook] = useState<{
+        detection: SalaryDetectionResult;
+        ruleSet: SalaryRuleSet | null;
+        accountId: number;
+    } | null>(null);
+    const [showHikeSheet, setShowHikeSheet] = useState(false);
+    const [showWizardSheet, setShowWizardSheet] = useState(false);
     const [date, setDate] = useState(new Date());
 
     const [_showSourcePicker, _setShowSourcePicker] = useState(false);
@@ -142,33 +159,42 @@ export default function AddIncomeScreen() {
     const isSubmittingRef = React.useRef(false);
 
     const handleSave = async () => {
-        let finalAmount = evaluateExpression(display);
-        const newErrors: Record<string, string> = {};
-
-        if (finalAmount <= 0) {
-            newErrors.amount = 'Please enter a valid amount';
-        }
-        if (!selectedAccount) {
-            newErrors.account = 'Please select an account';
-        }
-
-        if (Object.keys(newErrors).length > 0) {
-            setErrors(newErrors);
-            return;
-        }
-        setErrors({});
-
         if (isSubmittingRef.current) return;
+        isSubmittingRef.current = true;
 
-        const duplicate = await checkDuplicate(finalAmount, category, date.toISOString(), 'income');
-        if (duplicate) {
-            setDuplicateTransaction(duplicate);
-            setShowDuplicateWarning(true);
-            pendingSaveDataRef.current = finalAmount;
-            return;
+        try {
+            const finalAmount = evaluateExpression(display);
+            const newErrors: Record<string, string> = {};
+
+            if (finalAmount <= 0) {
+                newErrors.amount = 'Please enter a valid amount';
+            }
+            if (!selectedAccount) {
+                newErrors.account = 'Please select an account';
+            }
+
+            if (Object.keys(newErrors).length > 0) {
+                setErrors(newErrors);
+                isSubmittingRef.current = false;
+                return;
+            }
+            setErrors({});
+
+            const duplicate = await checkDuplicate(finalAmount, category, date.toISOString(), 'income');
+            if (duplicate) {
+                setDuplicateTransaction(duplicate);
+                setShowDuplicateWarning(true);
+                pendingSaveDataRef.current = finalAmount;
+                isSubmittingRef.current = false;
+                return;
+            }
+
+            await executeSave(finalAmount);
+        } catch (error) {
+            console.error('Error in handleSave:', error);
+            isSubmittingRef.current = false;
+            Alert.alert('Error', 'Failed to validate income.');
         }
-
-        await executeSave(finalAmount);
     };
 
     const executeSave = async (finalAmount: number) => {
@@ -180,7 +206,7 @@ export default function AddIncomeScreen() {
                 ? `${subcategory} › ${incomeSubcategory}`
                 : subcategory;
 
-            await addTransaction({
+            const txId = await addTransaction({
                 amount: finalAmount,
                 category: 'Income',
                 subcategory: finalSubcategory,
@@ -190,6 +216,28 @@ export default function AddIncomeScreen() {
             });
             await refreshData();
             DeviceEventEmitter.emit('RECOMPUTE_SATISFACTION');
+
+            // Post-save Salary Detection Hook
+            try {
+                const det = await detectSalaryCredit({
+                    txId,
+                    amount: finalAmount,
+                    category: 'Income',
+                    subcategory: finalSubcategory,
+                    accountId: selectedAccount.id,
+                    date: date.toISOString(),
+                });
+                if (det.matched && det.cycleId) {
+                    const ruleSet = await getActiveRuleSet();
+                    setSalaryHook({
+                        detection: det,
+                        ruleSet,
+                        accountId: selectedAccount.id,
+                    });
+                }
+            } catch (e) {
+                console.warn('Salary credit detection hook failed:', e);
+            }
 
             // Trigger Daily Report Update
             try {
@@ -202,6 +250,9 @@ export default function AddIncomeScreen() {
             // Sound Feedback
             playIncomeSound(soundEnabled);
 
+            setDisplay('0');
+            setDescription('');
+            setIncomeSubcategory(undefined);
             setShowSuccess(true);
         } catch (_e) {
             Alert.alert('Error', 'Failed to save income.');
@@ -231,56 +282,107 @@ export default function AddIncomeScreen() {
 
     if (initializing) {
         return (
-            <View style={[commonStyles.screenContainer, { paddingTop: insets.top, justifyContent: 'center', alignItems: 'center' }]}>
-                <ActivityIndicator size="large" color={Colors.primary[500]} />
+            <View style={[commonStyles.screenContainer, { backgroundColor: colors.gray[50], paddingTop: insets.top, justifyContent: 'center', alignItems: 'center' }]}>
+                <ActivityIndicator size="large" color={colors.primary[500]} />
             </View>
         );
     }
 
     return (
-        <TransactionForm
-            initialType="income"
-            allowTypeSwitch={true}
-            accounts={accounts}
-            incomeSources={incomeSources}
-            display={display}
-            setDisplay={setDisplay}
-            description={description}
-            setDescription={setDescription}
-            selectedAccount={selectedAccount}
-            setSelectedAccount={setSelectedAccount}
-            category={category}
-            subcategory={subcategory}
-            setSubcategory={setSubcategory}
-            incomeSubcategory={incomeSubcategory}
-            setIncomeSubcategory={setIncomeSubcategory}
-            date={date}
-            setDate={setDate}
-            errors={errors}
-            onSave={handleSave}
-            onClose={() => safeBack(router)}
-            isSubmitting={isSubmitting}
-            showSuccess={showSuccess}
-            onSuccessFinish={() => {
-                setShowSuccess(false);
-                safeBack(router);
-            }}
-            successMessage="Income Saved!"
-            showDuplicateWarning={showDuplicateWarning}
-            duplicateTransaction={duplicateTransaction}
-            onDuplicateCancel={() => {
-                setShowDuplicateWarning(false);
-                setDuplicateTransaction(null);
-                pendingSaveDataRef.current = null;
-            }}
-            onDuplicateSaveAnyway={() => {
-                setShowDuplicateWarning(false);
-                if (pendingSaveDataRef.current !== null) {
-                    executeSave(pendingSaveDataRef.current);
+        <>
+            <TransactionForm
+                initialType="income"
+                allowTypeSwitch={true}
+                accounts={accounts}
+                incomeSources={incomeSources}
+                display={display}
+                setDisplay={setDisplay}
+                description={description}
+                setDescription={setDescription}
+                selectedAccount={selectedAccount}
+                setSelectedAccount={setSelectedAccount}
+                category={category}
+                subcategory={subcategory}
+                setSubcategory={setSubcategory}
+                incomeSubcategory={incomeSubcategory}
+                setIncomeSubcategory={setIncomeSubcategory}
+                date={date}
+                setDate={setDate}
+                errors={errors}
+                onSave={handleSave}
+                onClose={() => safeBack(router)}
+                isSubmitting={isSubmitting}
+                showSuccess={showSuccess}
+                onSuccessFinish={() => {
+                    setShowSuccess(false);
+                    if (salaryHook?.detection.matched) {
+                        if (salaryHook.detection.isHike) {
+                            setShowHikeSheet(true);
+                        } else if (salaryHook.ruleSet) {
+                            setShowWizardSheet(true);
+                        } else {
+                            safeBack(router);
+                        }
+                    } else {
+                        safeBack(router);
+                    }
+                }}
+                successMessage="Income Saved!"
+                showDuplicateWarning={showDuplicateWarning}
+                duplicateTransaction={duplicateTransaction}
+                onDuplicateCancel={() => {
+                    setShowDuplicateWarning(false);
+                    setDuplicateTransaction(null);
                     pendingSaveDataRef.current = null;
-                }
-            }}
-        />
+                }}
+                onDuplicateSaveAnyway={() => {
+                    if (isSubmittingRef.current) return;
+                    setShowDuplicateWarning(false);
+                    if (pendingSaveDataRef.current !== null) {
+                        executeSave(pendingSaveDataRef.current);
+                        pendingSaveDataRef.current = null;
+                    }
+                }}
+            />
+
+            {salaryHook && (
+                <HikeDetectedSheet
+                    visible={showHikeSheet}
+                    oldSalary={salaryHook.detection.oldSalary}
+                    newSalary={salaryHook.detection.newSalary}
+                    hikePct={salaryHook.detection.hikePct}
+                    onUpdateSalaryProfile={() => {
+                        setShowHikeSheet(false);
+                        if (salaryHook.ruleSet) setShowWizardSheet(true);
+                        else safeBack(router);
+                    }}
+                    onDismiss={() => {
+                        setShowHikeSheet(false);
+                        if (salaryHook.ruleSet) setShowWizardSheet(true);
+                        else safeBack(router);
+                    }}
+                />
+            )}
+
+            {salaryHook?.ruleSet && salaryHook.detection.cycleId && (
+                <AllocationWizardSheet
+                    visible={showWizardSheet}
+                    incomeAmount={salaryHook.detection.amount}
+                    sourceAccountId={salaryHook.accountId}
+                    cycleId={salaryHook.detection.cycleId}
+                    runId={salaryHook.detection.runId ?? null}
+                    ruleSet={salaryHook.ruleSet}
+                    onClose={() => {
+                        setShowWizardSheet(false);
+                        safeBack(router);
+                    }}
+                    onCompleted={() => {
+                        setShowWizardSheet(false);
+                        safeBack(router);
+                    }}
+                />
+            )}
+        </>
     );
 }
 

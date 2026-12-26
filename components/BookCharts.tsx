@@ -2,6 +2,7 @@ import React from 'react';
 import { View, Text, StyleSheet, Dimensions } from 'react-native';
 import { PieChart, BarChart } from 'react-native-gifted-charts';
 import { Colors, Layout } from '../constants/Theme';
+import { useTheme } from '../context/ThemeContext';
 import { BookItem } from '../services/books';
 
 interface BookChartsProps {
@@ -11,6 +12,7 @@ interface BookChartsProps {
 const screenWidth = Dimensions.get('window').width;
 
 export const BookCharts: React.FC<BookChartsProps> = ({ items }) => {
+    const { colors } = useTheme();
     if (items.length === 0) return null;
 
     // Process data for "Income vs. Expense"
@@ -23,8 +25,8 @@ export const BookCharts: React.FC<BookChartsProps> = ({ items }) => {
         .reduce((sum, item) => sum + item.amount, 0);
 
     const barDataComparison = [
-        { value: totalIncome, label: 'Income', frontColor: Colors.success[500], spacing: 20 },
-        { value: totalExpense, label: 'Expense', frontColor: Colors.danger[500] },
+        { value: totalIncome, label: 'Income', frontColor: colors.success[500], spacing: 20 },
+        { value: totalExpense, label: 'Expense', frontColor: colors.danger[500] },
     ];
 
     // Filter for expenses only for the other charts
@@ -45,7 +47,7 @@ export const BookCharts: React.FC<BookChartsProps> = ({ items }) => {
     if (otherTotal > 0) {
         pieData.push({
             value: otherTotal,
-            color: Colors.gray[400],
+            color: colors.gray[400],
             text: 'Others',
         });
     }
@@ -56,7 +58,7 @@ export const BookCharts: React.FC<BookChartsProps> = ({ items }) => {
         label: item.name.length > 8 ? item.name.substring(0, 6) + '..' : item.name,
         frontColor: getColor(index),
         topLabelComponent: () => (
-            <Text style={{ color: Colors.gray[600], fontSize: 10, marginBottom: 2 }}>
+            <Text style={{ color: colors.gray[600], fontSize: 10, marginBottom: 2 }}>
                 {Math.round(item.amount)}
             </Text>
         ),
@@ -65,8 +67,8 @@ export const BookCharts: React.FC<BookChartsProps> = ({ items }) => {
     return (
         <View style={styles.container}>
             {/* Income vs Expense Comparison */}
-            <View style={styles.chartCard} >
-                <Text style={styles.chartTitle}>Income vs. Expense</Text>
+            <View style={[styles.chartCard, { backgroundColor: colors.white }]} >
+                <Text style={[styles.chartTitle, { color: colors.gray[900] }]}>Income vs. Expense</Text>
                 <View style={styles.chartWrapper}>
                     <BarChart
                         data={barDataComparison}
@@ -77,21 +79,22 @@ export const BookCharts: React.FC<BookChartsProps> = ({ items }) => {
                         yAxisThickness={0}
                         xAxisThickness={0}
                         hideRules
-                        yAxisTextStyle={{ color: Colors.gray[400], fontSize: 10 }}
-                        xAxisLabelTextStyle={{ color: Colors.gray[600], fontSize: 10 }}
+                        yAxisTextStyle={{ color: colors.gray[400], fontSize: 10 }}
+                        xAxisLabelTextStyle={{ color: colors.gray[600], fontSize: 10 }}
                     />
                 </View>
             </View>
 
             {/* Pie Chart (Expenses) */}
-            <View style={styles.chartCard}>
-                <Text style={styles.chartTitle}>Expense Distribution</Text>
+            <View style={[styles.chartCard, { backgroundColor: colors.white }]}>
+                <Text style={[styles.chartTitle, { color: colors.gray[900] }]}>Expense Distribution</Text>
                 <View style={styles.pieContainer}>
                     <PieChart
                         data={pieData}
                         donut
                         radius={80}
                         innerRadius={50}
+                        innerCircleColor={colors.white}
                         showText
                         textColor="white"
                         textSize={10}
@@ -100,7 +103,7 @@ export const BookCharts: React.FC<BookChartsProps> = ({ items }) => {
                         {pieData.map((item, index) => (
                             <View key={index} style={styles.legendItem}>
                                 <View style={[styles.legendDot, { backgroundColor: item.color }]} />
-                                <Text style={styles.legendText} numberOfLines={1}>{item.text}</Text>
+                                <Text style={[styles.legendText, { color: colors.gray[700] }]} numberOfLines={1}>{item.text}</Text>
                             </View>
                         ))}
                     </View>
@@ -108,8 +111,8 @@ export const BookCharts: React.FC<BookChartsProps> = ({ items }) => {
             </View>
 
             {/* Bar Chart (Expenses BreakDown) */}
-            <View style={styles.chartCard}>
-                <Text style={styles.chartTitle}>Top Expense Items</Text>
+            <View style={[styles.chartCard, { backgroundColor: colors.white }]}>
+                <Text style={[styles.chartTitle, { color: colors.gray[900] }]}>Top Expense Items</Text>
                 <BarChart
                     data={barData}
                     width={screenWidth - 80}
@@ -120,9 +123,9 @@ export const BookCharts: React.FC<BookChartsProps> = ({ items }) => {
                     noOfSections={4}
                     yAxisThickness={0}
                     xAxisThickness={1}
-                    xAxisColor={Colors.gray[300]}
-                    yAxisTextStyle={{ color: Colors.gray[500], fontSize: 10 }}
-                    xAxisLabelTextStyle={{ color: Colors.gray[500], fontSize: 10 }}
+                    xAxisColor={colors.gray[300]}
+                    yAxisTextStyle={{ color: colors.gray[500], fontSize: 10 }}
+                    xAxisLabelTextStyle={{ color: colors.gray[500], fontSize: 10 }}
                     isAnimated
                 />
             </View>

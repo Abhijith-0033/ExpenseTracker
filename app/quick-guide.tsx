@@ -1,16 +1,18 @@
 import React, { useState, useEffect } from 'react';
 import { 
   View, Text, StyleSheet, ScrollView, TouchableOpacity, 
-  LayoutAnimation, Platform, UIManager, Pressable, TextInput, Linking
+  LayoutAnimation, Pressable, TextInput, Linking
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { 
-  ArrowLeft, ChevronDown, ChevronUp, Lock, HelpCircle, 
+  ArrowLeft, ChevronDown, ChevronUp, HelpCircle, 
   Wallet, Target, Clock, PiggyBank, Calendar, FileText, Send, Sparkles,
-  BookOpen, CreditCard, Users, RefreshCw, CalendarClock, Tag, Search, Mail, PieChart, ShieldCheck, FileSpreadsheet
+  BookOpen, CreditCard, Users, CalendarClock, Tag, Search, Mail, PieChart, ShieldCheck, FileSpreadsheet, Briefcase, TrendingUp
 } from 'lucide-react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Colors, Typography, Layout } from '../constants/Theme';
+import { useTheme } from '../context/ThemeContext';
+import { DisclaimerFooter } from '../components/shared/DisclaimerFooter';
 import { LinearGradient } from 'expo-linear-gradient';
 import { getUserDisplayName, getCertificateNumber } from '../services/onboardingState';
 
@@ -27,6 +29,7 @@ interface GuideSection {
 
 export default function QuickGuideScreen() {
   const router = useRouter();
+  const { colors, typography, radius, isDark } = useTheme();
 
   const [expandedId, setExpandedId] = useState<string | null>('getting-started');
   const [certUserName, setCertUserName] = useState<string>('');
@@ -81,7 +84,7 @@ export default function QuickGuideScreen() {
     {
       id: 'accounts',
       title: 'Account Management',
-      icon: <Wallet size={20} color={Colors.primary[600]} />,
+      icon: <Wallet size={20} color={colors.primary[600]} />,
       tagline: 'Keep track of Cash, Bank Accounts, Credit Cards, and UPI Wallets.',
       content: [
         'Gastos lets you organize your money into distinct accounts matching your real-life financial setup.',
@@ -140,7 +143,7 @@ export default function QuickGuideScreen() {
     {
       id: 'upcoming-bills',
       title: 'Upcoming Bills Manager',
-      icon: <Calendar size={20} color={Colors.primary[600]} />,
+      icon: <Calendar size={20} color={colors.primary[600]} />,
       tagline: 'Never miss utility bills, rent, or credit card dues.',
       content: [
         'The Bills Manager keeps an automated schedule of all fixed bills with proactive notification reminders.'
@@ -306,7 +309,7 @@ export default function QuickGuideScreen() {
     {
       id: 'expense-book',
       title: 'Expense Book (Digital Khata)',
-      icon: <BookOpen size={20} color={Colors.primary[600]} />,
+      icon: <BookOpen size={20} color={colors.primary[600]} />,
       tagline: 'Maintain traditional ledger books for trips, projects, or vendors.',
       content: [
         'Expense Books act as standalone ledgers to keep dedicated track of specific events or vendors separate from your main daily budget.'
@@ -379,7 +382,7 @@ export default function QuickGuideScreen() {
     {
       id: 'app-lock',
       title: 'App Security & Biometric Lock',
-      icon: <ShieldCheck size={20} color={Colors.gray[800]} />,
+      icon: <ShieldCheck size={20} color={colors.gray[800]} />,
       tagline: 'Protect your financial data with PIN or Fingerprint / Face Unlock.',
       content: [
         'Keep your private financial logs safe from curious eyes.'
@@ -410,6 +413,42 @@ export default function QuickGuideScreen() {
       ],
       tips: [
         'Use the calendar to spot high-spending weekend clusters and balance them with low-spend weekdays.'
+      ]
+    },
+    {
+      id: 'salary-hub-rules',
+      title: 'Salary Hub, Category Buckets & Rules',
+      icon: <Briefcase size={20} color="#059669" />,
+      tagline: 'Turn every payday into an automated 50/30/20 budget with Safe-to-Spend runway.',
+      content: [
+        'Map categories to buckets like Essentials, Lifestyle, Investing, Savings, and Debt, then let Salary Hub track adherence automatically every pay cycle.'
+      ],
+      steps: [
+        '1. Review Categories: Visit Settings → Review Category Types (or Manage Categories) to verify bucket types.',
+        '2. Hide Savings Accounts: In Manage Accounts, tag Emergency or Savings accounts and toggle "Hide from Main Balance" to protect them from daily spend totals.',
+        '3. Setup Payday: Open Side Panel → Salary Hub → Settings to set your Salary Day (1–28) and rule template.',
+        '4. Allocate on Payday: Whenever salary income is recorded, the Allocation Wizard offers 1-tap transfers & tracking.'
+      ],
+      tips: [
+        'Use the per-transaction Rule Bucket line inside Add Expense to override a single purchase without changing the entire category.'
+      ]
+    },
+    {
+      id: 'investments-tracker',
+      title: 'Investment Tracker & Offline AMFI Sync',
+      icon: <TrendingUp size={20} color="#0284C7" />,
+      tagline: 'Track Mutual Funds, Stocks, FDs, RDs, PPF & Gold with FIFO cost basis and XIRR.',
+      content: [
+        'All investment entries stay offline on your device. Buying or redeeming optionally creates clean Transfers from your bank account without distorting monthly expense charts.'
+      ],
+      steps: [
+        '1. Open Side Panel → Investment Tracker and tap + to add a Mutual Fund, Stock, FD, RD, PPF, or Gold holding.',
+        '2. Mutual Fund Lookup: Tap "Search & Auto-Fill from AMFI Directory" and sync NAVs once (~1.5 MB) for offline code lookup.',
+        '3. Automate SIPs: Attach SIP schedules with annual step-ups and choose offline approval or auto-NAV logging.',
+        '4. Resolve Units Anytime: SIP entries logged while offline can be settled with allotment NAV in one tap.'
+      ],
+      tips: [
+        'Section 80C / 80CCD investments like ELSS, PPF, and NPS can auto-sync directly to your Tax Planner.'
       ]
     },
     {
@@ -446,13 +485,13 @@ export default function QuickGuideScreen() {
   });
 
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
+    <SafeAreaView style={[styles.container, { backgroundColor: colors.gray[50] }]} edges={['top']}>
       {/* Header */}
-      <View style={styles.header}>
+      <View style={[styles.header, { backgroundColor: colors.white, borderBottomColor: colors.gray[100] }]}>
         <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
-          <ArrowLeft size={24} color={Colors.gray[800]} />
+          <ArrowLeft size={24} color={colors.gray[800]} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Help & User Guide</Text>
+        <Text style={[styles.headerTitle, { color: colors.gray[900], fontSize: typography.size.lg }]}>Help & User Guide</Text>
         <View style={{ width: 32 }} />
       </View>
 
@@ -466,8 +505,8 @@ export default function QuickGuideScreen() {
           style={({ pressed }) => pressed ? { opacity: 0.92 } : {}}
         >
           <LinearGradient
-            colors={[Colors.primary[600], Colors.primary[700]]}
-            style={styles.certCard}
+            colors={[colors.primary[600], colors.primary[700]]}
+            style={[styles.certCard, { borderRadius: radius.xl }]}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
           >
@@ -493,7 +532,7 @@ export default function QuickGuideScreen() {
                 ) : null}
 
                 <View style={styles.certDownloadBtn}>
-                  <Text style={styles.certDownloadBtnText}>View Certificate</Text>
+                  <Text style={[styles.certDownloadBtnText, { color: colors.primary[600] }]}>View Certificate</Text>
                 </View>
               </View>
             </View>
@@ -501,12 +540,12 @@ export default function QuickGuideScreen() {
         </Pressable>
 
         {/* Search Bar */}
-        <View style={styles.searchContainer}>
-          <Search size={18} color={Colors.gray[400]} style={{ marginRight: 8 }} />
+        <View style={[styles.searchContainer, { backgroundColor: colors.white, borderColor: colors.gray[200], borderRadius: radius.md }]}>
+          <Search size={18} color={colors.gray[400]} style={{ marginRight: 8 }} />
           <TextInput
-            style={styles.searchInput}
+            style={[styles.searchInput, { color: colors.gray[900] }]}
             placeholder="Search features, modules, tips..."
-            placeholderTextColor={Colors.gray[400]}
+            placeholderTextColor={colors.gray[400]}
             value={searchQuery}
             onChangeText={setSearchQuery}
             clearButtonMode="while-editing"
@@ -514,59 +553,59 @@ export default function QuickGuideScreen() {
         </View>
 
         {/* Intro Banner */}
-        <View style={styles.introCard}>
-          <HelpCircle size={28} color={Colors.primary[600]} style={{ marginBottom: 8 }} />
-          <Text style={styles.introTitle}>Gastos Complete User Manual</Text>
-          <Text style={styles.introDesc}>
+        <View style={[styles.introCard, { backgroundColor: colors.white, borderColor: colors.gray[100], borderRadius: radius.xl }]}>
+          <HelpCircle size={28} color={colors.primary[600]} style={{ marginBottom: 8 }} />
+          <Text style={[styles.introTitle, { color: colors.gray[900] }]}>Gastos Complete User Manual</Text>
+          <Text style={[styles.introDesc, { color: colors.gray[500] }]}>
             Tap any feature below to expand complete step-by-step usage instructions and pro tips.
           </Text>
         </View>
 
         {/* Accordions */}
         {filteredSections.length === 0 ? (
-          <View style={styles.emptySearchState}>
-            <Text style={styles.emptySearchTitle}>No matching features found</Text>
-            <Text style={styles.emptySearchSub}>Try searching with a different keyword like "EMI", "Budget", "Debt", or "Export".</Text>
+          <View style={[styles.emptySearchState, { backgroundColor: colors.white, borderRadius: radius.lg }]}>
+            <Text style={[styles.emptySearchTitle, { color: colors.gray[800] }]}>No matching features found</Text>
+            <Text style={[styles.emptySearchSub, { color: colors.gray[500] }]}>Try searching with a different keyword like &quot;EMI&quot;, &quot;Budget&quot;, &quot;Debt&quot;, or &quot;Export&quot;.</Text>
           </View>
         ) : (
           filteredSections.map((section) => {
             const isExpanded = expandedId === section.id;
             return (
-              <View key={section.id} style={styles.sectionCard}>
+              <View key={section.id} style={[styles.sectionCard, { backgroundColor: colors.white, borderColor: colors.gray[100], borderRadius: radius.lg }]}>
                 <TouchableOpacity
                   style={styles.sectionHeader}
                   activeOpacity={0.8}
                   onPress={() => toggleSection(section.id)}
                 >
                   <View style={styles.sectionTitleRow}>
-                    <View style={styles.iconContainer}>{section.icon}</View>
+                    <View style={[styles.iconContainer, { backgroundColor: colors.gray[50] }]}>{section.icon}</View>
                     <View style={{ flex: 1 }}>
-                      <Text style={styles.sectionTitleText}>{section.title}</Text>
-                      <Text style={styles.sectionTagline} numberOfLines={1}>{section.tagline}</Text>
+                      <Text style={[styles.sectionTitleText, { color: colors.gray[900] }]}>{section.title}</Text>
+                      <Text style={[styles.sectionTagline, { color: colors.gray[500] }]} numberOfLines={1}>{section.tagline}</Text>
                     </View>
                   </View>
                   {isExpanded ? (
-                    <ChevronUp size={20} color={Colors.gray[400]} />
+                    <ChevronUp size={20} color={colors.gray[400]} />
                   ) : (
-                    <ChevronDown size={20} color={Colors.gray[400]} />
+                    <ChevronDown size={20} color={colors.gray[400]} />
                   )}
                 </TouchableOpacity>
 
                 {isExpanded && (
-                  <View style={styles.sectionContent}>
+                  <View style={[styles.sectionContent, { borderTopColor: colors.gray[100] }]}>
                     {/* Intro paragraphs */}
                     {section.content.map((paragraph, index) => (
-                      <Text key={index} style={styles.contentText}>
+                      <Text key={index} style={[styles.contentText, { color: colors.gray[700] }]}>
                         {paragraph}
                       </Text>
                     ))}
 
                     {/* Step by step */}
                     {section.steps && section.steps.length > 0 && (
-                      <View style={styles.stepsBox}>
-                        <Text style={styles.stepsHeader}>📌 How to Use & Steps:</Text>
+                      <View style={[styles.stepsBox, { backgroundColor: colors.gray[50], borderLeftColor: colors.primary[500], borderRadius: radius.md }]}>
+                        <Text style={[styles.stepsHeader, { color: colors.gray[900] }]}>📌 How to Use & Steps:</Text>
                         {section.steps.map((step, idx) => (
-                          <Text key={idx} style={styles.stepText}>
+                          <Text key={idx} style={[styles.stepText, { color: colors.gray[700] }]}>
                             {step}
                           </Text>
                         ))}
@@ -575,10 +614,10 @@ export default function QuickGuideScreen() {
 
                     {/* Pro Tips */}
                     {section.tips && section.tips.length > 0 && (
-                      <View style={styles.tipsBox}>
-                        <Text style={styles.tipsHeader}>💡 Pro Tip:</Text>
+                      <View style={[styles.tipsBox, { backgroundColor: isDark ? 'rgba(245, 158, 11, 0.16)' : '#FEF3C7', borderRadius: radius.md }]}>
+                        <Text style={[styles.tipsHeader, { color: isDark ? colors.warning[300] : '#B45309' }]}>💡 Pro Tip:</Text>
                         {section.tips.map((tip, idx) => (
-                          <Text key={idx} style={styles.tipText}>
+                          <Text key={idx} style={[styles.tipText, { color: isDark ? colors.warning[200] : '#92400E' }]}>
                             {tip}
                           </Text>
                         ))}
@@ -592,18 +631,27 @@ export default function QuickGuideScreen() {
         )}
 
         {/* Support Banner Card */}
-        <View style={styles.supportCard}>
+        <View
+          style={[
+            styles.supportCard,
+            {
+              backgroundColor: colors.white,
+              borderColor: isDark ? `${colors.primary[500]}40` : colors.primary[100],
+              borderRadius: radius.xl,
+            },
+          ]}
+        >
           <View style={styles.supportHeaderRow}>
-            <View style={styles.supportIconCircle}>
-              <Mail size={22} color={Colors.primary[600]} />
+            <View style={[styles.supportIconCircle, { backgroundColor: isDark ? `${colors.primary[500]}22` : colors.primary[50] }]}>
+              <Mail size={22} color={colors.primary[600]} />
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={styles.supportTitle}>Need Help or Have Questions?</Text>
-              <Text style={styles.supportSub}>Feel free to reach us anytime, anywhere — we respond fast!</Text>
+              <Text style={[styles.supportTitle, { color: colors.gray[900] }]}>Need Help or Have Questions?</Text>
+              <Text style={[styles.supportSub, { color: colors.gray[500] }]}>Feel free to reach us anytime, anywhere — we respond fast!</Text>
             </View>
           </View>
           <TouchableOpacity 
-            style={styles.supportBtn}
+            style={[styles.supportBtn, { backgroundColor: colors.primary[600], borderRadius: radius.md }]}
             activeOpacity={0.85}
             onPress={() => Linking.openURL('mailto:gastos.support@gmail.com?subject=Gastos%20App%20Support')}
           >
@@ -611,6 +659,8 @@ export default function QuickGuideScreen() {
             <Text style={styles.supportBtnText}>Email Support</Text>
           </TouchableOpacity>
         </View>
+
+        <DisclaimerFooter />
 
       </ScrollView>
     </SafeAreaView>

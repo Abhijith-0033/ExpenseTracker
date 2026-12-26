@@ -1,10 +1,17 @@
 import * as BackgroundFetch from 'expo-background-fetch';
 import * as TaskManager from 'expo-task-manager';
 import Constants, { ExecutionEnvironment } from 'expo-constants';
-import { initDatabase, getDatabase, addTransactionDirect } from '../../services/database';
+import { initDatabase, getDatabase, addTransactionWithinTx, addTransactionDirect } from '../../services/database';
 import * as Notifications from 'expo-notifications';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { SETTINGS_KEYS } from '../../services/notifications/NotificationManager';
+
+function toLocalDateISO(date = new Date()) {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
 
 const isExpoGo =
   Constants.appOwnership === 'expo' ||
@@ -15,6 +22,10 @@ const TASK_NAME = 'SCHEDULED_EXPENSE_CHECK';
 TaskManager.defineTask(TASK_NAME, async () => {
   try {
     await checkAndProcessScheduled();
+    try {
+      const { checkDueSips } = await import('../../services/investments/sipEngine');
+      await checkDueSips();
+    } catch (_e) {}
     return BackgroundFetch.BackgroundFetchResult.NewData;
   } catch (e) {
     console.error('Scheduled expense background task failed:', e);
@@ -37,7 +48,7 @@ TaskManager.defineTask(BACKGROUND_NOTIF_TASK, async ({ data, error, executionInf
     const notifData = notification?.request?.content?.data || {};
     const schedId = notifData.schedId || notifData.sched_id;
     const logId = notifData.logId || null;
-    const dateISO = notifData.scheduledDate || new Date().toISOString().split('T')[0];
+    const dateISO = notifData.scheduledDate || toLocalDateISO();
 
     if (actionIdentifier === 'SCHED_APPROVE' || actionIdentifier.startsWith('SCHED_APPROVE')) {
       try {
@@ -50,6 +61,20 @@ TaskManager.defineTask(BACKGROUND_NOTIF_TASK, async ({ data, error, executionInf
         await rejectScheduled(logId, schedId, dateISO);
       } catch (e) {
         console.error('[Background Notification] rejectScheduled error:', e);
+      }
+    } else if (actionIdentifier === 'SIP_APPROVE_OFFLINE' && notifData.sipId) {
+      try {
+        const { executeSipInstallment } = await import('../../services/investments/sipEngine');
+        await executeSipInstallment(Number(notifData.sipId), { forcePending: true });
+      } catch (e) {
+        console.error('[Background Notification] SIP_APPROVE_OFFLINE error:', e);
+      }
+    } else if (actionIdentifier === 'SIP_SKIP' && notifData.sipId) {
+      try {
+        const { skipSipCycle } = await import('../../services/investments/sipEngine');
+        await skipSipCycle(Number(notifData.sipId));
+      } catch (e) {
+        console.error('[Background Notification] SIP_SKIP error:', e);
       }
     }
   }
@@ -172,7 +197,7 @@ export async function checkAndProcessScheduled() {
     const db = getDatabase();
     const now = new Date();
     const todayDayOfWeek = now.getDay() + 1; // 1=Sun...7=Sat
-    const todayISO = now.toISOString().split('T')[0];
+    const todayISO = toLocalDateISO(now);
     const currentHour = now.getHours().toString().padStart(2, '0');
     const currentMin = now.getMinutes().toString().padStart(2, '0');
     const currentTime = `${currentHour}:${currentMin}`;
@@ -256,8 +281,8 @@ export async function checkAndProcessScheduled() {
 
     // 2. 7-day historical catch-up for days the user missed/app wasn't running
     for (let i = 1; i <= 7; i++) {
-      const pastDate = new Date(now.getTime() - i * 24 * 60 * 60 * 1000);
-      const pastISO = pastDate.toISOString().split('T')[0];
+      const pastDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
+      const pastISO = toLocalDateISO(pastDate);
       const pastDayOfWeek = pastDate.getDay() + 1;
 
       const pastSchedules = await db.getAllAsync(`
@@ -316,33 +341,46 @@ async function autoCreateExpense(se, todayISO) {
   const db = getDatabase();
 
   try {
-    const scheduledTime = se.scheduled_time || '12:00';
-    const expenseDateISO = `${todayISO}T${scheduledTime}:00.000`;
-    // Create transaction using direct function (bypass limits/throttles)
-    const txId = await addTransactionDirect({
-      amount: se.amount,
-      category: se.category_name || 'Other',
-      subcategory: se.subcategory_name || '',
-      account_id: se.account_id,
-      date: expenseDateISO,
-      description: se.description || `Auto: ${se.name}`,
-      source: 'scheduled',
+    let created = false;
+
+    await db.withTransactionAsync(async () => {
+      const existing = await db.getFirstAsync(
+        `SELECT id FROM scheduled_expense_log WHERE scheduled_expense_id = ? AND scheduled_date = ?`,
+        [se.id, todayISO]
+      );
+      if (existing) return;
+
+      const scheduledTime = se.scheduled_time || '12:00';
+      const expenseDateISO = `${todayISO}T${scheduledTime}:00.000`;
+      const txId = await addTransactionWithinTx(db, {
+        amount: se.amount,
+        category: se.category_name || 'Other',
+        subcategory: se.subcategory_name || '',
+        account_id: se.account_id,
+        date: expenseDateISO,
+        description: se.description || `Auto: ${se.name}`,
+        source: 'scheduled',
+      });
+
+      // Update last_created_date
+      await db.runAsync(
+        'UPDATE scheduled_expenses SET last_created_date = ?, updated_at = datetime(\'now\') WHERE id = ?',
+        [todayISO, se.id]
+      );
+
+      // Log the action
+      await db.runAsync(`
+        INSERT INTO scheduled_expense_log 
+          (scheduled_expense_id, scheduled_date, scheduled_time, action, transaction_id, amount)
+        VALUES (?, ?, ?, 'auto_created', ?, ?)
+      `, [se.id, todayISO, se.scheduled_time, txId, se.amount]);
+
+      created = true;
     });
 
-    // Update last_created_date
-    await db.runAsync(
-      'UPDATE scheduled_expenses SET last_created_date = ?, updated_at = datetime(\'now\') WHERE id = ?',
-      [todayISO, se.id]
-    );
+    if (!created) return;
 
-    // Log the action
-    await db.runAsync(`
-      INSERT OR IGNORE INTO scheduled_expense_log 
-        (scheduled_expense_id, scheduled_date, scheduled_time, action, transaction_id, amount)
-      VALUES (?, ?, ?, 'auto_created', ?, ?)
-    `, [se.id, todayISO, se.scheduled_time, txId, se.amount]);
-
-    // Check setting for auto-create notification
+    // Check setting for auto-create notification post-commit
     const masterEnabled = await AsyncStorage.getItem(SETTINGS_KEYS.NOTIF_MASTER_ENABLED);
     const autoConfirmEnabled = await AsyncStorage.getItem(SETTINGS_KEYS.NOTIF_SCHED_AUTO_CONFIRM);
 

@@ -1,5 +1,9 @@
 import { getDatabase } from '../database';
-import { addMonths, parseISO, format, addDays, isAfter } from 'date-fns';
+import { format, addDays } from 'date-fns';
+import { generateAmortizationSchedule } from './EMICalculators';
+
+// Re-export all calculators and calculation types for 100% backwards compatibility
+export * from './EMICalculators';
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // INTERFACES
@@ -21,6 +25,15 @@ export interface EMIRecord {
   status: string;
   category: string;
   notes: string | null;
+  processing_fee?: number;
+  documentation_fee?: number;
+  prepayment_penalty_pct?: number;
+  late_fee_per_month?: number;
+  total_one_time_fees?: number;
+  effective_apr?: number;
+  foreclosure_penalty_pct?: number;
+  tax_section?: string | null;
+  is_floating_rate?: number;
   created_at: string;
   updated_at: string;
 }
@@ -35,10 +48,24 @@ export interface EMIPayment {
   principal_component: number | null;
   interest_component: number | null;
   outstanding_balance: number | null;
+  fees_component?: number | null;
   payment_status: 'pending' | 'paid' | 'overdue' | 'skipped';
   payment_mode: string | null;
   account_id: number | null;
   transaction_id: number | null;
+  notes: string | null;
+  created_at: string;
+}
+
+export interface EMIFee {
+  id: number;
+  emi_id: number;
+  fee_name: string;
+  fee_type: 'recurring' | 'one_time';
+  amount: number;
+  frequency: 'monthly' | 'quarterly' | 'annually' | 'once';
+  applies_from_month: number;
+  applies_to_month: number | null;
   notes: string | null;
   created_at: string;
 }
@@ -60,80 +87,31 @@ export interface EMICalculationResult {
   amortization_schedule: AmortizationSchedule[];
 }
 
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-// EMI CALCULATION FUNCTIONS
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-import { calculateEMI } from '../../utils/mathUtils';
-export { calculateEMI };
-
-/**
- * Generate complete amortization schedule
- */
-export const generateAmortizationSchedule = (
-  principal: number,
-  annualInterestRate: number,
-  tenureMonths: number,
-  startDate: string,
-  dueDay: number
-): EMICalculationResult => {
-  let emiAmount = calculateEMI(principal, annualInterestRate, tenureMonths);
-  const totalAmount = emiAmount * tenureMonths;
-  const totalInterest = totalAmount - principal;
-
-  const schedule: AmortizationSchedule[] = [];
-  let outstandingBalance = principal;
-  let currentDate = parseISO(startDate);
-
-  // Adjust start date to the due day
-  if (currentDate.getDate() !== dueDay) {
-    currentDate = new Date(currentDate.getFullYear(), currentDate.getMonth(), dueDay);
-    if (isAfter(currentDate, parseISO(startDate))) {
-      currentDate = addMonths(currentDate, -1);
-    }
-  }
-
-  for (let month = 1; month <= tenureMonths; month++) {
-    let interestComponent = 0;
-    let principalComponent = 0;
-
-    if (annualInterestRate > 0) {
-      const monthlyRate = annualInterestRate / 12 / 100;
-      interestComponent = outstandingBalance * monthlyRate;
-      principalComponent = emiAmount - interestComponent;
-    } else {
-      principalComponent = emiAmount;
-    }
-
-    // Adjust for last month
-    if (month === tenureMonths) {
-      principalComponent = outstandingBalance;
-      emiAmount = principalComponent + interestComponent;
-    }
-
-    outstandingBalance -= principalComponent;
-    if (outstandingBalance < 0) outstandingBalance = 0;
-
-    schedule.push({
-      month_number: month,
-      due_date: format(currentDate, 'yyyy-MM-dd'),
-      emi_amount: Math.round(emiAmount * 100) / 100,
-      principal_component: Math.round(principalComponent * 100) / 100,
-      interest_component: Math.round(interestComponent * 100) / 100,
-      outstanding_balance: Math.round(outstandingBalance * 100) / 100,
-      payment_status: 'pending',
-    });
-
-    currentDate = addMonths(currentDate, 1);
-  }
-
-  return {
-    emi_amount: Math.round(emiAmount * 100) / 100,
-    total_amount: Math.round(totalAmount * 100) / 100,
-    total_interest: Math.round(totalInterest * 100) / 100,
-    amortization_schedule: schedule,
-  };
-};
+const ALLOWED_EMI_RECORD_FIELDS = new Set<string>([
+  'name',
+  'lender_name',
+  'principal',
+  'total_amount',
+  'emi_amount',
+  'interest_rate',
+  'tenure_months',
+  'start_date',
+  'due_day',
+  'is_autopay',
+  'autopay_account_id',
+  'status',
+  'category',
+  'notes',
+  'processing_fee',
+  'documentation_fee',
+  'prepayment_penalty_pct',
+  'late_fee_per_month',
+  'total_one_time_fees',
+  'effective_apr',
+  'foreclosure_penalty_pct',
+  'tax_section',
+  'is_floating_rate',
+]);
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // DATABASE OPERATIONS
@@ -148,7 +126,6 @@ export const createEMIRecord = async (
   const db = getDatabase();
   if (!db) throw new Error('Database not initialized');
 
-  // Generate amortization schedule
   const calculation = generateAmortizationSchedule(
     record.principal,
     record.interest_rate,
@@ -160,18 +137,20 @@ export const createEMIRecord = async (
   let emiId = 0;
 
   await db.withTransactionAsync(async () => {
-    // Insert EMI record
     const result = await db.runAsync(
       `INSERT INTO emi_records 
       (name, lender_name, principal, total_amount, emi_amount, interest_rate, tenure_months, 
-       start_date, due_day, is_autopay, autopay_account_id, status, category, notes, created_at, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), datetime('now'))`,
+       start_date, due_day, is_autopay, autopay_account_id, status, category, notes,
+       processing_fee, documentation_fee, prepayment_penalty_pct, late_fee_per_month,
+       total_one_time_fees, effective_apr, foreclosure_penalty_pct, tax_section, is_floating_rate,
+       created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), datetime('now'))`,
       [
         record.name,
         record.lender_name,
         record.principal,
-        calculation.total_amount,
-        calculation.emi_amount,
+        record.total_amount ?? calculation.total_amount,
+        record.emi_amount ?? calculation.emi_amount,
         record.interest_rate,
         record.tenure_months,
         record.start_date,
@@ -181,12 +160,20 @@ export const createEMIRecord = async (
         record.status,
         record.category,
         record.notes,
+        record.processing_fee ?? 0,
+        record.documentation_fee ?? 0,
+        record.prepayment_penalty_pct ?? 0,
+        record.late_fee_per_month ?? 0,
+        record.total_one_time_fees ?? 0,
+        record.effective_apr ?? 0,
+        record.foreclosure_penalty_pct ?? 0,
+        record.tax_section ?? null,
+        record.is_floating_rate ?? 0,
       ]
     );
 
     emiId = result.lastInsertRowId;
 
-    // Insert payment schedule
     for (const payment of calculation.amortization_schedule) {
       await db.runAsync(
         `INSERT INTO emi_payments 
@@ -216,7 +203,6 @@ export const createEMIRecord = async (
 export const getEMIRecords = async (): Promise<EMIRecord[]> => {
   const db = getDatabase();
   if (!db) return [];
-
   return await db.getAllAsync<EMIRecord>(
     'SELECT * FROM emi_records ORDER BY created_at DESC'
   );
@@ -228,7 +214,6 @@ export const getEMIRecords = async (): Promise<EMIRecord[]> => {
 export const getEMIRecord = async (id: number): Promise<EMIRecord | null> => {
   const db = getDatabase();
   if (!db) return null;
-
   const result = await db.getFirstAsync<EMIRecord>(
     'SELECT * FROM emi_records WHERE id = ?',
     [id]
@@ -250,7 +235,7 @@ export const updateEMIRecord = async (
   const values: any[] = [];
 
   Object.entries(updates).forEach(([key, value]) => {
-    if (value !== undefined && key !== 'id' && key !== 'created_at') {
+    if (value !== undefined && ALLOWED_EMI_RECORD_FIELDS.has(key)) {
       fields.push(`${key} = ?`);
       values.push(value);
     }
@@ -268,12 +253,11 @@ export const updateEMIRecord = async (
 };
 
 /**
- * Delete an EMI record (cascades to payments)
+ * Delete an EMI record (cascades to payments and fees)
  */
 export const deleteEMIRecord = async (id: number): Promise<void> => {
   const db = getDatabase();
   if (!db) throw new Error('Database not initialized');
-
   await db.runAsync('DELETE FROM emi_records WHERE id = ?', [id]);
 };
 
@@ -283,7 +267,6 @@ export const deleteEMIRecord = async (id: number): Promise<void> => {
 export const getEMIPayments = async (emiId: number): Promise<EMIPayment[]> => {
   const db = getDatabase();
   if (!db) return [];
-
   return await db.getAllAsync<EMIPayment>(
     'SELECT * FROM emi_payments WHERE emi_id = ? ORDER BY month_number ASC',
     [emiId]
@@ -299,28 +282,27 @@ export const markPaymentAsPaid = async (
   amountPaid: number,
   accountId: number | null,
   transactionId: number | null,
-  notes: string | null
+  notes: string | null,
+  feesComponent: number = 0
 ): Promise<void> => {
   const db = getDatabase();
   if (!db) throw new Error('Database not initialized');
 
   await db.withTransactionAsync(async () => {
-    // 1. Get payment to check if it's already paid (to avoid double deduction)
     const payment = await db.getFirstAsync<EMIPayment>('SELECT * FROM emi_payments WHERE id = ?', [paymentId]);
     if (!payment || payment.payment_status === 'paid') return;
 
-    // 2. Update payment status
     await db.runAsync(
       `UPDATE emi_payments 
-      SET paid_date = ?, amount_paid = ?, payment_status = 'paid', 
+      SET paid_date = ?, amount_paid = ?, fees_component = ?, payment_status = 'paid', 
           account_id = ?, transaction_id = ?, notes = ?, created_at = datetime('now')
       WHERE id = ?`,
-      [paidDate, amountPaid, accountId, transactionId, notes, paymentId]
+      [paidDate, amountPaid, feesComponent, accountId, transactionId, notes, paymentId]
     );
 
-    // 3. Update account balance (subtract since it's a payment out)
     if (accountId) {
-      await db.runAsync('UPDATE accounts SET balance = balance - ? WHERE id = ?', [amountPaid, accountId]);
+      const totalDeduction = amountPaid + (feesComponent || 0);
+      await db.runAsync('UPDATE accounts SET balance = balance - ? WHERE id = ?', [totalDeduction, accountId]);
     }
   });
 };
@@ -333,19 +315,17 @@ export const revertPaymentStatus = async (paymentId: number): Promise<void> => {
   if (!db) throw new Error('Database not initialized');
 
   await db.withTransactionAsync(async () => {
-    // 1. Get payment details
     const payment = await db.getFirstAsync<EMIPayment>('SELECT * FROM emi_payments WHERE id = ?', [paymentId]);
     if (!payment || payment.payment_status !== 'paid') return;
 
-    // 2. Revert account balance if applicable
     if (payment.account_id && payment.amount_paid) {
-      await db.runAsync('UPDATE accounts SET balance = balance + ? WHERE id = ?', [payment.amount_paid, payment.account_id]);
+      const totalRefund = payment.amount_paid + (payment.fees_component || 0);
+      await db.runAsync('UPDATE accounts SET balance = balance + ? WHERE id = ?', [totalRefund, payment.account_id]);
     }
 
-    // 3. Reset payment status
     await db.runAsync(
       `UPDATE emi_payments 
-       SET paid_date = NULL, amount_paid = NULL, payment_status = 'pending', 
+       SET paid_date = NULL, amount_paid = NULL, fees_component = 0, payment_status = 'pending', 
            account_id = NULL, transaction_id = NULL, notes = NULL, created_at = datetime('now')
        WHERE id = ?`,
       [paymentId]
@@ -354,7 +334,7 @@ export const revertPaymentStatus = async (paymentId: number): Promise<void> => {
 };
 
 /**
- * Update payment status to overdue
+ * Update payment status
  */
 export const updatePaymentStatus = async (
   paymentId: number,
@@ -375,7 +355,6 @@ export const updatePaymentStatus = async (
 export const getOverduePayments = async (): Promise<EMIPayment[]> => {
   const db = getDatabase();
   if (!db) return [];
-
   const today = format(new Date(), 'yyyy-MM-dd');
 
   return await db.getAllAsync<EMIPayment>(
@@ -396,7 +375,6 @@ export const getOverduePayments = async (): Promise<EMIPayment[]> => {
 export const getUpcomingPayments = async (): Promise<EMIPayment[]> => {
   const db = getDatabase();
   if (!db) return [];
-
   const today = format(new Date(), 'yyyy-MM-dd');
   const thirtyDaysLater = format(addDays(new Date(), 30), 'yyyy-MM-dd');
 
@@ -439,12 +417,10 @@ export const getEMISummary = async (): Promise<{
   const activeRecords = await db.getFirstAsync<{ count: number }>(
     "SELECT COUNT(*) as count FROM emi_records WHERE status = 'active'"
   );
-
   const paidPayments = await db.getFirstAsync<{ count: number; total: number }>(
     `SELECT COUNT(*) as count, COALESCE(SUM(amount_paid), 0) as total 
      FROM emi_payments WHERE payment_status = 'paid'`
   );
-
   const pendingPayments = await db.getFirstAsync<{ count: number }>(
     `SELECT COUNT(*) as count 
      FROM emi_payments ep
@@ -452,11 +428,13 @@ export const getEMISummary = async (): Promise<{
      WHERE er.status = 'active' AND ep.payment_status = 'pending'`
   );
 
+  const today = format(new Date(), 'yyyy-MM-dd');
   const overduePayments = await db.getFirstAsync<{ count: number }>(
     `SELECT COUNT(*) as count 
      FROM emi_payments ep
      JOIN emi_records er ON ep.emi_id = er.id
-     WHERE er.status = 'active' AND ep.payment_status = 'pending' AND ep.due_date < date('now')`
+     WHERE er.status = 'active' AND ep.payment_status = 'pending' AND ep.due_date < ?`,
+    [today]
   );
 
   const totalEMIAmount = await db.getFirstAsync<{ total: number }>(
@@ -476,15 +454,12 @@ export const getEMISummary = async (): Promise<{
 
 /**
  * Update payment statuses based on current date
- * Should be called periodically or on app launch
  */
 export const updatePaymentStatuses = async (): Promise<void> => {
   const db = getDatabase();
   if (!db) return;
-
   const today = format(new Date(), 'yyyy-MM-dd');
 
-  // Mark pending payments as overdue if due date has passed
   await db.runAsync(
     `UPDATE emi_payments 
      SET payment_status = 'overdue'
@@ -493,4 +468,65 @@ export const updatePaymentStatuses = async (): Promise<void> => {
        AND emi_id IN (SELECT id FROM emi_records WHERE status = 'active')`,
     [today]
   );
+};
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// EMI FEES CRUD OPERATIONS
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+export const getEMIFees = async (emiId: number): Promise<EMIFee[]> => {
+  const db = getDatabase();
+  if (!db) return [];
+  return await db.getAllAsync<EMIFee>(
+    'SELECT * FROM emi_fees WHERE emi_id = ? ORDER BY id ASC',
+    [emiId]
+  );
+};
+
+export const addEMIFee = async (
+  emiId: number,
+  fee: Omit<EMIFee, 'id' | 'emi_id' | 'created_at'>
+): Promise<number> => {
+  const db = getDatabase();
+  if (!db) throw new Error('Database not initialized');
+  const result = await db.runAsync(
+    `INSERT INTO emi_fees (emi_id, fee_name, fee_type, amount, frequency, applies_from_month, applies_to_month, notes, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))`,
+    [
+      emiId,
+      fee.fee_name,
+      fee.fee_type || 'recurring',
+      fee.amount,
+      fee.frequency || 'monthly',
+      fee.applies_from_month ?? 1,
+      fee.applies_to_month ?? null,
+      fee.notes ?? null,
+    ]
+  );
+  return result.lastInsertRowId;
+};
+
+export const updateEMIFee = async (
+  feeId: number,
+  updates: Partial<Omit<EMIFee, 'id' | 'emi_id' | 'created_at'>>
+): Promise<void> => {
+  const db = getDatabase();
+  if (!db) throw new Error('Database not initialized');
+  const fields: string[] = [];
+  const values: any[] = [];
+  for (const [k, v] of Object.entries(updates)) {
+    if (v !== undefined) {
+      fields.push(`${k} = ?`);
+      values.push(v);
+    }
+  }
+  if (fields.length === 0) return;
+  values.push(feeId);
+  await db.runAsync(`UPDATE emi_fees SET ${fields.join(', ')} WHERE id = ?`, values);
+};
+
+export const deleteEMIFee = async (feeId: number): Promise<void> => {
+  const db = getDatabase();
+  if (!db) throw new Error('Database not initialized');
+  await db.runAsync('DELETE FROM emi_fees WHERE id = ?', [feeId]);
 };

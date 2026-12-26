@@ -2,7 +2,8 @@ import React from 'react';
 import { View, Text, StyleSheet, ScrollView, Pressable, TouchableOpacity } from 'react-native';
 import { format } from 'date-fns';
 import { ArrowLeftRight } from 'lucide-react-native';
-import { Colors, Typography, Layout } from '../../constants/Theme';
+import { Typography, Layout } from '../../constants/Theme';
+import { useTheme } from '../../context/ThemeContext';
 
 export interface FieldChipsProps {
   type: 'expense' | 'income' | 'transfer';
@@ -49,6 +50,7 @@ export const FieldChips: React.FC<FieldChipsProps> = ({
   onNotePress,
   onIncomeSourcePress,
 }) => {
+  const { colors, isDark } = useTheme();
   const isToday = format(date, 'yyyy-MM-dd') === format(new Date(), 'yyyy-MM-dd');
   const dateLabel = isToday ? 'Today' : format(date, 'MMM dd');
 
@@ -67,13 +69,15 @@ export const FieldChips: React.FC<FieldChipsProps> = ({
         onPress={onPress}
         style={({ pressed }) => [
           styles.chip,
-          isSet ? [styles.filledChip, { borderColor: typeColor + '60' }] : styles.unsetChip,
-          hasError && styles.errorChip,
+          isSet
+            ? [styles.filledChip, { backgroundColor: colors.white, borderColor: typeColor + '60' }]
+            : [styles.unsetChip, { backgroundColor: colors.white, borderColor: colors.gray[200] }],
+          hasError && { borderColor: colors.danger[400], borderStyle: 'solid', backgroundColor: isDark ? `${colors.danger[500]}22` : colors.danger[50] },
           pressed && styles.pressed,
         ]}
       >
         <Text style={styles.emoji}>{emoji}</Text>
-        <Text style={[styles.chipText, isSet ? styles.filledText : styles.unsetText]}>
+        <Text style={[styles.chipText, isSet ? { color: colors.gray[900] } : { color: colors.gray[400] }]}>
           {value || `${label}`}
         </Text>
       </Pressable>
@@ -111,7 +115,7 @@ export const FieldChips: React.FC<FieldChipsProps> = ({
             )}
             <TouchableOpacity
               onPress={onSwapAccounts}
-              style={styles.swapBtn}
+              style={[styles.swapBtn, { borderColor: colors.gray[200], backgroundColor: colors.white }]}
               activeOpacity={0.7}
             >
               <ArrowLeftRight size={15} color={typeColor} />
@@ -179,21 +183,13 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   unsetChip: {
-    backgroundColor: Colors.white,
     borderWidth: 1.5,
-    borderColor: Colors.gray[200],
     borderStyle: 'dashed',
   },
   filledChip: {
-    backgroundColor: Colors.white,
     borderWidth: 1.5,
     borderStyle: 'solid',
     ...Layout.shadows.sm,
-  },
-  errorChip: {
-    borderColor: Colors.danger[400],
-    borderStyle: 'solid',
-    backgroundColor: Colors.danger[50],
   },
   pressed: {
     opacity: 0.8,
@@ -206,19 +202,11 @@ const styles = StyleSheet.create({
     fontSize: Typography.size.xs,
     fontFamily: Typography.family.bold,
   },
-  filledText: {
-    color: Colors.gray[900],
-  },
-  unsetText: {
-    color: Colors.gray[400],
-  },
   swapBtn: {
     width: 32,
     height: 32,
     borderRadius: 16,
     borderWidth: 1.5,
-    borderColor: Colors.gray[200],
-    backgroundColor: Colors.white,
     alignItems: 'center',
     justifyContent: 'center',
   },

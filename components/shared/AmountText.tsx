@@ -1,6 +1,7 @@
 import React from 'react';
 import { Text, TextStyle, StyleProp } from 'react-native';
 import { Typography } from '../../constants/Theme';
+import { useTheme } from '../../context/ThemeContext';
 import { formatAmount, getAmountColor } from '../../utils/formatUtils';
 
 interface AmountTextProps {
@@ -20,15 +21,17 @@ export const AmountText: React.FC<AmountTextProps> = ({
     weight = 'bold',
     showPrefix = true
 }) => {
+    const { colors, typography } = useTheme();
     const formattedText = showPrefix ? formatAmount(amount, type) : formatAmount(amount, 'neutral');
-    const color = getAmountColor(type);
+    const color = type === 'neutral' ? colors.gray[900] : getAmountColor(type);
 
     return (
         <Text style={[
             {
-                fontSize: Typography.size[size],
-                fontFamily: Typography.family[weight],
-                color: color
+                fontSize: typography.size[size],
+                fontFamily: typography.family[weight],
+                color: color,
+                fontVariant: ['tabular-nums'],
             },
             style
         ]}>

@@ -57,10 +57,13 @@ export async function getOnboardingState(): Promise<OnboardingState | null> {
  * @param name - The user's full name (trimmed)
  */
 export async function saveUserName(name: string): Promise<void> {
+  const trimmedName = name.trim();
+  // Always persist to AsyncStorage first so onboarding never blocks on web/SQLite hiccups
+  await AsyncStorage.setItem(ONBOARDING_KEYS.USER_DISPLAY_NAME, trimmedName);
+
   try {
     await initDatabase();
     const db = getDatabase();
-    const trimmedName = name.trim();
 
     // Upsert into SQLite
     const existing = await db.getFirstAsync<{ id: number }>(
@@ -79,12 +82,8 @@ export async function saveUserName(name: string): Promise<void> {
         [trimmedName]
       );
     }
-
-    // Save to AsyncStorage for fast reads
-    await AsyncStorage.setItem(ONBOARDING_KEYS.USER_DISPLAY_NAME, trimmedName);
   } catch (error) {
-    console.error('saveUserName error:', error);
-    throw new Error(`Failed to save user name: ${(error as Error).message}`);
+    console.warn('saveUserName SQLite sync warning (saved to AsyncStorage):', error);
   }
 }
 
@@ -95,11 +94,14 @@ export async function saveUserName(name: string): Promise<void> {
  * @returns The generated certificate number string
  */
 export async function generateAndSaveCertificateNumber(): Promise<string> {
-  try {
-    const year = new Date().getFullYear();
-    const randomDigits = Math.floor(10000 + Math.random() * 90000);
-    const certNumber = `CERT-${year}-${randomDigits}`;
+  const year = new Date().getFullYear();
+  const randomDigits = Math.floor(10000 + Math.random() * 90000);
+  const certNumber = `CERT-${year}-${randomDigits}`;
 
+  // Always persist to AsyncStorage first so onboarding never blocks on web/SQLite hiccups
+  await AsyncStorage.setItem(ONBOARDING_KEYS.CERTIFICATE_NUMBER, certNumber);
+
+  try {
     await initDatabase();
     const db = getDatabase();
 
@@ -120,15 +122,11 @@ export async function generateAndSaveCertificateNumber(): Promise<string> {
         [certNumber]
       );
     }
-
-    // Save to AsyncStorage
-    await AsyncStorage.setItem(ONBOARDING_KEYS.CERTIFICATE_NUMBER, certNumber);
-
-    return certNumber;
   } catch (error) {
-    console.error('generateAndSaveCertificateNumber error:', error);
-    throw new Error(`Failed to generate certificate number: ${(error as Error).message}`);
+    console.warn('generateAndSaveCertificateNumber SQLite warning (saved to AsyncStorage):', error);
   }
+
+  return certNumber;
 }
 
 /**

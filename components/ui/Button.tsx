@@ -3,7 +3,8 @@ import React from 'react';
 import { Text, StyleSheet, ActivityIndicator, ViewStyle, TextStyle , Pressable } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 
-import { Colors, Layout, Typography } from '../../constants/Theme';
+import { Layout, Typography } from '../../constants/Theme';
+import { useTheme } from '../../context/ThemeContext';
 
 interface ButtonProps {
     onPress: () => void;
@@ -28,6 +29,7 @@ export const Button: React.FC<ButtonProps> = ({
     icon,
     disabled = false
 }) => {
+    const { colors } = useTheme();
     const scale = useSharedValue(1);
 
     const animatedStyle = useAnimatedStyle(() => ({
@@ -44,18 +46,18 @@ export const Button: React.FC<ButtonProps> = ({
 
     const getBackgroundColor = () => {
         switch (variant) {
-            case 'primary': return Colors.primary[600];
-            case 'secondary': return Colors.gray[100];
-            case 'danger': return Colors.danger[500];
+            case 'primary': return colors.primary[600];
+            case 'secondary': return colors.gray[100];
+            case 'danger': return colors.danger[500];
             case 'ghost': return 'transparent';
-            default: return Colors.primary[600];
+            default: return colors.primary[600];
         }
     };
 
     const getTextColor = () => {
-        if (variant === 'secondary') return Colors.gray[800];
-        if (variant === 'ghost') return Colors.primary[600];
-        return Colors.white;
+        if (variant === 'secondary') return colors.gray[800];
+        if (variant === 'ghost') return colors.primary[600];
+        return '#FFFFFF';
     };
 
     return (

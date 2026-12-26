@@ -26,6 +26,14 @@ function getBot() {
 }
 
 /**
+ * Escape special characters for Telegram legacy Markdown mode.
+ */
+function escapeMarkdown(text) {
+  if (text == null) return '';
+  return String(text).replace(/([_*`\[])/g, '\\$1');
+}
+
+/**
  * Format a date ISO string for display.
  * @param {string} isoDate
  * @returns {string}
@@ -35,7 +43,7 @@ function formatDate(isoDate) {
     const d = new Date(isoDate);
     return d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
   } catch {
-    return isoDate.substring(0, 10);
+    return String(isoDate || '').substring(0, 10);
   }
 }
 
@@ -52,10 +60,9 @@ async function handleStart(msg) {
   const telegramId = String(msg.from.id);
   const chatId = String(msg.chat.id);
 
-  let user = db.getUserByTelegramId(telegramId);
+  const user = db.getUserByTelegramId(telegramId);
 
   if (user) {
-    // Already linked — return existing code
     await bot.sendMessage(chatId,
       `👋 Welcome back!\n\n` +
       `Your connection code is:\n\`${user.app_user_id}\`\n\n` +
@@ -65,7 +72,6 @@ async function handleStart(msg) {
     return;
   }
 
-  // New user — generate UUID
   const appUserId = uuidv4();
   db.upsertUser(telegramId, chatId, appUserId);
 
@@ -131,14 +137,13 @@ async function handleStatus(msg) {
     `✅ *Bot Status*\n\n` +
     `Connected: Yes\n` +
     `App User ID: \`${user.app_user_id.substring(0, 8)}...\`\n` +
-    `Linked at: ${user.linked_at}`,
+    `Linked at: ${escapeMarkdown(user.linked_at)}`,
     { parse_mode: 'Markdown' }
   );
 }
 
 async function handleCategories(msg) {
   const chatId = String(msg.chat.id);
-  // formatCategoryList() is now self-contained — no argument needed
   const text = formatCategoryList();
   await bot.sendMessage(chatId, text, { parse_mode: 'Markdown' });
 }
@@ -162,7 +167,7 @@ async function handleUndo(msg) {
   db.updateTransactionStatus(lastTx.id, 'undo_requested');
   await bot.sendMessage(chatId,
     `↩️ *Undo request sent!*\n\n` +
-    `${lastTx.category} ${formatAmount(lastTx.amount)} will be removed from your app on the next sync.`,
+    `${escapeMarkdown(lastTx.category)} ${formatAmount(lastTx.amount)} will be removed from your app on the next sync.`,
     { parse_mode: 'Markdown' }
   );
 }
@@ -203,7 +208,7 @@ async function handlePlainMessage(msg) {
 
   if (!result.isValid) {
     await bot.sendMessage(chatId,
-      result.errorMessage + '\n\n_Format: food 150 your note_',
+      escapeMarkdown(result.errorMessage) + '\n\n_Format: food 150 your note_',
       { parse_mode: 'Markdown' }
     );
     return;
@@ -229,15 +234,14 @@ async function handlePlainMessage(msg) {
   const emoji = result.type === 'income' ? '💰' : '💸';
   const dateDisplay = formatDate(result.date);
 
-  // "Food › Snacks"  or just  "Food"
   const categoryLine = result.subcategory
-    ? `${result.category} › ${result.subcategory}`
-    : result.category;
+    ? `${escapeMarkdown(result.category)} › ${escapeMarkdown(result.subcategory)}`
+    : escapeMarkdown(result.category);
 
-  const accountLine = `\nAccount:   ${result.account || 'Cash'}`;
-  const noteLine    = result.note    ? `\nNote:      ${result.note}`    : '';
+  const accountLine = `\nAccount:   ${escapeMarkdown(result.account || 'Cash')}`;
+  const noteLine    = result.note    ? `\nNote:      ${escapeMarkdown(result.note)}`    : '';
   const warningText = result.warnings && result.warnings.length > 0
-    ? '\n\n' + result.warnings.join('\n')
+    ? '\n\n' + result.warnings.map(escapeMarkdown).join('\n')
     : '';
 
   const confirmText =
@@ -255,7 +259,6 @@ async function handlePlainMessage(msg) {
     { text: '❌ Cancel', callback_data: `cancel_${txId}` },
   ]];
 
-  // Inline account selector hints if account is omitted
   if (!result.account) {
     inlineKeyboard.push([
       { text: '💳 HDFC', callback_data: `setacc_${txId}_HDFC` },
@@ -276,13 +279,27 @@ async function handlePlainMessage(msg) {
 // ── CALLBACK QUERY HANDLER (inline keyboard buttons) ─────────────────────────
 
 async function handleCallbackQuery(callbackQuery) {
+  if (!callbackQuery || !callbackQuery.message || !callbackQuery.from || !callbackQuery.data) {
+    return;
+  }
+
   const data = callbackQuery.data;
   const chatId = String(callbackQuery.message.chat.id);
   const messageId = callbackQuery.message.message_id;
+  const user = db.getUserByTelegramId(String(callbackQuery.from.id));
+
+  if (!user) {
+    await bot.answerCallbackQuery(callbackQuery.id, { text: '❌ Account not linked.' });
+    return;
+  }
 
   if (data.startsWith('confirm_')) {
-    const txId = data.replace('confirm_', '');
-    db.updateTransactionStatus(txId, 'confirmed');
+    const txId = data.slice('confirm_'.length);
+    const updated = db.updateTransactionStatusIfPending(txId, user.app_user_id, 'confirmed');
+    if (!updated) {
+      await bot.answerCallbackQuery(callbackQuery.id, { text: 'Transaction already processed or unavailable.' });
+      return;
+    }
 
     await bot.answerCallbackQuery(callbackQuery.id, { text: '✅ Confirmed!' });
     await bot.editMessageReplyMarkup(
@@ -290,12 +307,16 @@ async function handleCallbackQuery(callbackQuery) {
       { chat_id: chatId, message_id: messageId }
     );
     await bot.editMessageText(
-      callbackQuery.message.text + '\n\n✅ *Confirmed! Processing...*',
+      escapeMarkdown(callbackQuery.message.text) + '\n\n✅ *Confirmed! Processing...*',
       { chat_id: chatId, message_id: messageId, parse_mode: 'Markdown' }
     );
   } else if (data.startsWith('cancel_')) {
-    const txId = data.replace('cancel_', '');
-    db.updateTransactionStatus(txId, 'cancelled');
+    const txId = data.slice('cancel_'.length);
+    const updated = db.updateTransactionStatusIfPending(txId, user.app_user_id, 'cancelled');
+    if (!updated) {
+      await bot.answerCallbackQuery(callbackQuery.id, { text: 'Transaction already processed or unavailable.' });
+      return;
+    }
 
     await bot.answerCallbackQuery(callbackQuery.id, { text: '❌ Cancelled' });
     await bot.editMessageText(
@@ -305,24 +326,37 @@ async function handleCallbackQuery(callbackQuery) {
   } else if (data.startsWith('setacc_')) {
     const parts = data.split('_');
     const txId = parts[1];
-    const accName = parts[2];
+    const accName = parts.slice(2).join('_');
+    if (!txId || !accName) {
+      await bot.answerCallbackQuery(callbackQuery.id, { text: 'Invalid selection.' });
+      return;
+    }
 
-    db.getDb().prepare('UPDATE pending_transactions SET account = ? WHERE id = ?').run(accName, txId);
+    const updated = db.updatePendingAccount(txId, user.app_user_id, accName);
+    if (!updated) {
+      await bot.answerCallbackQuery(callbackQuery.id, { text: 'Transaction already processed or unavailable.' });
+      return;
+    }
 
     const tx = db.getTransactionById(txId);
+    if (!tx) {
+      await bot.answerCallbackQuery(callbackQuery.id, { text: 'Transaction not found.' });
+      return;
+    }
+
     const dateDisplay = formatDate(tx.date);
     const categoryLine = tx.subcategory
-      ? `${tx.category} › ${tx.subcategory}`
-      : tx.category;
+      ? `${escapeMarkdown(tx.category)} › ${escapeMarkdown(tx.subcategory)}`
+      : escapeMarkdown(tx.category);
     const emoji = tx.type === 'income' ? '💰' : '💸';
-    const noteLine = tx.note ? `\nNote:      ${tx.note}` : '';
+    const noteLine = tx.note ? `\nNote:      ${escapeMarkdown(tx.note)}` : '';
 
     const confirmText =
       `${emoji} *Confirm Expense?*\n\n` +
       `Category:  ${categoryLine}\n` +
       `Amount:    ${formatAmount(tx.amount)}\n` +
       `Date:      ${dateDisplay}\n` +
-      `Account:   ${tx.account}` +
+      `Account:   ${escapeMarkdown(tx.account)}` +
       noteLine + '\n\n' +
       `✅ Confirm    ❌ Cancel`;
 
@@ -344,7 +378,7 @@ async function handleCallbackQuery(callbackQuery) {
 // ── PROCESS UPDATE (called from server.js webhook handler) ───────────────────
 
 async function processUpdate(update) {
-  if (!bot) return;
+  if (!bot || !update) return;
 
   try {
     if (update.callback_query) {
@@ -410,11 +444,11 @@ async function notifyTransactionProcessed(appUserId, tx, success, errorMsg) {
 
     if (success) {
       const dateDisplay = formatDate(tx.date);
-      const noteStr = tx.note ? `\n📝 ${tx.note}` : '';
-      const subStr = tx.subcategory ? ` › ${tx.subcategory}` : '';
+      const noteStr = tx.note ? `\n📝 ${escapeMarkdown(tx.note)}` : '';
+      const subStr = tx.subcategory ? ` › ${escapeMarkdown(tx.subcategory)}` : '';
       await bot.sendMessage(chatId,
         `✅ *Transaction Added!*\n\n` +
-        `${formatAmount(tx.amount)} · ${tx.category}${subStr}\n` +
+        `${formatAmount(tx.amount)} · ${escapeMarkdown(tx.category)}${subStr}\n` +
         `${dateDisplay}${noteStr}\n\n` +
         `Balance updated in your app.`,
         { parse_mode: 'Markdown' }

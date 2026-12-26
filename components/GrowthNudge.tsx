@@ -9,6 +9,7 @@ import {
 } from 'react-native';
 import { X, Sparkles } from 'lucide-react-native';
 import { Colors, Typography, Layout } from '../constants/Theme';
+import { useTheme } from '../context/ThemeContext';
 import { useGrowthNudge } from '../hooks/useGrowthNudge';
 
 interface GrowthNudgeProps {
@@ -30,6 +31,7 @@ export function GrowthNudge({
   onCTA,
   onDismiss,
 }: GrowthNudgeProps) {
+  const { colors } = useTheme();
   const { shouldShow, dismiss } = useGrowthNudge(nudgeKey);
   const translateY = useRef(new Animated.Value(100)).current;
   const opacity = useRef(new Animated.Value(0)).current;
@@ -96,7 +98,7 @@ export function GrowthNudge({
         </Pressable>
       </View>
       <Text style={styles.body}>{body}</Text>
-      <Pressable onPress={handleCTA} style={({ pressed }) => [styles.ctaBtn, pressed && styles.pressed]}>
+      <Pressable onPress={handleCTA} style={({ pressed }) => [styles.ctaBtn, { backgroundColor: colors.primary[500] }, pressed && styles.pressed]}>
         <Text style={styles.ctaText}>{ctaLabel}</Text>
       </Pressable>
     </Animated.View>
@@ -135,7 +137,7 @@ const styles = StyleSheet.create({
   title: {
     fontSize: Typography.size.sm + 1,
     fontFamily: Typography.family.bold,
-    color: Colors.white,
+    color: '#FFFFFF',
   },
   closeBtn: {
     padding: 4,
@@ -145,7 +147,7 @@ const styles = StyleSheet.create({
   body: {
     fontSize: Typography.size.xs + 1,
     fontFamily: Typography.family.regular,
-    color: Colors.gray[300],
+    color: '#CBD5E1',
     lineHeight: 18,
     marginBottom: 12,
   },
@@ -158,7 +160,7 @@ const styles = StyleSheet.create({
   ctaText: {
     fontSize: Typography.size.sm,
     fontFamily: Typography.family.bold,
-    color: Colors.white,
+    color: '#FFFFFF',
   },
   pressed: {
     opacity: 0.9,

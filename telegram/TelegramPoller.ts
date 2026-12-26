@@ -1,9 +1,15 @@
+import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import * as SecureStore from 'expo-secure-store';
 import * as Notifications from 'expo-notifications';
 import Constants, { ExecutionEnvironment } from 'expo-constants';
 import { TELEGRAM_KEYS, fetchPending, markProcessed, sendCommandResponse } from './TelegramService';
 import { processPendingTransaction, processCommand, processUndo } from './TelegramProcessor';
+
+const getSecureStore = () => {
+  if (Platform.OS === 'web') return null;
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  return require('expo-secure-store') as typeof import('expo-secure-store');
+};
 
 const isExpoGo =
   Constants.appOwnership === 'expo' ||
@@ -26,6 +32,8 @@ export const TELEGRAM_BACKGROUND_TASK = 'TELEGRAM_BACKGROUND_POLL';
 
 let intervalRef: ReturnType<typeof setInterval> | null = null;
 let onRefreshCallback: (() => void) | null = null;
+let isPolling = false;
+let pollingGeneration = 0;
 
 /**
  * Register a callback to refresh dashboard data after Telegram adds a transaction.
@@ -56,23 +64,38 @@ async function fireNotification(title: string, body: string, id: string) {
 
 /**
  * Core poll function — fetches and processes all pending items.
- * Safe to call from both foreground and background.
+ * Protected by isPolling mutex and pollingGeneration cancellation token.
  */
 export async function pollOnce(): Promise<void> {
+  if (isPolling) {
+    console.log('[Telegram] pollOnce skipped (poll already in progress)');
+    return;
+  }
+
+  isPolling = true;
+  const pollGen = pollingGeneration;
+
   try {
+    if (Platform.OS === 'web') return;
+    const SecureStore = getSecureStore();
+    if (!SecureStore) return;
     const enabled = await AsyncStorage.getItem(TELEGRAM_KEYS.ENABLED);
     const appUserId = await SecureStore.getItemAsync(TELEGRAM_KEYS.APP_USER_ID);
+
+    if (pollGen !== pollingGeneration) return;
 
     console.log(`[Telegram] pollOnce: enabled=${enabled}, appUserId=${appUserId}`);
 
     if (enabled !== 'true' || !appUserId) {
-      console.log(`[Telegram] pollOnce skipping (not enabled or missing user)`);
+      console.log('[Telegram] pollOnce skipping (not enabled or missing user)');
       return;
     }
 
     const pending = await fetchPending(appUserId);
+    if (pollGen !== pollingGeneration) return;
+
     if (!pending) {
-      console.log(`[Telegram] pollOnce: fetchPending returned null`);
+      console.log('[Telegram] pollOnce: fetchPending returned null');
       return; // Server unreachable — fail silently
     }
 
@@ -82,6 +105,8 @@ export async function pollOnce(): Promise<void> {
 
     // Process pending transactions
     for (const transaction of pending.transactions) {
+      if (pollGen !== pollingGeneration) return;
+
       console.log(`[Telegram] Processing tx id=${transaction.id} status=${transaction.status} category=${transaction.category} amount=${transaction.amount}`);
 
       // Handle undo requests
@@ -122,17 +147,21 @@ export async function pollOnce(): Promise<void> {
 
     // Process pending commands
     for (const command of pending.commands) {
+      if (pollGen !== pollingGeneration) return;
       const response = await processCommand(command);
       if (response) {
         await sendCommandResponse(appUserId, command.id, response);
       }
     }
 
-    // Update last poll timestamp
-    await AsyncStorage.setItem(TELEGRAM_KEYS.LAST_POLL, new Date().toISOString());
+    if (pollGen === pollingGeneration) {
+      await AsyncStorage.setItem(TELEGRAM_KEYS.LAST_POLL, new Date().toISOString());
+    }
   } catch (err) {
     // Never crash — log silently
     console.warn('[Telegram] pollOnce error (handled gracefully):', err);
+  } finally {
+    isPolling = false;
   }
 }
 
@@ -145,27 +174,34 @@ export async function startPolling(refreshCallback?: () => void): Promise<void> 
     onRefreshCallback = refreshCallback;
   }
 
-  // Stop any existing interval
+  // Stop any existing interval and invalidate stale async starts
   stopPolling();
+  const currentGen = pollingGeneration;
 
+  const SecureStore = getSecureStore();
+  if (!SecureStore) return;
   const [enabled, appUserId] = await Promise.all([
     AsyncStorage.getItem(TELEGRAM_KEYS.ENABLED),
     SecureStore.getItemAsync(TELEGRAM_KEYS.APP_USER_ID),
   ]);
 
+  if (currentGen !== pollingGeneration) return;
   if (enabled !== 'true' || !appUserId) return;
 
   // Poll immediately
-  pollOnce();
+  void pollOnce();
 
   // Then every 60 seconds
-  intervalRef = setInterval(pollOnce, 60 * 1000);
+  intervalRef = setInterval(() => {
+    void pollOnce();
+  }, 60 * 1000);
 }
 
 /**
  * Stop foreground polling.
  */
 export function stopPolling(): void {
+  pollingGeneration++;
   if (intervalRef) {
     clearInterval(intervalRef);
     intervalRef = null;

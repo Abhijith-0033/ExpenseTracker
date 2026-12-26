@@ -8,11 +8,12 @@ import {
   ActivityIndicator,
   Alert,
 } from 'react-native';
-import { ScrollView, GestureHandlerRootView } from 'react-native-gesture-handler';
+import { ScrollView } from 'react-native-gesture-handler';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { ArrowLeft, Plus, ArrowDownLeft, ArrowUpRight } from 'lucide-react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Colors, Layout, Typography } from '../../constants/Theme';
+import { useTheme } from '../../context/ThemeContext';
 import {
   getGroups,
   getGroupMembers,
@@ -30,6 +31,7 @@ const MY_MEMBER_KEY = (groupId: number) => `bill_splitter_me_${groupId}`;
 
 export default function BillSplitterScreen() {
   const router = useRouter();
+  const { colors, radius, isDark } = useTheme();
   const [groups, setGroups] = useState<any[]>([]);
   const [totalGetPaise, setTotalGetPaise] = useState(0);
   const [totalOwePaise, setTotalOwePaise] = useState(0);
@@ -116,14 +118,14 @@ export default function BillSplitterScreen() {
   const netStandingPaise = totalGetPaise - totalOwePaise;
 
   return (
-    <GestureHandlerRootView style={{ flex: 1 }}>
-      <View style={styles.container}>
+    <View style={{ flex: 1 }}>
+      <View style={[styles.container, { backgroundColor: colors.gray[50] }]}>
         {/* Header */}
-        <View style={styles.header}>
+        <View style={[styles.header, { backgroundColor: colors.white, borderBottomColor: colors.gray[200] }]}>
           <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
-            <ArrowLeft size={24} color={Colors.gray[900]} />
+            <ArrowLeft size={24} color={colors.gray[900]} />
           </TouchableOpacity>
-          <Text style={styles.headerTitle}>Split Bills</Text>
+          <Text style={[styles.headerTitle, { color: colors.gray[900] }]}>Split Bills</Text>
           <View style={{ width: 24 }} />
         </View>
 
@@ -136,20 +138,21 @@ export default function BillSplitterScreen() {
                 setRefreshing(true);
                 fetchData();
               }}
+              tintColor={colors.primary[500]}
             />
           }
         >
           {/* Hero Overall Balance Card */}
-          <View style={styles.heroCard}>
-            <Text style={styles.heroLabel}>Overall Balance</Text>
+          <View style={[styles.heroCard, { backgroundColor: colors.white, borderColor: colors.gray[200], borderRadius: radius.xl }]}>
+            <Text style={[styles.heroLabel, { color: colors.gray[500] }]}>Overall Balance</Text>
             <Text
               style={[
                 styles.heroAmount,
                 netStandingPaise > 50
-                  ? styles.positiveText
+                  ? { color: colors.success[600] }
                   : netStandingPaise < -50
-                  ? styles.negativeText
-                  : styles.neutralText,
+                  ? { color: colors.danger[600] }
+                  : { color: colors.gray[700] },
               ]}
             >
               {netStandingPaise > 50
@@ -158,7 +161,7 @@ export default function BillSplitterScreen() {
                 ? `-${formatPaise(Math.abs(netStandingPaise))}`
                 : '₹0'}
             </Text>
-            <Text style={styles.heroStatusSub}>
+            <Text style={[styles.heroStatusSub, { color: colors.gray[500] }]}>
               {netStandingPaise > 50
                 ? 'in total you get back'
                 : netStandingPaise < -50
@@ -167,21 +170,41 @@ export default function BillSplitterScreen() {
             </Text>
 
             <View style={styles.pillsRow}>
-              <View style={[styles.pill, styles.pillGreen]}>
-                <ArrowDownLeft size={16} color={Colors.success[700]} />
+              <View
+                style={[
+                  styles.pill,
+                  {
+                    backgroundColor: isDark ? 'rgba(77, 150, 111, 0.16)' : colors.success[50],
+                    borderWidth: 1,
+                    borderColor: isDark ? 'rgba(77, 150, 111, 0.35)' : colors.success[100],
+                    borderRadius: radius.lg,
+                  },
+                ]}
+              >
+                <ArrowDownLeft size={16} color={isDark ? colors.success[400] : colors.success[700]} />
                 <View>
-                  <Text style={styles.pillLabel}>You get back</Text>
-                  <Text style={[styles.pillVal, { color: Colors.success[700] }]}>
+                  <Text style={[styles.pillLabel, { color: colors.gray[600] }]}>You get back</Text>
+                  <Text style={[styles.pillVal, { color: isDark ? colors.success[400] : colors.success[700] }]}>
                     {formatPaise(totalGetPaise)}
                   </Text>
                 </View>
               </View>
 
-              <View style={[styles.pill, styles.pillRed]}>
-                <ArrowUpRight size={16} color={Colors.danger[700]} />
+              <View
+                style={[
+                  styles.pill,
+                  {
+                    backgroundColor: isDark ? 'rgba(212, 77, 77, 0.16)' : colors.danger[50],
+                    borderWidth: 1,
+                    borderColor: isDark ? 'rgba(212, 77, 77, 0.35)' : colors.danger[100],
+                    borderRadius: radius.lg,
+                  },
+                ]}
+              >
+                <ArrowUpRight size={16} color={isDark ? colors.danger[400] : colors.danger[700]} />
                 <View>
-                  <Text style={styles.pillLabel}>You owe</Text>
-                  <Text style={[styles.pillVal, { color: Colors.danger[700] }]}>
+                  <Text style={[styles.pillLabel, { color: colors.gray[600] }]}>You owe</Text>
+                  <Text style={[styles.pillVal, { color: isDark ? colors.danger[400] : colors.danger[700] }]}>
                     {formatPaise(totalOwePaise)}
                   </Text>
                 </View>
@@ -191,15 +214,15 @@ export default function BillSplitterScreen() {
 
           {/* Section Header */}
           <View style={styles.sectionHeaderRow}>
-            <Text style={styles.sectionTitle}>Your Groups</Text>
-            <Text style={styles.sectionCount}>({groups.length})</Text>
+            <Text style={[styles.sectionTitle, { color: colors.gray[900] }]}>Your Groups</Text>
+            <Text style={[styles.sectionCount, { color: colors.gray[400] }]}>({groups.length})</Text>
           </View>
 
           {/* List */}
           {loading ? (
             <ActivityIndicator
               size="large"
-              color={Colors.primary[500]}
+              color={colors.primary[500]}
               style={{ marginTop: 40 }}
             />
           ) : groups.length > 0 ? (
@@ -220,8 +243,8 @@ export default function BillSplitterScreen() {
           ) : (
             <View style={styles.emptyState}>
               <Text style={styles.emptyIcon}>✈️</Text>
-              <Text style={styles.emptyTitle}>No groups yet</Text>
-              <Text style={styles.emptyText}>
+              <Text style={[styles.emptyTitle, { color: colors.gray[900] }]}>No groups yet</Text>
+              <Text style={[styles.emptyText, { color: colors.gray[500] }]}>
                 Create a group for trips, roommates, or dinner bills!
               </Text>
             </View>
@@ -232,11 +255,11 @@ export default function BillSplitterScreen() {
 
         {/* FAB */}
         <TouchableOpacity
-          style={styles.fab}
+          style={[styles.fab, { backgroundColor: colors.primary[600] }]}
           onPress={() => router.push('/bill-splitter/manage-group')}
           activeOpacity={0.8}
         >
-          <Plus size={28} color="white" />
+          <Plus size={28} color="#FFFFFF" />
         </TouchableOpacity>
 
         {confirmSheet && (
@@ -251,7 +274,7 @@ export default function BillSplitterScreen() {
           />
         )}
       </View>
-    </GestureHandlerRootView>
+    </View>
   );
 }
 

@@ -2,7 +2,7 @@
   "expo": {
     "name": "Gastos",
     "slug": "ExpenseTracker",
-    "version": "4.1.0",
+    "version": "4.2.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "gastos",
@@ -62,7 +62,47 @@
       "@react-native-community/datetimepicker",
       "expo-secure-store",
       "expo-local-authentication",
-      "expo-media-library"
+      "expo-media-library",
+      [
+        "react-native-android-widget",
+        {
+          "widgets": [
+            {
+              "name": "SafeToSpendWidget",
+              "label": "Safe to Spend Today",
+              "minWidth": "150dp",
+              "minHeight": "110dp",
+              "targetCellWidth": 4,
+              "targetCellHeight": 2,
+              "resizeMode": "horizontal|vertical",
+              "description": "Graphical daily spend allowance, ring gauge & remaining pocket balance",
+              "updatePeriodMillis": 1800000
+            },
+            {
+              "name": "QuickAddBarWidget",
+              "label": "Quick Add Bar",
+              "minWidth": "220dp",
+              "minHeight": "56dp",
+              "targetCellWidth": 4,
+              "targetCellHeight": 1,
+              "resizeMode": "horizontal",
+              "description": "One-tap Expense, Income, Transfer & Salary Hub shortcuts",
+              "updatePeriodMillis": 0
+            },
+            {
+              "name": "SavingsGoalWidget",
+              "label": "Savings Goal Progress",
+              "minWidth": "150dp",
+              "minHeight": "110dp",
+              "targetCellWidth": 4,
+              "targetCellHeight": 2,
+              "resizeMode": "horizontal|vertical",
+              "description": "Graphical circular progress ring & saved amount for your active savings goal",
+              "updatePeriodMillis": 1800000
+            }
+          ]
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

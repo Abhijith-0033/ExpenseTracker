@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, TouchableOpacity, StatusBar, Dimensions } from 
 import { useRouter } from 'expo-router';
 import { ArrowLeft, TrendingUp, Briefcase, Gift, DollarSign, Home, Globe, User } from 'lucide-react-native';
 import { Colors, Layout, Typography } from '../constants/Theme';
+import { useTheme } from '../context/ThemeContext';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PieChart, BarChart } from 'react-native-gifted-charts';
 import { getIncomeBySource, getIncomeMonthlyTrend } from '../services/incomeBreakdownQueries';
@@ -29,13 +30,13 @@ const getSourceColor = (source: string, index: number) => {
 
 const getSourceIcon = (source: string) => {
     switch (source) {
-        case 'Salary': return <Briefcase size={20} color={Colors.white} />;
-        case 'Freelance': return <Globe size={20} color={Colors.white} />;
-        case 'Investment': return <TrendingUp size={20} color={Colors.white} />;
-        case 'Gift': return <Gift size={20} color={Colors.white} />;
-        case 'Business': return <Home size={20} color={Colors.white} />;
-        case 'Other': return <User size={20} color={Colors.white} />;
-        default: return <DollarSign size={20} color={Colors.white} />;
+        case 'Salary': return <Briefcase size={20} color="#FFFFFF" />;
+        case 'Freelance': return <Globe size={20} color="#FFFFFF" />;
+        case 'Investment': return <TrendingUp size={20} color="#FFFFFF" />;
+        case 'Gift': return <Gift size={20} color="#FFFFFF" />;
+        case 'Business': return <Home size={20} color="#FFFFFF" />;
+        case 'Other': return <User size={20} color="#FFFFFF" />;
+        default: return <DollarSign size={20} color="#FFFFFF" />;
     }
 };
 export default function IncomeBreakdownScreen() {
@@ -45,6 +46,7 @@ export default function IncomeBreakdownScreen() {
 function IncomeBreakdownContent() {
     const router = useRouter();
     const insets = useSafeAreaInsets();
+    const { colors, typography, radius, isDark } = useTheme();
 
     const [period, setPeriod] = useState<Period>('This Month');
     
@@ -59,22 +61,24 @@ function IncomeBreakdownContent() {
     const [bestMonthName, setBestMonthName] = useState('N/A');
     const [activeMonthsCount, setActiveMonthsCount] = useState(0);
 
-    const getDateRange = React.useCallback(() => {
-        const end = new Date();
+    const dateRange = React.useMemo(() => {
+        const now = new Date();
+        const end = new Date(now);
+        end.setHours(23, 59, 59, 999);
         let start = new Date(0); // All time
 
         if (period === 'This Month') {
-            start = startOfMonth(new Date());
+            start = startOfMonth(now);
         } else if (period === 'Last 6M') {
-            start = subMonths(startOfMonth(new Date()), 5); // Current + 5 previous
+            start = subMonths(startOfMonth(now), 5); // Current + 5 previous
         } else if (period === 'This Year') {
-            start = startOfYear(new Date());
+            start = startOfYear(now);
         }
         return { start, end };
     }, [period]);
 
     const loadData = React.useCallback(async () => {
-        const { start, end } = getDateRange();
+        const { start, end } = dateRange;
         
         const [sources, trend] = await Promise.all([
             getIncomeBySource(start, end),
@@ -97,9 +101,9 @@ function IncomeBreakdownContent() {
                 return {
                     value: m.total,
                     label: format(d, 'MMM'),
-                    frontColor: Colors.success[400],
+                    frontColor: colors.success[400],
                     topLabelComponent: () => (
-                        <Text style={{color: Colors.gray[500], fontSize: 10, marginBottom: 4}}>
+                        <Text style={{color: colors.gray[500], fontSize: 10, marginBottom: 4}}>
                             {m.total > 1000 ? (m.total/1000).toFixed(1)+'k' : m.total}
                         </Text>
                     )
@@ -147,11 +151,11 @@ function IncomeBreakdownContent() {
         }
         tableData.reverse();
         setMonthlyTableData(tableData);
-    }, [period, getDateRange]);
+    }, [dateRange, colors]);
 
     useEffect(() => {
         loadData();
-    }, [loadData, period, selectedSource]);
+    }, [loadData, selectedSource]);
 
 
 
@@ -164,36 +168,47 @@ function IncomeBreakdownContent() {
         value: s.total,
         color: s.color,
         text: `${Math.round(s.percentage)}%`,
-        textColor: Colors.white,
+        textColor: '#FFFFFF',
         fontWeight: 'bold',
     }));
 
     return (
-        <View style={[styles.container, { paddingTop: insets.top }]}>
-            <StatusBar barStyle="dark-content" backgroundColor="transparent" translucent />
+        <View style={[styles.container, { paddingTop: insets.top, backgroundColor: colors.gray[50] }]}>
+            <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} backgroundColor="transparent" translucent />
 
             {/* Header */}
             <View style={styles.header}>
-                <TouchableOpacity onPress={() => router.back()} style={styles.iconBtn}>
-                    <ArrowLeft size={24} color={Colors.gray[900]} />
+                <TouchableOpacity onPress={() => router.back()} style={[styles.iconBtn, { backgroundColor: colors.white, borderRadius: radius.md }]}>
+                    <ArrowLeft size={24} color={colors.gray[900]} />
                 </TouchableOpacity>
-                <Text style={styles.headerTitle}>Income Breakdown</Text>
+                <Text style={[styles.headerTitle, { color: colors.gray[900], fontSize: typography.size.lg }]}>Income Breakdown</Text>
                 <View style={{ width: 40 }} />
             </View>
 
             {/* Period Filter */}
             <View style={{ paddingHorizontal: 20 }}>
-                <View style={styles.filterContainer}>
+                <View style={[styles.filterContainer, { backgroundColor: colors.gray[200], borderRadius: radius.md }]}>
                     {periods.map(p => (
                         <TouchableOpacity
                             key={p}
-                            style={[styles.filterBtn, period === p && styles.filterBtnActive]}
+                            style={[
+                                styles.filterBtn,
+                                period === p && [styles.filterBtnActive, { backgroundColor: colors.white, borderRadius: radius.sm }],
+                            ]}
                             onPress={() => {
                                 setPeriod(p);
                                 setSelectedSource(null); // Reset filter
                             }}
                         >
-                            <Text style={[styles.filterText, period === p && styles.filterTextActive]}>{p}</Text>
+                            <Text
+                                style={[
+                                    styles.filterText,
+                                    { color: colors.gray[500] },
+                                    period === p && { color: colors.gray[900] },
+                                ]}
+                            >
+                                {p}
+                            </Text>
                         </TouchableOpacity>
                     ))}
                 </View>
@@ -202,18 +217,18 @@ function IncomeBreakdownContent() {
             <TransactionList 
                 category="Income"
                 subcategory={selectedSource}
-                startDate={getDateRange().start}
-                endDate={getDateRange().end}
+                startDate={dateRange.start}
+                endDate={dateRange.end}
                 scrollEnabled={true}
                 showTitle={false}
                 contentContainerStyle={styles.scrollContent}
                 ListHeaderComponent={
                     <>
                         {/* Hero Card */}
-                        <View style={[styles.heroCard, { backgroundColor: Colors.success.bg }]}>
+                        <View style={[styles.heroCard, { backgroundColor: isDark ? 'rgba(77, 150, 111, 0.16)' : colors.success.bg, borderRadius: radius.xl }]}>
                             <View style={styles.heroTop}>
-                                <View style={[styles.heroIconBox, { backgroundColor: Colors.success[100] }]}>
-                                    <TrendingUp size={24} color={Colors.success[600]} />
+                                <View style={[styles.heroIconBox, { backgroundColor: isDark ? 'rgba(77, 150, 111, 0.25)' : colors.success[100] }]}>
+                                    <TrendingUp size={24} color={isDark ? colors.success[400] : colors.success[600]} />
                                 </View>
                                 {topSource && (
                                     <View style={[styles.badge, { backgroundColor: topSource.color + '20' }]}>
@@ -221,31 +236,31 @@ function IncomeBreakdownContent() {
                                     </View>
                                 )}
                             </View>
-                            <Text style={styles.heroLabel}>Total Income</Text>
-                            <Text style={[styles.heroValue, { color: Colors.success[700], marginBottom: period !== 'This Month' ? 12 : 0 }]}>{formatCurrency(totalIncome)}</Text>
+                            <Text style={[styles.heroLabel, { color: isDark ? colors.success[300] : colors.success[700] }]}>Total Income</Text>
+                            <Text style={[styles.heroValue, { color: isDark ? colors.success[400] : colors.success[700], marginBottom: period !== 'This Month' ? 12 : 0 }]}>{formatCurrency(totalIncome)}</Text>
 
                             {/* Stats Grid */}
                             {period !== 'This Month' && trendData.length > 0 && (
                                 <View style={styles.statsRow}>
                                     <View style={styles.statCol}>
-                                        <Text style={styles.statLabel}>Avg / Month</Text>
-                                        <Text style={styles.statValue}>{formatCurrency(avgMonthlyIncome)}</Text>
+                                        <Text style={[styles.statLabel, { color: isDark ? colors.success[300] : colors.success[600] }]}>Avg / Month</Text>
+                                        <Text style={[styles.statValue, { color: isDark ? colors.success[400] : colors.success[700] }]}>{formatCurrency(avgMonthlyIncome)}</Text>
                                     </View>
                                     <View style={styles.statCol}>
-                                        <Text style={styles.statLabel}>Best Month</Text>
-                                        <Text style={styles.statValue} numberOfLines={1}>{bestMonthValue > 0 ? `${formatCurrency(bestMonthValue)} (${bestMonthName.split(' ')[0]})` : 'N/A'}</Text>
+                                        <Text style={[styles.statLabel, { color: isDark ? colors.success[300] : colors.success[600] }]}>Best Month</Text>
+                                        <Text style={[styles.statValue, { color: isDark ? colors.success[400] : colors.success[700] }]} numberOfLines={1}>{bestMonthValue > 0 ? `${formatCurrency(bestMonthValue)} (${bestMonthName.split(' ')[0]})` : 'N/A'}</Text>
                                     </View>
                                     <View style={styles.statCol}>
-                                        <Text style={styles.statLabel}>Months</Text>
-                                        <Text style={styles.statValue}>{activeMonthsCount}</Text>
+                                        <Text style={[styles.statLabel, { color: isDark ? colors.success[300] : colors.success[600] }]}>Months</Text>
+                                        <Text style={[styles.statValue, { color: isDark ? colors.success[400] : colors.success[700] }]}>{activeMonthsCount}</Text>
                                     </View>
                                 </View>
                             )}
                         </View>
 
                         {/* Pie Chart Section */}
-                        <View style={styles.chartCard}>
-                            <Text style={styles.sectionTitle}>Income Sources</Text>
+                        <View style={[styles.chartCard, { backgroundColor: colors.white, borderRadius: radius.xl }]}>
+                            <Text style={[styles.sectionTitle, { color: colors.gray[900], fontSize: typography.size.lg }]}>Income Sources</Text>
                             
                             {totalIncome > 0 ? (
                                 <View style={styles.pieContainer}>
@@ -259,13 +274,13 @@ function IncomeBreakdownContent() {
                                         showTextBackground
                                         textBackgroundColor="rgba(0,0,0,0.4)"
                                         textBackgroundRadius={10}
-                                        innerCircleColor={Colors.white}
+                                        innerCircleColor={colors.white}
                                         centerLabelComponent={() => (
                                             <View style={{justifyContent: 'center', alignItems: 'center'}}>
-                                                <Text style={{fontSize: 18, color: Colors.gray[900], fontWeight: 'bold'}}>
+                                                <Text style={{fontSize: 18, color: colors.gray[900], fontWeight: 'bold'}}>
                                                     {sourcesData.length}
                                                 </Text>
-                                                <Text style={{fontSize: 10, color: Colors.gray[500]}}>Sources</Text>
+                                                <Text style={{fontSize: 10, color: colors.gray[500]}}>Sources</Text>
                                             </View>
                                         )}
                                     />
@@ -274,7 +289,15 @@ function IncomeBreakdownContent() {
                                         {sourcesData.map((s) => (
                                             <TouchableOpacity 
                                                 key={s.source} 
-                                                style={[styles.legendItem, selectedSource === s.source && styles.legendItemActive]}
+                                                style={[
+                                                    styles.legendItem,
+                                                    { backgroundColor: colors.gray[50], borderRadius: radius.md },
+                                                    selectedSource === s.source && {
+                                                        backgroundColor: isDark ? `${colors.primary[500]}20` : colors.primary[50],
+                                                        borderWidth: 1,
+                                                        borderColor: colors.primary[200],
+                                                    },
+                                                ]}
                                                 onPress={() => setSelectedSource(selectedSource === s.source ? null : s.source)}
                                             >
                                                 <View style={{flexDirection: 'row', alignItems: 'center'}}>
@@ -282,26 +305,26 @@ function IncomeBreakdownContent() {
                                                         {getSourceIcon(s.source)}
                                                     </View>
                                                     <View>
-                                                        <Text style={styles.legendLabel}>{s.source}</Text>
-                                                        <Text style={styles.legendPercent}>{s.percentage.toFixed(1)}%</Text>
+                                                        <Text style={[styles.legendLabel, { color: colors.gray[900] }]}>{s.source}</Text>
+                                                        <Text style={[styles.legendPercent, { color: colors.gray[500] }]}>{s.percentage.toFixed(1)}%</Text>
                                                     </View>
                                                 </View>
-                                                <Text style={styles.legendValue}>{formatCurrency(s.total)}</Text>
+                                                <Text style={[styles.legendValue, { color: colors.gray[900] }]}>{formatCurrency(s.total)}</Text>
                                             </TouchableOpacity>
                                         ))}
                                     </View>
                                 </View>
                             ) : (
                                 <View style={styles.emptyChart}>
-                                    <Text style={styles.emptyText}>No income recorded in this period.</Text>
+                                    <Text style={[styles.emptyText, { color: colors.gray[500] }]}>No income recorded in this period.</Text>
                                 </View>
                             )}
                         </View>
 
                         {/* Trend Chart (only show for ranges > 1 month) */}
                         {period !== 'This Month' && (
-                            <View style={styles.chartCard}>
-                                <Text style={styles.sectionTitle}>Monthly Trend</Text>
+                            <View style={[styles.chartCard, { backgroundColor: colors.white, borderRadius: radius.xl }]}>
+                                <Text style={[styles.sectionTitle, { color: colors.gray[900], fontSize: typography.size.lg }]}>Monthly Trend</Text>
                                 <View style={{ marginTop: 20, alignItems: 'center' }}>
                                     <BarChart
                                         data={trendData}
@@ -314,9 +337,9 @@ function IncomeBreakdownContent() {
                                         hideRules
                                         xAxisThickness={1}
                                         yAxisThickness={0}
-                                        yAxisTextStyle={{ color: Colors.gray[400], fontSize: 10 }}
-                                        xAxisLabelTextStyle={{ color: Colors.gray[500], fontSize: 12, fontFamily: Typography.family.medium }}
-                                        xAxisColor={Colors.gray[200]}
+                                        yAxisTextStyle={{ color: colors.gray[400], fontSize: 10 }}
+                                        xAxisLabelTextStyle={{ color: colors.gray[500], fontSize: 12, fontFamily: Typography.family.medium }}
+                                        xAxisColor={colors.gray[200]}
                                         isAnimated
                                     />
                                 </View>
@@ -324,29 +347,29 @@ function IncomeBreakdownContent() {
                         )}
 
                         {/* Monthly Breakdown Table */}
-                        <View style={styles.chartCard}>
-                            <Text style={styles.sectionTitle}>Monthly Breakdown</Text>
+                        <View style={[styles.chartCard, { backgroundColor: colors.white, borderRadius: radius.xl }]}>
+                            <Text style={[styles.sectionTitle, { color: colors.gray[900], fontSize: typography.size.lg }]}>Monthly Breakdown</Text>
                             <View style={styles.tableContainer}>
-                                <View style={styles.tableHeader}>
-                                    <Text style={[styles.tableHeaderCell, { flex: 2 }]}>Month</Text>
-                                    <Text style={[styles.tableHeaderCell, { flex: 2, textAlign: 'right' }]}>Income</Text>
-                                    <Text style={[styles.tableHeaderCell, { flex: 1.5, textAlign: 'right' }]}>Change</Text>
+                                <View style={[styles.tableHeader, { borderBottomColor: colors.gray[200] }]}>
+                                    <Text style={[styles.tableHeaderCell, { flex: 2, color: colors.gray[400] }]}>Month</Text>
+                                    <Text style={[styles.tableHeaderCell, { flex: 2, textAlign: 'right', color: colors.gray[400] }]}>Income</Text>
+                                    <Text style={[styles.tableHeaderCell, { flex: 1.5, textAlign: 'right', color: colors.gray[400] }]}>Change</Text>
                                 </View>
                                 {monthlyTableData.length > 0 ? (
-                                    monthlyTableData.map((row, idx) => {
+                                    monthlyTableData.map((row) => {
                                         const isPositive = row.delta !== null && row.delta > 0;
                                         const isNegative = row.delta !== null && row.delta < 0;
                                         return (
-                                            <View key={row.monthName} style={styles.tableRow}>
-                                                <Text style={[styles.tableCell, { flex: 2, fontFamily: Typography.family.bold }]}>{row.monthName}</Text>
-                                                <Text style={[styles.tableCell, { flex: 2, textAlign: 'right', color: Colors.gray[900] }]}>{formatCurrency(row.total)}</Text>
+                                            <View key={row.monthName} style={[styles.tableRow, { borderBottomColor: colors.gray[100] }]}>
+                                                <Text style={[styles.tableCell, { flex: 2, fontFamily: Typography.family.bold, color: colors.gray[700] }]}>{row.monthName}</Text>
+                                                <Text style={[styles.tableCell, { flex: 2, textAlign: 'right', color: colors.gray[900] }]}>{formatCurrency(row.total)}</Text>
                                                 <Text style={[
                                                     styles.tableCell, 
                                                     { 
                                                         flex: 1.5, 
                                                         textAlign: 'right', 
                                                         fontFamily: Typography.family.bold,
-                                                        color: isPositive ? Colors.success[600] : isNegative ? Colors.danger[600] : Colors.gray[400] 
+                                                        color: isPositive ? colors.success[600] : isNegative ? colors.danger[600] : colors.gray[400] 
                                                     }
                                                 ]}>
                                                     {row.delta === null ? '—' : `${isPositive ? '▲ +' : '▼ '}${row.delta.toFixed(0)}%`}
@@ -356,14 +379,14 @@ function IncomeBreakdownContent() {
                                     })
                                 ) : (
                                     <View style={styles.emptyTable}>
-                                        <Text style={styles.emptyText}>No data available</Text>
+                                        <Text style={[styles.emptyText, { color: colors.gray[500] }]}>No data available</Text>
                                     </View>
                                 )}
                             </View>
                         </View>
 
                         {/* Transactions List */}
-                        <Text style={[styles.sectionTitle, { marginBottom: 16 }]}>
+                        <Text style={[styles.sectionTitle, { color: colors.gray[900], fontSize: typography.size.lg, marginBottom: 16 }]}>
                             {selectedSource ? `${selectedSource} Transactions` : 'All Income Transactions'}
                         </Text>
                     </>

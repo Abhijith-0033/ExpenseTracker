@@ -1,7 +1,7 @@
 import * as Notifications from 'expo-notifications';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { getDatabase } from '../database';
-import { differenceInDays, differenceInHours, addDays, parseISO, setHours, setMinutes } from 'date-fns';
+import { format, setHours, setMinutes } from 'date-fns';
+import { SETTINGS_KEYS } from './NotificationManager';
 
 export const GROWTH_KEYS = {
   GROWTH_NOTIF_ENABLED: 'growth_notif_enabled',
@@ -36,9 +36,16 @@ const formatCurrency = (amount: number): string => {
   }).format(amount);
 };
 
-// Helper: check if growth notifications are enabled
+// Helper: check if master and growth notifications are enabled
 async function shouldSchedule(): Promise<boolean> {
+  const masterEnabled = await AsyncStorage.getItem(SETTINGS_KEYS.NOTIF_MASTER_ENABLED);
+  if (masterEnabled === 'false') return false;
   return await isGrowthNotifEnabled();
+}
+
+function clampDateInMonth(year: number, month: number, day: number): Date {
+  const lastDayOfMonth = new Date(year, month + 1, 0).getDate();
+  return new Date(year, month, Math.min(Math.max(1, day), lastDayOfMonth));
 }
 
 // Cancel all growth notifications
@@ -105,11 +112,11 @@ export async function scheduleSalaryDayNudge(salaryDay: number): Promise<void> {
   if (!(await shouldSchedule())) return;
 
   const now = new Date();
-  let triggerDate = new Date(now.getFullYear(), now.getMonth(), salaryDay);
+  let triggerDate = clampDateInMonth(now.getFullYear(), now.getMonth(), salaryDay);
   triggerDate = setMinutes(setHours(triggerDate, 11), 0);
 
   if (triggerDate <= now) {
-    triggerDate = new Date(now.getFullYear(), now.getMonth() + 1, salaryDay);
+    triggerDate = clampDateInMonth(now.getFullYear(), now.getMonth() + 1, salaryDay);
     triggerDate = setMinutes(setHours(triggerDate, 11), 0);
   }
 
@@ -149,7 +156,7 @@ export async function detectAndScheduleSalaryDayNudge(day: number): Promise<void
 export async function fireHighSpendNudge(amount: number, category: string): Promise<void> {
   if (!(await shouldSchedule())) return;
 
-  const todayStr = new Date().toISOString().split('T')[0];
+  const todayStr = format(new Date(), 'yyyy-MM-dd');
   const lastFired = await AsyncStorage.getItem('growth_high_spend_last_fired');
   if (lastFired === todayStr) return;
 

@@ -10,7 +10,8 @@ import {
   Animated,
 } from 'react-native';
 import { X } from 'lucide-react-native';
-import { Colors, Typography, Layout } from '../../../constants/Theme';
+import { Typography, Layout } from '../../../constants/Theme';
+import { useTheme } from '../../../context/ThemeContext';
 
 const { height: SCREEN_HEIGHT } = Dimensions.get('window');
 
@@ -29,48 +30,60 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
   heightPercent = 55,
   children,
 }) => {
+  const { colors } = useTheme();
+  const [shouldRender, setShouldRender] = React.useState(visible);
+  const shouldRenderRef = React.useRef(visible);
   const translateY = React.useRef(new Animated.Value(SCREEN_HEIGHT)).current;
 
   useEffect(() => {
     if (visible) {
+      shouldRenderRef.current = true;
+      setShouldRender(true);
+      translateY.stopAnimation();
       Animated.spring(translateY, {
         toValue: 0,
         damping: 24,
         stiffness: 220,
         useNativeDriver: true,
       }).start();
-    } else {
+    } else if (shouldRenderRef.current) {
+      translateY.stopAnimation();
       Animated.timing(translateY, {
         toValue: SCREEN_HEIGHT,
         duration: 220,
         useNativeDriver: true,
-      }).start();
+      }).start(({ finished }) => {
+        if (finished) {
+          shouldRenderRef.current = false;
+          setShouldRender(false);
+        }
+      });
     }
   }, [visible, translateY]);
 
-  if (!visible) return null;
+  if (!shouldRender) return null;
 
   const sheetHeight = (SCREEN_HEIGHT * heightPercent) / 100;
 
   return (
-    <Modal visible={visible} transparent animationType="none" statusBarTranslucent onRequestClose={onClose} hardwareAccelerated>
+    <Modal visible={shouldRender} transparent animationType="none" statusBarTranslucent onRequestClose={onClose} hardwareAccelerated>
       <TouchableWithoutFeedback onPress={onClose}>
         <View style={styles.backdrop} />
       </TouchableWithoutFeedback>
       <Animated.View
         style={[
           styles.sheet,
-          { height: sheetHeight, transform: [{ translateY }] },
+          { backgroundColor: colors.white, height: sheetHeight, transform: [{ translateY }] },
         ]}
       >
         {/* Drag Handle */}
-        <View style={styles.handle} />
+        <View style={[styles.handle, { backgroundColor: colors.gray[200] }]} />
 
         {/* Title Header */}
-        <View style={styles.header}>
-          <Text style={styles.title}>{title}</Text>
-          <TouchableOpacity onPress={onClose} style={styles.closeBtn} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
-            <X size={20} color={Colors.gray[500]} />
+        <View style={[styles.header, { borderBottomColor: colors.gray[100] }]}>
+          <Text style={[styles.title, { color: colors.gray[900] }]}>{title}</Text>
+          <TouchableOpacity onPress={onClose} style={[styles.closeBtn, { backgroundColor: colors.gray[100] }]} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+            <X size={20} color={colors.gray[500]} />
           </TouchableOpacity>
         </View>
 
@@ -91,7 +104,6 @@ const styles = StyleSheet.create({
     bottom: 0,
     left: 0,
     right: 0,
-    backgroundColor: Colors.white,
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     paddingTop: 10,
@@ -102,7 +114,6 @@ const styles = StyleSheet.create({
   handle: {
     width: 36,
     height: 4,
-    backgroundColor: Colors.gray[200],
     borderRadius: 2,
     alignSelf: 'center',
     marginBottom: 12,
@@ -113,17 +124,14 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingBottom: 12,
     borderBottomWidth: 1,
-    borderBottomColor: Colors.gray[100],
   },
   title: {
     fontSize: Typography.size.lg,
     fontFamily: Typography.family.bold,
-    color: Colors.gray[900],
   },
   closeBtn: {
     padding: 4,
     borderRadius: 16,
-    backgroundColor: Colors.gray[100],
   },
   content: {
     flex: 1,

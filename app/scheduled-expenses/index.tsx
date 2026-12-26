@@ -9,11 +9,13 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import Animated, { FadeInDown } from 'react-native-reanimated';
-import { Colors, Typography, Layout } from '../../constants/Theme';
+import { Typography, Layout } from '../../constants/Theme';
+import { useTheme } from '../../context/ThemeContext';
 import { formatCurrency } from '../../utils/currency';
 import { getDatabase , getAllScheduledExpenses, getScheduledExpenseStats, updateScheduledExpense, ScheduledExpenseJoined } from '../../services/database';
 import { scheduleNotificationsForExpense, cancelNotificationsForExpense } from '../../src/scheduled/ScheduledExpenseEngine';
 import { ConfirmActionSheet } from '../../components/ConfirmActionSheet';
+import { useApp } from '../../context/AppContext';
 
 const DAYS_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
@@ -23,6 +25,9 @@ export default function ScheduledExpensesIndex() {
 
 function ScheduledExpensesContent() {
   const router = useRouter();
+  const { colors, isDark } = useTheme();
+  const styles = createStyles(colors, isDark);
+  const { refreshData } = useApp();
     
   const [schedules, setSchedules] = useState<ScheduledExpenseJoined[]>([]);
   const [logs, setLogs] = useState<any[]>([]);
@@ -119,9 +124,14 @@ function ScheduledExpensesContent() {
       actionType: 'approve',
       onConfirm: async () => {
         setConfirmSheet(null);
-        const { approveScheduled } = await import('../../src/scheduled/ScheduledExpenseEngine');
-        await approveScheduled(logId);
-        loadData();
+        try {
+          const { approveScheduled } = await import('../../src/scheduled/ScheduledExpenseEngine');
+          await approveScheduled(logId);
+          await refreshData();
+          loadData();
+        } catch (_e) {
+          Alert.alert('Error', 'Failed to approve scheduled expense.');
+        }
       }
     });
   };
@@ -134,9 +144,13 @@ function ScheduledExpensesContent() {
       actionType: 'warning',
       onConfirm: async () => {
         setConfirmSheet(null);
-        const { rejectScheduled } = await import('../../src/scheduled/ScheduledExpenseEngine');
-        await rejectScheduled(logId);
-        loadData();
+        try {
+          const { rejectScheduled } = await import('../../src/scheduled/ScheduledExpenseEngine');
+          await rejectScheduled(logId);
+          loadData();
+        } catch (_e) {
+          Alert.alert('Error', 'Failed to reject scheduled expense.');
+        }
       }
     });
   };
@@ -153,15 +167,15 @@ function ScheduledExpensesContent() {
   const getLogActionIcon = (action: string) => {
     switch (action) {
       case 'auto_created':
-        return <ShieldCheck size={18} color={Colors.success[600]} />;
+        return <ShieldCheck size={18} color={colors.success[600]} />;
       case 'approved':
-        return <CheckCircle2 size={18} color={Colors.success[600]} />;
+        return <CheckCircle2 size={18} color={colors.success[600]} />;
       case 'rejected':
-        return <XCircle size={18} color={Colors.danger[600]} />;
+        return <XCircle size={18} color={colors.danger[600]} />;
       case 'missed':
-        return <AlertTriangle size={18} color={Colors.warning[600]} />;
+        return <AlertTriangle size={18} color={colors.warning[600]} />;
       default:
-        return <Clock size={18} color={Colors.gray[400]} />;
+        return <Clock size={18} color={colors.gray[400]} />;
     }
   };
 
@@ -178,25 +192,25 @@ function ScheduledExpensesContent() {
 
   const getCategoryIcon = (category: string) => {
     switch (category) {
-      case 'Food': return <Coffee size={18} color={Colors.warning[500]} />;
-      case 'Transport': return <Car size={18} color={Colors.primary[500]} />;
-      case 'Housing': return <Home size={18} color={Colors.success[500]} />;
-      case 'Entertainment': return <Film size={18} color={Colors.danger[500]} />;
-      case 'Shopping': return <ShoppingBag size={18} color={Colors.primary[700]} />;
-      case 'Income': return <DollarSign size={18} color={Colors.success.text} />;
-      default: return <Tag size={18} color={Colors.gray[500]} />;
+      case 'Food': return <Coffee size={18} color={colors.warning[500]} />;
+      case 'Transport': return <Car size={18} color={colors.primary[500]} />;
+      case 'Housing': return <Home size={18} color={colors.success[500]} />;
+      case 'Entertainment': return <Film size={18} color={colors.danger[500]} />;
+      case 'Shopping': return <ShoppingBag size={18} color={colors.primary[700]} />;
+      case 'Income': return <DollarSign size={18} color={colors.success.text} />;
+      default: return <Tag size={18} color={colors.gray[500]} />;
     }
   };
 
   const getCategoryIconBg = (category: string) => {
     switch (category) {
-      case 'Food': return Colors.warning.bg;
-      case 'Transport': return Colors.primary[100];
-      case 'Housing': return Colors.success.bg;
-      case 'Entertainment': return Colors.danger.bg;
-      case 'Shopping': return Colors.primary[100];
-      case 'Income': return Colors.success.bg;
-      default: return Colors.gray[100];
+      case 'Food': return isDark ? `${colors.warning[500]}22` : colors.warning.bg;
+      case 'Transport': return isDark ? `${colors.primary[500]}22` : colors.primary[100];
+      case 'Housing': return isDark ? `${colors.success[500]}22` : colors.success.bg;
+      case 'Entertainment': return isDark ? `${colors.danger[500]}22` : colors.danger.bg;
+      case 'Shopping': return isDark ? `${colors.primary[500]}22` : colors.primary[100];
+      case 'Income': return isDark ? `${colors.success[500]}22` : colors.success.bg;
+      default: return colors.gray[100];
     }
   };
 
@@ -229,22 +243,22 @@ function ScheduledExpensesContent() {
 
   if (loading) {
     return (
-      <SafeAreaView style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color={Colors.primary[500]} />
+      <SafeAreaView style={[styles.loadingContainer, { backgroundColor: colors.gray[50] }]}>
+        <ActivityIndicator size="large" color={colors.primary[500]} />
       </SafeAreaView>
     );
   }
 
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
+    <SafeAreaView style={[styles.container, { backgroundColor: colors.gray[50] }]} edges={['top']}>
       {/* Header */}
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backBtn} activeOpacity={0.7}>
-          <ArrowLeft size={22} color={Colors.gray[800]} />
+      <View style={[styles.header, { backgroundColor: colors.white, borderBottomColor: colors.gray[100] }]}>
+        <TouchableOpacity onPress={() => router.back()} style={[styles.backBtn, { backgroundColor: colors.white, borderColor: colors.gray[200] }]} activeOpacity={0.7}>
+          <ArrowLeft size={22} color={colors.gray[800]} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Scheduled Expenses</Text>
-        <TouchableOpacity onPress={() => router.push('/scheduled-expenses/add')} style={styles.addBtn} activeOpacity={0.7}>
-          <Plus size={22} color={Colors.white} />
+        <Text style={[styles.headerTitle, { color: colors.gray[900] }]}>Scheduled Expenses</Text>
+        <TouchableOpacity onPress={() => router.push('/scheduled-expenses/add')} style={[styles.addBtn, { backgroundColor: colors.primary[500] }]} activeOpacity={0.7}>
+          <Plus size={22} color="#FFFFFF" />
         </TouchableOpacity>
       </View>
 
@@ -267,7 +281,7 @@ function ScheduledExpensesContent() {
                 <Text style={styles.statsValue}>{formatCurrency(stats.autoCreatedAmount)}</Text>
               </View>
               <View style={styles.statsIconContainer}>
-                <RefreshCw size={20} color={Colors.primary[200]} />
+                <RefreshCw size={20} color={colors.primary[200]} />
               </View>
             </View>
             <View style={styles.statsDivider} />
@@ -290,8 +304,8 @@ function ScheduledExpensesContent() {
 
         {/* Search and Filters */}
         <View style={styles.searchFilterContainer}>
-          <View style={styles.searchBar}>
-            <Search size={18} color={Colors.gray[400]} style={styles.searchIcon} />
+          <View style={[styles.searchBar, { backgroundColor: colors.white, borderColor: colors.gray[200] }]}>
+            <Search size={18} color={colors.gray[400]} style={styles.searchIcon} />
             <TextInput
               value={searchQuery}
               onChangeText={setSearchQuery}
@@ -299,12 +313,12 @@ function ScheduledExpensesContent() {
                 activeTab === 'schedules' ? "Search schedules..." :
                 activeTab === 'logs' ? "Search execution history..." : "Search pending approvals..."
               }
-              placeholderTextColor={Colors.gray[400]}
-              style={styles.searchInput}
+              placeholderTextColor={colors.gray[400]}
+              style={[styles.searchInput, { color: colors.gray[800] }]}
             />
             {searchQuery.length > 0 && (
               <TouchableOpacity onPress={() => setSearchQuery('')} style={styles.clearSearchBtn}>
-                <X size={16} color={Colors.gray[500]} />
+                <X size={16} color={colors.gray[500]} />
               </TouchableOpacity>
             )}
           </View>
@@ -316,56 +330,56 @@ function ScheduledExpensesContent() {
               contentContainerStyle={styles.filterScroll}
             >
               <TouchableOpacity
-                style={[styles.filterChip, statusFilter === 'all' && styles.activeFilterChip]}
+                style={[styles.filterChip, { backgroundColor: colors.white, borderColor: colors.gray[200] }, statusFilter === 'all' && { backgroundColor: colors.primary[500], borderColor: colors.primary[500] }]}
                 onPress={() => setStatusFilter('all')}
               >
-                <Text style={[styles.filterChipText, statusFilter === 'all' && styles.activeFilterChipText]}>All</Text>
+                <Text style={[styles.filterChipText, { color: colors.gray[600] }, statusFilter === 'all' && styles.activeFilterChipText]}>All</Text>
               </TouchableOpacity>
               <TouchableOpacity
-                style={[styles.filterChip, statusFilter === 'active' && styles.activeFilterChip]}
+                style={[styles.filterChip, { backgroundColor: colors.white, borderColor: colors.gray[200] }, statusFilter === 'active' && { backgroundColor: colors.primary[500], borderColor: colors.primary[500] }]}
                 onPress={() => setStatusFilter('active')}
               >
-                <Text style={[styles.filterChipText, statusFilter === 'active' && styles.activeFilterChipText]}>Active</Text>
+                <Text style={[styles.filterChipText, { color: colors.gray[600] }, statusFilter === 'active' && styles.activeFilterChipText]}>Active</Text>
               </TouchableOpacity>
               <TouchableOpacity
-                style={[styles.filterChip, statusFilter === 'paused' && styles.activeFilterChip]}
+                style={[styles.filterChip, { backgroundColor: colors.white, borderColor: colors.gray[200] }, statusFilter === 'paused' && { backgroundColor: colors.primary[500], borderColor: colors.primary[500] }]}
                 onPress={() => setStatusFilter('paused')}
               >
-                <Text style={[styles.filterChipText, statusFilter === 'paused' && styles.activeFilterChipText]}>Paused</Text>
+                <Text style={[styles.filterChipText, { color: colors.gray[600] }, statusFilter === 'paused' && styles.activeFilterChipText]}>Paused</Text>
               </TouchableOpacity>
               <TouchableOpacity
-                style={[styles.filterChip, statusFilter === 'auto_run' && styles.activeFilterChip]}
+                style={[styles.filterChip, { backgroundColor: colors.white, borderColor: colors.gray[200] }, statusFilter === 'auto_run' && { backgroundColor: colors.primary[500], borderColor: colors.primary[500] }]}
                 onPress={() => setStatusFilter('auto_run')}
               >
-                <Text style={[styles.filterChipText, statusFilter === 'auto_run' && styles.activeFilterChipText]}>Auto-Run</Text>
+                <Text style={[styles.filterChipText, { color: colors.gray[600] }, statusFilter === 'auto_run' && styles.activeFilterChipText]}>Auto-Run</Text>
               </TouchableOpacity>
             </ScrollView>
           )}
         </View>
 
         {/* Tab Selector */}
-        <View style={styles.tabContainer}>
+        <View style={[styles.tabContainer, { backgroundColor: colors.gray[100], borderColor: colors.gray[200] }]}>
           <TouchableOpacity 
-            style={[styles.tab, activeTab === 'schedules' && styles.activeTab]} 
+            style={[styles.tab, activeTab === 'schedules' && [styles.activeTab, { backgroundColor: colors.white }]]} 
             onPress={() => setActiveTab('schedules')}
             activeOpacity={0.8}
           >
             <View style={styles.tabContent}>
-              <Calendar size={14} color={activeTab === 'schedules' ? Colors.gray[900] : Colors.gray[500]} />
-              <Text style={[styles.tabText, activeTab === 'schedules' && styles.activeTabText]}>Schedules</Text>
+              <Calendar size={14} color={activeTab === 'schedules' ? colors.gray[900] : colors.gray[500]} />
+              <Text style={[styles.tabText, { color: colors.gray[500] }, activeTab === 'schedules' && { color: colors.gray[900], fontFamily: Typography.family.bold }]}>Schedules</Text>
             </View>
           </TouchableOpacity>
           
           <TouchableOpacity 
-            style={[styles.tab, activeTab === 'pending' && styles.activeTab]} 
+            style={[styles.tab, activeTab === 'pending' && [styles.activeTab, { backgroundColor: colors.white }]]} 
             onPress={() => setActiveTab('pending')}
             activeOpacity={0.8}
           >
             <View style={styles.tabContent}>
-              <Clock size={14} color={activeTab === 'pending' ? Colors.gray[900] : Colors.gray[500]} />
-              <Text style={[styles.tabText, activeTab === 'pending' && styles.activeTabText]}>Pending</Text>
+              <Clock size={14} color={activeTab === 'pending' ? colors.gray[900] : colors.gray[500]} />
+              <Text style={[styles.tabText, { color: colors.gray[500] }, activeTab === 'pending' && { color: colors.gray[900], fontFamily: Typography.family.bold }]}>Pending</Text>
               {pendingLogs.length > 0 && (
-                <View style={styles.tabBadge}>
+                <View style={[styles.tabBadge, { backgroundColor: colors.primary[500] }]}>
                   <Text style={styles.tabBadgeText}>{pendingLogs.length}</Text>
                 </View>
               )}
@@ -373,13 +387,13 @@ function ScheduledExpensesContent() {
           </TouchableOpacity>
 
           <TouchableOpacity 
-            style={[styles.tab, activeTab === 'logs' && styles.activeTab]} 
+            style={[styles.tab, activeTab === 'logs' && [styles.activeTab, { backgroundColor: colors.white }]]} 
             onPress={() => setActiveTab('logs')}
             activeOpacity={0.8}
           >
             <View style={styles.tabContent}>
-              <RefreshCw size={14} color={activeTab === 'logs' ? Colors.gray[900] : Colors.gray[500]} />
-              <Text style={[styles.tabText, activeTab === 'logs' && styles.activeTabText]}>History</Text>
+              <RefreshCw size={14} color={activeTab === 'logs' ? colors.gray[900] : colors.gray[500]} />
+              <Text style={[styles.tabText, { color: colors.gray[500] }, activeTab === 'logs' && { color: colors.gray[900], fontFamily: Typography.family.bold }]}>History</Text>
             </View>
           </TouchableOpacity>
         </View>
@@ -389,13 +403,13 @@ function ScheduledExpensesContent() {
           <View style={styles.listContainer}>
             {filteredSchedules.length === 0 ? (
               <View style={styles.emptyContainer}>
-                <Calendar size={56} color={Colors.gray[300]} style={{ marginBottom: 16 }} />
-                <Text style={styles.emptyTitle}>{searchQuery ? 'No schedules match search' : 'No scheduled expenses'}</Text>
-                <Text style={styles.emptySub}>
+                <Calendar size={56} color={colors.gray[300]} style={{ marginBottom: 16 }} />
+                <Text style={[styles.emptyTitle, { color: colors.gray[700] }]}>{searchQuery ? 'No schedules match search' : 'No scheduled expenses'}</Text>
+                <Text style={[styles.emptySub, { color: colors.gray[400] }]}>
                   {searchQuery ? 'Check your filters or spelling and try again.' : 'Set up daily, weekly, or monthly automatic expense logging or approvals.'}
                 </Text>
                 {!searchQuery && (
-                  <TouchableOpacity style={styles.emptyBtn} onPress={() => router.push('/scheduled-expenses/add')}>
+                  <TouchableOpacity style={[styles.emptyBtn, { backgroundColor: colors.primary[500] }]} onPress={() => router.push('/scheduled-expenses/add')}>
                     <Text style={styles.emptyBtnText}>Create Schedule</Text>
                   </TouchableOpacity>
                 )}
@@ -407,7 +421,7 @@ function ScheduledExpensesContent() {
                   entering={FadeInDown.delay(index * 50).duration(300)}
                 >
                   <TouchableOpacity 
-                    style={[styles.scheduleCard, item.is_active === 0 && styles.pausedCard]}
+                    style={[styles.scheduleCard, { backgroundColor: colors.white, borderColor: colors.gray[100] }, item.is_active === 0 && styles.pausedCard]}
                     activeOpacity={0.8}
                     onPress={() => router.push(`/scheduled-expenses/${item.id}`)}
                   >
@@ -416,44 +430,44 @@ function ScheduledExpensesContent() {
                         {getCategoryIcon(item.category_name)}
                       </View>
                       <View style={styles.cardMainInfo}>
-                        <Text style={styles.cardName}>{item.name}</Text>
+                        <Text style={[styles.cardName, { color: colors.gray[900] }]}>{item.name}</Text>
                         <View style={styles.cardSubRow}>
-                          <View style={styles.categoryBadge}>
-                            <Text style={styles.categoryBadgeText}>{item.category_name || 'Other'}</Text>
+                          <View style={[styles.categoryBadge, { backgroundColor: colors.gray[100] }]}>
+                            <Text style={[styles.categoryBadgeText, { color: colors.gray[600] }]}>{item.category_name || 'Other'}</Text>
                           </View>
-                          <Text style={styles.bullet}>•</Text>
-                          <Text style={styles.accountText}>{item.account_name}</Text>
+                          <Text style={[styles.bullet, { color: colors.gray[300] }]}>•</Text>
+                          <Text style={[styles.accountText, { color: colors.gray[500] }]}>{item.account_name}</Text>
                         </View>
                       </View>
                       <View style={styles.switchWrapper}>
                         <Switch
                           value={item.is_active === 1}
                           onValueChange={() => toggleScheduleActive(item)}
-                          trackColor={{ false: Colors.gray[200], true: Colors.primary[200] }}
-                          thumbColor={item.is_active === 1 ? Colors.primary[500] : Colors.gray[400]}
-                          ios_backgroundColor={Colors.gray[200]}
+                          trackColor={{ false: colors.gray[200], true: colors.primary[200] }}
+                          thumbColor={item.is_active === 1 ? colors.primary[500] : colors.gray[400]}
+                          ios_backgroundColor={colors.gray[200]}
                         />
                       </View>
                     </View>
-                    <View style={styles.cardDivider} />
+                    <View style={[styles.cardDivider, { backgroundColor: colors.gray[100] }]} />
                     <View style={styles.cardBottom}>
                       <View style={styles.scheduleInfo}>
-                        <Clock size={13} color={Colors.gray[400]} style={{ marginRight: 6 }} />
-                        <Text style={styles.scheduleDays} numberOfLines={1}>
+                        <Clock size={13} color={colors.gray[400]} style={{ marginRight: 6 }} />
+                        <Text style={[styles.scheduleDays, { color: colors.gray[500] }]} numberOfLines={1}>
                           {getDaysFormatted(item.days_of_week)} at {item.scheduled_time}
                         </Text>
                       </View>
                       <View style={{ alignItems: 'flex-end' }}>
-                        <Text style={styles.cardAmount}>{formatCurrency(item.amount)}</Text>
+                        <Text style={[styles.cardAmount, { color: colors.gray[900] }]}>{formatCurrency(item.amount)}</Text>
                         {item.auto_create === 1 ? (
-                          <View style={styles.autoCreateBadge}>
-                            <ShieldCheck size={10} color={Colors.success[600]} style={{ marginRight: 4 }} />
-                            <Text style={styles.autoCreateBadgeText}>Auto-Run</Text>
+                          <View style={[styles.autoCreateBadge, { backgroundColor: isDark ? `${colors.success[500]}22` : colors.success[50] }]}>
+                            <ShieldCheck size={10} color={colors.success[600]} style={{ marginRight: 4 }} />
+                            <Text style={[styles.autoCreateBadgeText, { color: colors.success[700] }]}>Auto-Run</Text>
                           </View>
                         ) : (
-                          <View style={styles.approvalBadge}>
-                            <AlertTriangle size={10} color={Colors.warning[600]} style={{ marginRight: 4 }} />
-                            <Text style={styles.approvalBadgeText}>Requires Approval</Text>
+                          <View style={[styles.approvalBadge, { backgroundColor: isDark ? `${colors.warning[500]}22` : colors.warning[50] }]}>
+                            <AlertTriangle size={10} color={colors.warning[600]} style={{ marginRight: 4 }} />
+                            <Text style={[styles.approvalBadgeText, { color: colors.warning[700] }]}>Requires Approval</Text>
                           </View>
                         )}
                       </View>
@@ -468,9 +482,9 @@ function ScheduledExpensesContent() {
           <View style={styles.listContainer}>
             {filteredLogs.length === 0 ? (
               <View style={styles.emptyContainer}>
-                <Clock size={56} color={Colors.gray[300]} style={{ marginBottom: 16 }} />
-                <Text style={styles.emptyTitle}>{searchQuery ? 'No history matches search' : 'No runs logged yet'}</Text>
-                <Text style={styles.emptySub}>
+                <Clock size={56} color={colors.gray[300]} style={{ marginBottom: 16 }} />
+                <Text style={[styles.emptyTitle, { color: colors.gray[700] }]}>{searchQuery ? 'No history matches search' : 'No runs logged yet'}</Text>
+                <Text style={[styles.emptySub, { color: colors.gray[400] }]}>
                   {searchQuery ? 'Check your spelling or filter query and try again.' : 'History of executions, automated runs, and approvals will show here.'}
                 </Text>
               </View>
@@ -480,25 +494,31 @@ function ScheduledExpensesContent() {
                   key={log.id}
                   entering={FadeInDown.delay(index * 30).duration(300)}
                 >
-                  <View style={styles.logCard}>
+                  <View style={[styles.logCard, { backgroundColor: colors.white, borderColor: colors.gray[100] }]}>
                     <View style={styles.logLeft}>
-                      <View style={[styles.logIconContainer, { backgroundColor: log.action === 'rejected' ? Colors.danger[50] : (log.action === 'missed' ? Colors.warning[50] : Colors.success[50]) }]}>
+                      <View style={[styles.logIconContainer, { backgroundColor: log.action === 'rejected' ? (isDark ? `${colors.danger[500]}22` : colors.danger[50]) : (log.action === 'missed' ? (isDark ? `${colors.warning[500]}22` : colors.warning[50]) : (isDark ? `${colors.success[500]}22` : colors.success[50])) }]}>
                         {getLogActionIcon(log.action)}
                       </View>
                       <View style={{ flex: 1 }}>
-                        <Text style={styles.logTitle}>{log.expense_name || 'Deleted Schedule'}</Text>
+                        <Text style={[styles.logTitle, { color: colors.gray[900] }]}>{log.expense_name || 'Deleted Schedule'}</Text>
                         <View style={styles.logMetaRow}>
-                          <Text style={styles.logMeta}>{log.scheduled_date}</Text>
-                          <Text style={styles.bullet}>•</Text>
+                          <Text style={[styles.logMeta, { color: colors.gray[400] }]}>{log.scheduled_date}</Text>
+                          <Text style={[styles.bullet, { color: colors.gray[300] }]}>•</Text>
                           <View style={[
                             styles.statusBadge, 
-                            log.action === 'approved' || log.action === 'auto_created' ? styles.statusSuccess :
-                            log.action === 'rejected' ? styles.statusDanger : styles.statusWarning
+                            log.action === 'approved' || log.action === 'auto_created'
+                              ? { backgroundColor: isDark ? `${colors.success[500]}22` : colors.success[50] }
+                              : log.action === 'rejected'
+                                ? { backgroundColor: isDark ? `${colors.danger[500]}22` : colors.danger[50] }
+                                : { backgroundColor: isDark ? `${colors.warning[500]}22` : colors.warning[50] }
                           ]}>
                             <Text style={[
                               styles.statusBadgeText,
-                              log.action === 'approved' || log.action === 'auto_created' ? styles.statusSuccessText :
-                              log.action === 'rejected' ? styles.statusDangerText : styles.statusWarningText
+                              log.action === 'approved' || log.action === 'auto_created'
+                                ? { color: colors.success[700] }
+                                : log.action === 'rejected'
+                                  ? { color: colors.danger[700] }
+                                  : { color: colors.warning[700] }
                             ]}>
                               {getLogActionLabel(log.action)}
                             </Text>
@@ -506,7 +526,7 @@ function ScheduledExpensesContent() {
                         </View>
                       </View>
                     </View>
-                    <Text style={[styles.logAmount, log.action === 'rejected' && { textDecorationLine: 'line-through', color: Colors.gray[400] }]}>
+                    <Text style={[styles.logAmount, { color: colors.gray[800] }, log.action === 'rejected' && { textDecorationLine: 'line-through', color: colors.gray[400] }]}>
                       {formatCurrency(log.amount)}
                     </Text>
                   </View>
@@ -519,9 +539,9 @@ function ScheduledExpensesContent() {
           <View style={styles.listContainer}>
             {filteredPendingLogs.length === 0 ? (
               <View style={styles.emptyContainer}>
-                <CheckCircle2 size={56} color={Colors.gray[300]} style={{ marginBottom: 16 }} />
-                <Text style={styles.emptyTitle}>{searchQuery ? 'No pending items match search' : 'No pending approvals'}</Text>
-                <Text style={styles.emptySub}>
+                <CheckCircle2 size={56} color={colors.gray[300]} style={{ marginBottom: 16 }} />
+                <Text style={[styles.emptyTitle, { color: colors.gray[700] }]}>{searchQuery ? 'No pending items match search' : 'No pending approvals'}</Text>
+                <Text style={[styles.emptySub, { color: colors.gray[400] }]}>
                   {searchQuery ? 'Check spelling and try again.' : 'Scheduled expenses requiring your approval will appear here.'}
                 </Text>
               </View>
@@ -530,31 +550,31 @@ function ScheduledExpensesContent() {
                 <Animated.View 
                   key={log.id} 
                   entering={FadeInDown.delay(index * 50).duration(300)}
-                  style={styles.pendingCard}
+                  style={[styles.pendingCard, { backgroundColor: isDark ? colors.white : '#FFFDF9', borderColor: colors.warning[200] }]}
                 >
                   <View style={styles.pendingCardHeader}>
                     <View style={[styles.iconContainer, { backgroundColor: getCategoryIconBg(log.category_name) }]}>
                       {getCategoryIcon(log.category_name)}
                     </View>
                     <View style={{ flex: 1, marginLeft: 12 }}>
-                      <Text style={styles.pendingCardName}>{log.expense_name || 'Deleted Schedule'}</Text>
-                      <Text style={styles.pendingCardMeta}>{log.category_name || 'Other'} · {log.account_name}</Text>
+                      <Text style={[styles.pendingCardName, { color: colors.gray[900] }]}>{log.expense_name || 'Deleted Schedule'}</Text>
+                      <Text style={[styles.pendingCardMeta, { color: colors.gray[500] }]}>{log.category_name || 'Other'} · {log.account_name}</Text>
                     </View>
-                    <Text style={styles.pendingAmount}>{formatCurrency(log.amount)}</Text>
+                    <Text style={[styles.pendingAmount, { color: colors.gray[900] }]}>{formatCurrency(log.amount)}</Text>
                   </View>
                   <View style={styles.pendingCardBody}>
-                    <View style={styles.dueTag}>
-                      <Clock size={12} color={Colors.warning[600]} style={{ marginRight: 4 }} />
-                      <Text style={styles.dueTagText}>Due: {log.scheduled_date}</Text>
+                    <View style={[styles.dueTag, { backgroundColor: isDark ? `${colors.warning[500]}22` : colors.warning[50], borderColor: colors.warning[100] }]}>
+                      <Clock size={12} color={colors.warning[600]} style={{ marginRight: 4 }} />
+                      <Text style={[styles.dueTagText, { color: colors.warning[700] }]}>Due: {log.scheduled_date}</Text>
                     </View>
                   </View>
                   <View style={styles.approvalBtns}>
-                    <TouchableOpacity style={styles.approveBtn} onPress={() => handleApprove(log.id)} activeOpacity={0.8}>
-                      <CheckCircle2 size={15} color={Colors.white} />
+                    <TouchableOpacity style={[styles.approveBtn, { backgroundColor: colors.success[600] }]} onPress={() => handleApprove(log.id)} activeOpacity={0.8}>
+                      <CheckCircle2 size={15} color="#FFFFFF" />
                       <Text style={styles.approveBtnText}>Approve</Text>
                     </TouchableOpacity>
-                    <TouchableOpacity style={styles.rejectBtn} onPress={() => handleReject(log.id)} activeOpacity={0.8}>
-                      <XCircle size={15} color={Colors.white} />
+                    <TouchableOpacity style={[styles.rejectBtn, { backgroundColor: colors.danger[600] }]} onPress={() => handleReject(log.id)} activeOpacity={0.8}>
+                      <XCircle size={15} color="#FFFFFF" />
                       <Text style={styles.rejectBtnText}>Reject</Text>
                     </TouchableOpacity>
                   </View>
@@ -580,35 +600,35 @@ function ScheduledExpensesContent() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: Colors.gray[50] },
-  loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: Colors.gray[50] },
+const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
+  container: { flex: 1, backgroundColor: colors.gray[50] },
+  loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: colors.gray[50] },
   header: { 
     flexDirection: 'row', 
     alignItems: 'center', 
     paddingHorizontal: 20, 
     paddingVertical: 12, 
     justifyContent: 'space-between',
-    backgroundColor: Colors.white,
+    backgroundColor: colors.white,
     borderBottomWidth: 1,
-    borderBottomColor: Colors.gray[100],
+    borderBottomColor: colors.gray[100],
     ...Layout.shadows.sm
   },
   backBtn: { 
     padding: 10, 
-    backgroundColor: Colors.white, 
+    backgroundColor: colors.white, 
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: Colors.gray[200],
+    borderColor: colors.gray[200],
     ...Layout.shadows.sm
   },
   addBtn: { 
     padding: 10, 
-    backgroundColor: Colors.primary[500], 
+    backgroundColor: colors.primary[500], 
     borderRadius: 12,
     ...Layout.shadows.sm
   },
-  headerTitle: { fontSize: 18, fontFamily: Typography.family.bold, color: Colors.gray[900] },
+  headerTitle: { fontSize: 18, fontFamily: Typography.family.bold, color: colors.gray[900] },
   scrollContent: { padding: 20, paddingBottom: 100 },
   statsCard: { 
     padding: 24, 
@@ -632,14 +652,14 @@ const styles = StyleSheet.create({
   statsLabel: { 
     fontSize: 10, 
     fontFamily: Typography.family.bold, 
-    color: Colors.gray[400], 
+    color: colors.gray[400], 
     letterSpacing: 1,
     marginBottom: 4
   },
   statsValue: { 
     fontSize: 30, 
     fontFamily: Typography.family.bold, 
-    color: Colors.white 
+    color: '#FFFFFF' 
   },
   statsDivider: {
     height: 1,
@@ -648,8 +668,8 @@ const styles = StyleSheet.create({
   },
   statsGrid: { flexDirection: 'row', justifyContent: 'space-between' },
   statItem: { alignItems: 'center', flex: 1 },
-  statCount: { fontSize: 18, fontFamily: Typography.family.bold, color: Colors.white, marginBottom: 2 },
-  statLabelSub: { fontSize: 11, color: Colors.gray[400], fontFamily: Typography.family.medium },
+  statCount: { fontSize: 18, fontFamily: Typography.family.bold, color: '#FFFFFF', marginBottom: 2 },
+  statLabelSub: { fontSize: 11, color: '#CBD5E1', fontFamily: Typography.family.medium },
   
   // Search & Filter styles
   searchFilterContainer: {
@@ -659,9 +679,9 @@ const styles = StyleSheet.create({
   searchBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: Colors.white,
+    backgroundColor: colors.white,
     borderWidth: 1,
-    borderColor: Colors.gray[200],
+    borderColor: colors.gray[200],
     borderRadius: 14,
     paddingHorizontal: 12,
     height: 48,
@@ -674,7 +694,7 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 14,
     fontFamily: Typography.family.medium,
-    color: Colors.gray[800],
+    color: colors.gray[800],
   },
   clearSearchBtn: {
     padding: 4,
@@ -687,34 +707,34 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 8,
     borderRadius: 10,
-    backgroundColor: Colors.white,
+    backgroundColor: colors.white,
     borderWidth: 1,
-    borderColor: Colors.gray[200],
+    borderColor: colors.gray[200],
     ...Layout.shadows.sm
   },
   activeFilterChip: {
-    backgroundColor: Colors.primary[500],
-    borderColor: Colors.primary[500],
+    backgroundColor: colors.primary[500],
+    borderColor: colors.primary[500],
   },
   filterChipText: {
     fontSize: 12,
     fontFamily: Typography.family.medium,
-    color: Colors.gray[600],
+    color: colors.gray[600],
   },
   activeFilterChipText: {
-    color: Colors.white,
+    color: '#FFFFFF',
     fontFamily: Typography.family.bold,
   },
 
   // Tab switcher
   tabContainer: { 
     flexDirection: 'row', 
-    backgroundColor: Colors.gray[100], 
+    backgroundColor: colors.gray[100], 
     borderRadius: 14, 
     padding: 4,
     marginBottom: 20,
     borderWidth: 1,
-    borderColor: Colors.gray[200]
+    borderColor: colors.gray[200]
   },
   tab: { 
     flex: 1, 
@@ -722,16 +742,16 @@ const styles = StyleSheet.create({
     alignItems: 'center', 
     borderRadius: 10 
   },
-  activeTab: { backgroundColor: Colors.white, ...Layout.shadows.sm },
+  activeTab: { backgroundColor: colors.white, ...Layout.shadows.sm },
   tabContent: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
   },
-  tabText: { fontSize: 13, fontFamily: Typography.family.medium, color: Colors.gray[500] },
-  activeTabText: { color: Colors.gray[900], fontFamily: Typography.family.bold },
+  tabText: { fontSize: 13, fontFamily: Typography.family.medium, color: colors.gray[500] },
+  activeTabText: { color: colors.gray[900], fontFamily: Typography.family.bold },
   tabBadge: {
-    backgroundColor: Colors.primary[500],
+    backgroundColor: colors.primary[500],
     borderRadius: 10,
     minWidth: 16,
     height: 16,
@@ -742,17 +762,17 @@ const styles = StyleSheet.create({
   tabBadgeText: {
     fontSize: 9,
     fontFamily: Typography.family.bold,
-    color: Colors.white,
+    color: '#FFFFFF',
   },
 
   // Lists and Cards
   listContainer: { gap: 16 },
   scheduleCard: {
-    backgroundColor: Colors.white,
+    backgroundColor: colors.white,
     borderRadius: 20,
     padding: 16,
     borderWidth: 1,
-    borderColor: Colors.gray[100],
+    borderColor: colors.gray[100],
     ...Layout.shadows.sm,
   },
   pausedCard: {
@@ -778,7 +798,7 @@ const styles = StyleSheet.create({
   cardName: {
     fontSize: 15,
     fontFamily: Typography.family.bold,
-    color: Colors.gray[900]
+    color: colors.gray[900]
   },
   cardSubRow: {
     flexDirection: 'row',
@@ -786,7 +806,7 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   categoryBadge: {
-    backgroundColor: Colors.gray[100],
+    backgroundColor: colors.gray[100],
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 6,
@@ -794,17 +814,17 @@ const styles = StyleSheet.create({
   categoryBadgeText: {
     fontSize: 10,
     fontFamily: Typography.family.bold,
-    color: Colors.gray[600],
+    color: colors.gray[600],
   },
   bullet: {
     fontSize: 12,
-    color: Colors.gray[300],
+    color: colors.gray[300],
     marginHorizontal: 6,
   },
   accountText: {
     fontSize: 12,
     fontFamily: Typography.family.medium,
-    color: Colors.gray[500],
+    color: colors.gray[500],
   },
   switchWrapper: {
     justifyContent: 'center',
@@ -812,7 +832,7 @@ const styles = StyleSheet.create({
   },
   cardDivider: {
     height: 1,
-    backgroundColor: Colors.gray[100],
+    backgroundColor: colors.gray[100],
     marginVertical: 12
   },
   cardBottom: {
@@ -828,18 +848,18 @@ const styles = StyleSheet.create({
   scheduleDays: {
     fontSize: 12,
     fontFamily: Typography.family.medium,
-    color: Colors.gray[500],
+    color: colors.gray[500],
     marginRight: 12
   },
   cardAmount: {
     fontSize: 16,
     fontFamily: Typography.family.bold,
-    color: Colors.gray[900]
+    color: colors.gray[900]
   },
   autoCreateBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: Colors.success[50],
+    backgroundColor: isDark ? `${colors.success[500]}22` : colors.success[50],
     borderRadius: 6,
     paddingHorizontal: 6,
     paddingVertical: 3,
@@ -848,12 +868,12 @@ const styles = StyleSheet.create({
   autoCreateBadgeText: {
     fontSize: 9,
     fontFamily: Typography.family.bold,
-    color: Colors.success[700]
+    color: colors.success[700]
   },
   approvalBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: Colors.warning[50],
+    backgroundColor: isDark ? `${colors.warning[500]}22` : colors.warning[50],
     borderRadius: 6,
     paddingHorizontal: 6,
     paddingVertical: 3,
@@ -862,7 +882,7 @@ const styles = StyleSheet.create({
   approvalBadgeText: {
     fontSize: 9,
     fontFamily: Typography.family.bold,
-    color: Colors.warning[700]
+    color: colors.warning[700]
   },
 
   // Empty container
@@ -875,25 +895,25 @@ const styles = StyleSheet.create({
   emptyTitle: {
     fontSize: 16,
     fontFamily: Typography.family.bold,
-    color: Colors.gray[700],
+    color: colors.gray[700],
     marginBottom: 6
   },
   emptySub: {
     fontSize: 13,
-    color: Colors.gray[400],
+    color: colors.gray[400],
     textAlign: 'center',
     lineHeight: 18,
     marginBottom: 20
   },
   emptyBtn: {
-    backgroundColor: Colors.primary[500],
+    backgroundColor: colors.primary[500],
     paddingHorizontal: 24,
     paddingVertical: 12,
     borderRadius: 14,
     ...Layout.shadows.md
   },
   emptyBtnText: {
-    color: Colors.white,
+    color: '#FFFFFF',
     fontFamily: Typography.family.bold,
     fontSize: 14
   },
@@ -903,11 +923,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    backgroundColor: Colors.white,
+    backgroundColor: colors.white,
     borderRadius: 18,
     padding: 14,
     borderWidth: 1,
-    borderColor: Colors.gray[100],
+    borderColor: colors.gray[100],
     ...Layout.shadows.sm
   },
   logLeft: {
@@ -927,7 +947,7 @@ const styles = StyleSheet.create({
   logTitle: {
     fontSize: 14,
     fontFamily: Typography.family.bold,
-    color: Colors.gray[900]
+    color: colors.gray[900]
   },
   logMetaRow: {
     flexDirection: 'row',
@@ -937,7 +957,7 @@ const styles = StyleSheet.create({
   logMeta: {
     fontSize: 11,
     fontFamily: Typography.family.medium,
-    color: Colors.gray[400]
+    color: colors.gray[400]
   },
   statusBadge: {
     paddingHorizontal: 6,
@@ -948,16 +968,16 @@ const styles = StyleSheet.create({
     fontSize: 9,
     fontFamily: Typography.family.bold,
   },
-  statusSuccess: { backgroundColor: Colors.success[50] },
-  statusSuccessText: { color: Colors.success[700] },
-  statusDanger: { backgroundColor: Colors.danger[50] },
-  statusDangerText: { color: Colors.danger[700] },
-  statusWarning: { backgroundColor: Colors.warning[50] },
-  statusWarningText: { color: Colors.warning[700] },
+  statusSuccess: { backgroundColor: isDark ? `${colors.success[500]}22` : colors.success[50] },
+  statusSuccessText: { color: colors.success[700] },
+  statusDanger: { backgroundColor: isDark ? `${colors.danger[500]}22` : colors.danger[50] },
+  statusDangerText: { color: colors.danger[700] },
+  statusWarning: { backgroundColor: isDark ? `${colors.warning[500]}22` : colors.warning[50] },
+  statusWarningText: { color: colors.warning[700] },
   logAmount: {
     fontSize: 14,
     fontFamily: Typography.family.bold,
-    color: Colors.gray[800]
+    color: colors.gray[800]
   },
 
   // Pending
@@ -965,8 +985,8 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     padding: 16,
     borderWidth: 1,
-    borderColor: Colors.warning[200],
-    backgroundColor: '#FFFDF9', // Warm amber tint
+    borderColor: colors.warning[200],
+    backgroundColor: isDark ? `${colors.warning[500]}1A` : '#FFFDF9',
     ...Layout.shadows.sm,
     gap: 12,
   },
@@ -978,18 +998,18 @@ const styles = StyleSheet.create({
   pendingCardName: {
     fontSize: 15,
     fontFamily: Typography.family.bold,
-    color: Colors.gray[900],
+    color: colors.gray[900],
   },
   pendingCardMeta: {
     fontSize: 12,
     fontFamily: Typography.family.medium,
-    color: Colors.gray[500],
+    color: colors.gray[500],
     marginTop: 2,
   },
   pendingAmount: {
     fontSize: 16,
     fontFamily: Typography.family.bold,
-    color: Colors.gray[900],
+    color: colors.gray[900],
   },
   pendingCardBody: {
     flexDirection: 'row',
@@ -998,17 +1018,17 @@ const styles = StyleSheet.create({
   dueTag: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: Colors.warning[50],
+    backgroundColor: isDark ? `${colors.warning[500]}22` : colors.warning[50],
     borderRadius: 6,
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderWidth: 1,
-    borderColor: Colors.warning[100],
+    borderColor: colors.warning[100],
   },
   dueTagText: {
     fontSize: 11,
     fontFamily: Typography.family.bold,
-    color: Colors.warning[700],
+    color: colors.warning[700],
   },
   approvalBtns: {
     flexDirection: 'row',
@@ -1021,7 +1041,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    backgroundColor: Colors.success[600],
+    backgroundColor: colors.success[600],
     borderRadius: 12,
     paddingVertical: 10,
     ...Layout.shadows.sm
@@ -1029,7 +1049,7 @@ const styles = StyleSheet.create({
   approveBtnText: {
     fontSize: 13,
     fontFamily: Typography.family.bold,
-    color: Colors.white,
+    color: '#FFFFFF',
   },
   rejectBtn: {
     flex: 0.8,
@@ -1037,7 +1057,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    backgroundColor: Colors.danger[600],
+    backgroundColor: '#EF4444',
     borderRadius: 12,
     paddingVertical: 10,
     ...Layout.shadows.sm
@@ -1045,6 +1065,6 @@ const styles = StyleSheet.create({
   rejectBtnText: {
     fontSize: 13,
     fontFamily: Typography.family.bold,
-    color: Colors.white,
+    color: '#FFFFFF',
   }
 });

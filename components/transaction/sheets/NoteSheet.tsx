@@ -10,7 +10,8 @@ import {
   Keyboard,
 } from 'react-native';
 import { BottomSheet } from './BottomSheet';
-import { Colors, Typography } from '../../../constants/Theme';
+import { Typography } from '../../../constants/Theme';
+import { useTheme } from '../../../context/ThemeContext';
 
 export interface NoteSheetProps {
   visible: boolean;
@@ -27,6 +28,7 @@ export const NoteSheet: React.FC<NoteSheetProps> = ({
   onSave,
   typeColor,
 }) => {
+  const { colors } = useTheme();
   const [text, setText] = useState(value);
   const [keyboardHeight, setKeyboardHeight] = useState(0);
 
@@ -63,11 +65,11 @@ export const NoteSheet: React.FC<NoteSheetProps> = ({
       >
         <View style={styles.container}>
           <TextInput
-            style={styles.input}
+            style={[styles.input, { backgroundColor: colors.gray[50], color: colors.gray[900], borderColor: colors.gray[200] }]}
             value={text}
             onChangeText={setText}
             placeholder="What was this for? (optional)"
-            placeholderTextColor={Colors.gray[400]}
+            placeholderTextColor={colors.gray[400]}
             multiline
             maxLength={200}
             autoFocus
@@ -76,7 +78,7 @@ export const NoteSheet: React.FC<NoteSheetProps> = ({
           />
 
           <View style={styles.footer}>
-            <Text style={styles.charCount}>{text.length}/200</Text>
+            <Text style={[styles.charCount, { color: colors.gray[400] }]}>{text.length}/200</Text>
             <Pressable
               onPress={handleConfirm}
               style={[styles.saveBtn, { backgroundColor: typeColor }]}
@@ -100,16 +102,13 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   input: {
-    backgroundColor: Colors.gray[50],
     borderRadius: 14,
     padding: 14,
     minHeight: 100,
     fontSize: Typography.size.sm,
     fontFamily: Typography.family.medium,
-    color: Colors.gray[900],
     textAlignVertical: 'top',
     borderWidth: 1,
-    borderColor: Colors.gray[200],
     flexShrink: 1,
   },
   footer: {
@@ -122,7 +121,6 @@ const styles = StyleSheet.create({
   charCount: {
     fontSize: Typography.size.xs,
     fontFamily: Typography.family.medium,
-    color: Colors.gray[400],
   },
   saveBtn: {
     paddingHorizontal: 20,
@@ -130,7 +128,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
   },
   saveBtnText: {
-    color: Colors.white,
+    color: '#FFFFFF',
     fontFamily: Typography.family.bold,
     fontSize: Typography.size.sm,
   },

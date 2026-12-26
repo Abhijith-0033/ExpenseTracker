@@ -7,7 +7,9 @@ import {
   Pressable,
   Animated,
 } from 'react-native';
-import { Colors, Typography, Layout } from '../../constants/Theme';
+import { Typography, Layout } from '../../constants/Theme';
+import { useTheme } from '../../context/ThemeContext';
+import { useApp } from '../../context/AppContext';
 import { formatCurrency } from '../../utils/currency';
 import { getRecentTransactions, RecentTx } from '../../services/smartSuggestionQueries';
 
@@ -28,14 +30,24 @@ export const InlineAmountSuggestions: React.FC<InlineAmountSuggestionsProps> = (
   typeColor,
   onApplySuggestion,
 }) => {
+  const { colors } = useTheme();
+  const { dataVersion } = useApp();
   const [allTransactions, setAllTransactions] = useState<RecentTx[]>([]);
   const [visible, setVisible] = useState(false);
   const fadeAnim = React.useRef(new Animated.Value(0)).current;
 
-  // Load past transactions once on mount
+  // Reload recent transactions whenever dataVersion changes so suggestions stay fresh
   useEffect(() => {
-    getRecentTransactions(30).then(setAllTransactions).catch(() => {});
-  }, []);
+    let active = true;
+    getRecentTransactions(30)
+      .then((rows) => {
+        if (active) setAllTransactions(rows);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [dataVersion]);
 
   // Filter by prefix match on amount
   const suggestions = useMemo(() => {
@@ -92,7 +104,7 @@ export const InlineAmountSuggestions: React.FC<InlineAmountSuggestionsProps> = (
             })}
             style={({ pressed }) => [
               styles.chip,
-              { borderColor: typeColor + '40' },
+              { backgroundColor: colors.white, borderColor: typeColor + '40' },
               pressed && styles.pressed,
             ]}
           >
@@ -100,8 +112,8 @@ export const InlineAmountSuggestions: React.FC<InlineAmountSuggestionsProps> = (
               {formatCurrency(tx.amount)}
             </Text>
             {!!tx.category && (
-              <Text style={styles.chipCategory} numberOfLines={1}>
-                {tx.category}
+              <Text style={[styles.chipCategory, { color: colors.gray[400] }]} numberOfLines={1}>
+                {tx.category}{tx.account_name ? ` · ${tx.account_name}` : ''}
               </Text>
             )}
           </Pressable>
@@ -128,7 +140,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 7,
     borderRadius: 20,
-    backgroundColor: Colors.white,
     borderWidth: 1.5,
     ...Layout.shadows.sm,
   },
@@ -143,7 +154,6 @@ const styles = StyleSheet.create({
   chipCategory: {
     fontSize: Typography.size.xs,
     fontFamily: Typography.family.regular,
-    color: Colors.gray[400],
-    maxWidth: 80,
+    maxWidth: 140,
   },
 });

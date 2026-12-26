@@ -2,7 +2,8 @@ import React from 'react';
 import { View, Text, StyleSheet, FlatList, Pressable } from 'react-native';
 import { Wallet, Check } from 'lucide-react-native';
 import { BottomSheet } from './BottomSheet';
-import { Colors, Typography, Layout } from '../../../constants/Theme';
+import { Typography, Layout } from '../../../constants/Theme';
+import { useTheme } from '../../../context/ThemeContext';
 import { formatCurrency } from '../../../utils/currency';
 
 export interface AccountPickerSheetProps {
@@ -26,6 +27,7 @@ export const AccountPickerSheet: React.FC<AccountPickerSheetProps> = ({
   excludeAccountId,
   typeColor,
 }) => {
+  const { colors } = useTheme();
   const filteredAccounts = excludeAccountId
     ? accounts.filter((acc) => acc.id !== excludeAccountId)
     : accounts;
@@ -47,24 +49,25 @@ export const AccountPickerSheet: React.FC<AccountPickerSheetProps> = ({
               }}
               style={({ pressed }) => [
                 styles.accountRow,
+                { backgroundColor: colors.white, borderColor: colors.gray[100] },
                 isSelected && [styles.selectedRow, { borderColor: typeColor, backgroundColor: typeColor + '0A' }],
                 pressed && styles.pressed,
               ]}
             >
-              <View style={styles.iconCircle}>
-                <Wallet size={20} color={isSelected ? typeColor : Colors.gray[500]} />
+              <View style={[styles.iconCircle, { backgroundColor: colors.gray[100] }]}>
+                <Wallet size={20} color={isSelected ? typeColor : colors.gray[500]} />
               </View>
 
               <View style={styles.info}>
-                <Text style={styles.name}>{item.name}</Text>
-                <Text style={styles.type}>{item.type || 'General'}</Text>
+                <Text style={[styles.name, { color: colors.gray[900] }]}>{item.name}</Text>
+                <Text style={[styles.type, { color: colors.gray[400] }]}>{item.type || 'General'}</Text>
               </View>
 
               <View style={styles.right}>
-                <Text style={styles.balance}>{formatCurrency(item.balance)}</Text>
+                <Text style={[styles.balance, { color: colors.gray[900] }]}>{formatCurrency(item.balance)}</Text>
                 {isSelected && (
                   <View style={[styles.checkCircle, { backgroundColor: typeColor }]}>
-                    <Check size={12} color={Colors.white} />
+                    <Check size={12} color="#FFFFFF" />
                   </View>
                 )}
               </View>
@@ -86,9 +89,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     padding: 12,
     borderRadius: 16,
-    backgroundColor: Colors.white,
     borderWidth: 1.5,
-    borderColor: Colors.gray[100],
     ...Layout.shadows.sm,
   },
   selectedRow: {
@@ -101,7 +102,6 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: Colors.gray[100],
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 12,
@@ -112,12 +112,10 @@ const styles = StyleSheet.create({
   name: {
     fontSize: Typography.size.sm,
     fontFamily: Typography.family.bold,
-    color: Colors.gray[900],
   },
   type: {
     fontSize: Typography.size.xs,
     fontFamily: Typography.family.regular,
-    color: Colors.gray[400],
     marginTop: 2,
   },
   right: {
@@ -128,7 +126,6 @@ const styles = StyleSheet.create({
   balance: {
     fontSize: Typography.size.sm,
     fontFamily: Typography.family.bold,
-    color: Colors.gray[900],
   },
   checkCircle: {
     width: 20,

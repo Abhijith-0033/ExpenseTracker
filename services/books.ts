@@ -404,36 +404,19 @@ export const getBookItemDistribution = async (bookId: number) => {
 
 /**
  * Publishes a draft expense book.
- * - Creates an "Expense Books" category if it doesn't exist.
  * - For each unpublished item: inserts a transaction, deducts account balance.
  * - Updates book status to 'published'.
  * All done atomically.
  */
-export const publishBook = async (bookId: number, defaultCategoryId?: number): Promise<void> => {
+export const publishBook = async (bookId: number, _defaultCategoryId?: number): Promise<void> => {
   await initDatabase();
   const db = getDatabase();
 
-  // 1. Get or create "Expense Books" category
-  let expenseBooksCatId = defaultCategoryId;
-  if (!expenseBooksCatId) {
-    const cat = await db.getFirstAsync<{ id: number }>(
-      `SELECT id FROM categories WHERE name = 'Expense Books' LIMIT 1`
-    );
-    if (cat) {
-      expenseBooksCatId = cat.id;
-    } else {
-      const catResult = await db.runAsync(
-        `INSERT INTO categories (name, sort_order) VALUES ('Expense Books', 999)`
-      );
-      expenseBooksCatId = catResult.lastInsertRowId;
-    }
-  }
-
-  // 2. Get book info
+  // 1. Get book info
   const book = await getBookById(bookId);
   if (!book) throw new Error('Book not found');
 
-  // 3. Get all unpublished expense items
+  // 2. Get all unpublished expense items
   const items = await db.getAllAsync<BookItem>(
     `SELECT * FROM expense_book_items WHERE book_id = ? AND type = 'expense' AND is_published = 0`,
     [bookId]
@@ -441,13 +424,13 @@ export const publishBook = async (bookId: number, defaultCategoryId?: number): P
 
   if (items.length === 0) throw new Error('No unpublished expense items to publish');
 
-  // 4. Validate all items have account_id
+  // 3. Validate all items have account_id
   const missingAccount = items.filter(i => !i.account_id);
   if (missingAccount.length > 0) {
     throw new Error(`${missingAccount.length} items have no account selected. Please assign accounts first.`);
   }
 
-  // 5. Atomic: insert transactions + update balances
+  // 4. Atomic: insert transactions + update balances
   await db.withTransactionAsync(async () => {
     for (const item of items) {
       const categoryName = item.section_name || 'General';
@@ -457,8 +440,8 @@ export const publishBook = async (bookId: number, defaultCategoryId?: number): P
       // Insert transaction
       const txResult = await db.runAsync(
         `INSERT INTO transactions
-           (amount, category, subcategory, account_id, date, description, created_at, source, expense_book_id)
-         VALUES (?, ?, ?, ?, ?, ?, ?, 'expense_book', ?)`,
+           (amount, category, subcategory, account_id, date, description, created_at, source, type, expense_book_id)
+         VALUES (?, ?, ?, ?, ?, ?, ?, 'expense_book', ?, ?)`,
         [
           item.amount,
           categoryName,
@@ -467,6 +450,7 @@ export const publishBook = async (bookId: number, defaultCategoryId?: number): P
           dateISO,
           description,
           Date.now(),
+          item.type || 'expense',
           bookId,
         ]
       );

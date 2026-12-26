@@ -42,20 +42,31 @@ function extractDate(text) {
     return { date: today.toISOString(), matched: todayMatch[0] };
   }
 
-  // DD/MM or D/M format
+  // DD/MM or D/M format (validate calendar date to prevent month-end overflow)
   const dmMatch = text.match(/\b(\d{1,2})\/(\d{1,2})\b/);
   if (dmMatch) {
-    const d = new Date(today);
-    d.setMonth(parseInt(dmMatch[2]) - 1);
-    d.setDate(parseInt(dmMatch[1]));
-    return { date: d.toISOString(), matched: dmMatch[0] };
+    const day = parseInt(dmMatch[1], 10);
+    const month = parseInt(dmMatch[2], 10);
+    if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
+      const d = new Date(today.getFullYear(), month - 1, day, 12, 0, 0, 0);
+      if (d.getMonth() === month - 1 && d.getDate() === day) {
+        return { date: d.toISOString(), matched: dmMatch[0] };
+      }
+    }
   }
 
-  // YYYY-MM-DD
+  // YYYY-MM-DD (validate calendar date to prevent month-end overflow)
   const isoMatch = text.match(/\b(\d{4})-(\d{2})-(\d{2})\b/);
   if (isoMatch) {
-    const d = new Date(isoMatch[0] + 'T12:00:00.000Z');
-    return { date: d.toISOString(), matched: isoMatch[0] };
+    const year = parseInt(isoMatch[1], 10);
+    const month = parseInt(isoMatch[2], 10);
+    const day = parseInt(isoMatch[3], 10);
+    if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
+      const d = new Date(Date.UTC(year, month - 1, day, 12, 0, 0, 0));
+      if (d.getUTCFullYear() === year && d.getUTCMonth() === month - 1 && d.getUTCDate() === day) {
+        return { date: d.toISOString(), matched: isoMatch[0] };
+      }
+    }
   }
 
   // No date found
@@ -109,14 +120,15 @@ function parseMessage(rawText) {
     text = text.replace(dateStr, '').replace(/\s+/g, ' ').trim();
   }
 
-  // ── STEP 3 — Detect slash separator ────────────────────────────────────────
-  // Any remaining slash after date removal is the category/subcategory slash.
-  // The DD/MM date token was already stripped in STEP 2 above, so this is safe.
+  // ── STEP 3 — Detect leading category/subcategory slash separator ───────────
+  // Only split on '/' if it appears in the leading token (before first whitespace),
+  // preserving slashes inside trailing notes (e.g. "food 150 tea/coffee").
+  const firstSpaceIdx = text.search(/\s/);
   const slashIndex = text.indexOf('/');
-  const hasSlash = slashIndex !== -1;
+  const hasSlash = slashIndex !== -1 && (firstSpaceIdx === -1 || slashIndex < firstSpaceIdx);
 
   let categoryPart   = null;  // text before '/'
-  let restAfterSlash = text;  // text starting from after '/' (or full text if no slash)
+  let restAfterSlash = text;  // text starting from after '/' (or full text if no leading slash)
 
   if (hasSlash) {
     categoryPart   = text.substring(0, slashIndex).trim();
@@ -144,13 +156,12 @@ function parseMessage(rawText) {
   result.amount = amountValue;
 
   // Split restAfterSlash around the amount
-  const amountPos   = restAfterSlash.indexOf(amountMatch[0]);
-  const beforeAmount = restAfterSlash.substring(0, amountPos).trim();          // subcategory token (slash format) OR category token (old format)
-  const afterAmount  = restAfterSlash.substring(amountPos + amountMatch[0].length).trim(); // account + note
+  const amountPos    = restAfterSlash.indexOf(amountMatch[0]);
+  const beforeAmount = restAfterSlash.substring(0, amountPos).trim();
+  const afterAmount  = restAfterSlash.substring(amountPos + amountMatch[0].length).trim();
 
   // ── STEP 5 — Resolve category and subcategory ────────────────────────────
   if (hasSlash) {
-    // NEW FORMAT: categoryPart/[beforeAmount] amount [afterAmount]
     result.category = matchCategory(categoryPart);
 
     if (result.category === 'Others' && categoryPart) {
@@ -165,11 +176,7 @@ function parseMessage(rawText) {
         );
       }
     }
-    // If nothing between '/' and the amount → subcategory stays null, no warning needed
-
   } else {
-    // OLD FORMAT: [beforeAmount] amount [afterAmount]
-    // beforeAmount is the entire category token; no subcategory
     result.category = matchCategory(beforeAmount);
     result.subcategory = null;
   }
@@ -179,16 +186,14 @@ function parseMessage(rawText) {
   const firstWord = words[0] ? words[0].toLowerCase() : '';
 
   if (ACCOUNT_ALIASES[firstWord]) {
-    result.account = ACCOUNT_ALIASES[firstWord];       // e.g. 'HDFC'
+    result.account = ACCOUNT_ALIASES[firstWord];
     result.note    = words.slice(1).join(' ') || null;
   } else {
-    result.account = null;                             // app will use its default account
+    result.account = null;
     result.note    = afterAmount || null;
   }
 
   // ── STEP 7 — Income override ─────────────────────────────────────────────
-  // Income transactions: category is always 'Income'; no subcategory.
-  // Account and note resolution (done above) still applies.
   if (result.type === 'income') {
     result.category    = 'Income';
     result.subcategory = null;

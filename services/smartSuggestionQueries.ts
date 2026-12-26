@@ -17,8 +17,9 @@ export async function getRecentTransactions(limit = 5): Promise<RecentTx[]> {
     const rows = await db.getAllAsync<RecentTx>(
       `SELECT t.id, t.amount, t.category, t.subcategory, t.account_id, t.description, a.name as account_name
        FROM transactions t
-       LEFT JOIN accounts a ON t.account_id = a.id
+       INNER JOIN accounts a ON t.account_id = a.id
        WHERE t.category NOT IN ('Income', 'Transfer', 'Debt/Credit')
+         AND COALESCE(a.is_system, 0) = 0
        ORDER BY t.created_at DESC
        LIMIT ?`,
       [limit]

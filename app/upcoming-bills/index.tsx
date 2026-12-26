@@ -10,6 +10,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { Colors, Typography, Layout } from '../../constants/Theme';
+import { useTheme } from '../../context/ThemeContext';
 import { formatCurrency } from '../../utils/currency';
 import { getDatabase } from '../../services/database';
 import { 
@@ -27,6 +28,7 @@ export default function UpcomingBillsIndex() {
 function UpcomingBillsContent() {
   const router = useRouter();
   const { accounts, refreshData } = useApp();
+  const { colors, radius, isDark } = useTheme();
 
   const [bills, setBills] = useState<(UpcomingBill & { account_name?: string })[]>([]);
   const [loading, setLoading] = useState(true);
@@ -56,7 +58,7 @@ function UpcomingBillsContent() {
       // Resolve account names
       const db = getDatabase();
       const userAccounts = await db.getAllAsync<{ id: number; name: string }>(
-        'SELECT id, name FROM accounts'
+        "SELECT id, name FROM accounts WHERE COALESCE(is_system, 0) = 0"
       );
       const accountMap = new Map(userAccounts.map(a => [a.id, a.name]));
 
@@ -129,7 +131,7 @@ function UpcomingBillsContent() {
 
     try {
       setActionLoadingId(snoozeBillId);
-      const dateStr = date.toISOString().split('T')[0];
+      const dateStr = format(date, 'yyyy-MM-dd');
       await snoozeUpcomingBill(snoozeBillId, dateStr);
       await loadData();
     } catch (e) {
@@ -190,49 +192,49 @@ function UpcomingBillsContent() {
   };
 
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
+    <SafeAreaView style={[styles.container, { backgroundColor: colors.gray[50] }]} edges={['top']}>
       {/* Header */}
-      <View style={styles.header}>
+      <View style={[styles.header, { backgroundColor: colors.white, borderBottomColor: colors.gray[100] }]}>
         <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
-          <ArrowLeft size={24} color={Colors.gray[800]} />
+          <ArrowLeft size={24} color={colors.gray[800]} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Upcoming Bills</Text>
+        <Text style={[styles.headerTitle, { color: colors.gray[900] }]}>Upcoming Bills</Text>
         <TouchableOpacity 
           style={styles.addBtn}
           onPress={() => router.push('/upcoming-bills/add')}
         >
-          <Plus size={24} color={Colors.primary[600]} />
+          <Plus size={24} color={colors.primary[600]} />
         </TouchableOpacity>
       </View>
 
       {/* Metrics Row */}
-      <View style={styles.metricsContainer}>
-        <View style={[styles.metricCard, { backgroundColor: Colors.danger[50] }]}>
-          <Text style={[styles.metricLabel, { color: Colors.danger[600] }]}>Overdue</Text>
-          <Text style={[styles.metricValue, { color: Colors.danger[700] }]}>{formatCurrency(stats.overdueTotal)}</Text>
-          <Text style={[styles.metricSub, { color: Colors.danger[500] }]}>{stats.overdueCount} bills</Text>
+      <View style={[styles.metricsContainer, { backgroundColor: colors.white }]}>
+        <View style={[styles.metricCard, { backgroundColor: isDark ? `${colors.danger[500]}1A` : Colors.danger[50], borderRadius: radius.lg }]}>
+          <Text style={[styles.metricLabel, { color: isDark ? colors.danger[400] : Colors.danger[600] }]}>Overdue</Text>
+          <Text style={[styles.metricValue, { color: isDark ? colors.danger[300] : Colors.danger[700] }]}>{formatCurrency(stats.overdueTotal)}</Text>
+          <Text style={[styles.metricSub, { color: isDark ? colors.danger[400] : Colors.danger[500] }]}>{stats.overdueCount} bills</Text>
         </View>
-        <View style={[styles.metricCard, { backgroundColor: Colors.warning[50] }]}>
-          <Text style={[styles.metricLabel, { color: Colors.warning[600] }]}>Pending</Text>
-          <Text style={[styles.metricValue, { color: Colors.warning[700] }]}>{formatCurrency(stats.pendingTotal)}</Text>
-          <Text style={[styles.metricSub, { color: Colors.warning[500] }]}>{stats.pendingCount} bills</Text>
+        <View style={[styles.metricCard, { backgroundColor: isDark ? `${colors.warning[500]}1A` : Colors.warning[50], borderRadius: radius.lg }]}>
+          <Text style={[styles.metricLabel, { color: isDark ? colors.warning[400] : Colors.warning[600] }]}>Pending</Text>
+          <Text style={[styles.metricValue, { color: isDark ? colors.warning[300] : Colors.warning[700] }]}>{formatCurrency(stats.pendingTotal)}</Text>
+          <Text style={[styles.metricSub, { color: isDark ? colors.warning[400] : Colors.warning[500] }]}>{stats.pendingCount} bills</Text>
         </View>
-        <View style={[styles.metricCard, { backgroundColor: Colors.success[50] }]}>
-          <Text style={[styles.metricLabel, { color: Colors.success[600] }]}>Paid</Text>
-          <Text style={[styles.metricValue, { color: Colors.success[700] }]}>{formatCurrency(stats.paidTotal)}</Text>
-          <Text style={[styles.metricSub, { color: Colors.success[500] }]}>{stats.paidCount} bills</Text>
+        <View style={[styles.metricCard, { backgroundColor: isDark ? `${colors.success[500]}1A` : Colors.success[50], borderRadius: radius.lg }]}>
+          <Text style={[styles.metricLabel, { color: isDark ? colors.success[400] : Colors.success[600] }]}>Paid</Text>
+          <Text style={[styles.metricValue, { color: isDark ? colors.success[300] : Colors.success[700] }]}>{formatCurrency(stats.paidTotal)}</Text>
+          <Text style={[styles.metricSub, { color: isDark ? colors.success[400] : Colors.success[500] }]}>{stats.paidCount} bills</Text>
         </View>
       </View>
 
       {/* Segmented Filter Tab */}
-      <View style={styles.tabBar}>
+      <View style={[styles.tabBar, { backgroundColor: colors.white, borderBottomColor: colors.gray[100] }]}>
         {(['pending', 'overdue', 'paid', 'all'] as const).map((tab) => (
           <TouchableOpacity
             key={tab}
-            style={[styles.tabItem, activeTab === tab && styles.activeTabItem]}
+            style={[styles.tabItem, activeTab === tab && { backgroundColor: isDark ? `${colors.primary[500]}22` : Colors.primary[50] }]}
             onPress={() => setActiveTab(tab)}
           >
-            <Text style={[styles.tabText, activeTab === tab && styles.activeTabText]}>
+            <Text style={[styles.tabText, { color: colors.gray[500] }, activeTab === tab && { color: colors.primary[600] }]}>
               {tab.toUpperCase()}
             </Text>
           </TouchableOpacity>
@@ -242,16 +244,16 @@ function UpcomingBillsContent() {
       {/* Bills Scroll List */}
       {loading ? (
         <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color={Colors.primary[500]} />
+          <ActivityIndicator size="large" color={colors.primary[500]} />
         </View>
       ) : filteredBills.length === 0 ? (
         <ScrollView
           contentContainerStyle={styles.emptyContainer}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={Colors.primary[500]} />}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={colors.primary[500]} />}
         >
-          <Calendar size={60} color={Colors.gray[300]} style={{ marginBottom: 16 }} />
-          <Text style={styles.emptyTitle}>No bills found</Text>
-          <Text style={styles.emptyText}>
+          <Calendar size={60} color={colors.gray[300]} style={{ marginBottom: 16 }} />
+          <Text style={[styles.emptyTitle, { color: colors.gray[900] }]}>No bills found</Text>
+          <Text style={[styles.emptyText, { color: colors.gray[500] }]}>
             {activeTab === 'pending' ? 'All your bills are paid or snooze-adjusted.' : 
              activeTab === 'overdue' ? 'No overdue bills. Great job staying on track!' :
              activeTab === 'paid' ? 'No paid bills found for this period.' :
@@ -259,7 +261,7 @@ function UpcomingBillsContent() {
           </Text>
           {activeTab !== 'paid' && (
             <TouchableOpacity 
-              style={styles.emptyAddBtn}
+              style={[styles.emptyAddBtn, { backgroundColor: colors.primary[600], borderRadius: radius.md }]}
               onPress={() => router.push('/upcoming-bills/add')}
             >
               <Text style={styles.emptyAddBtnText}>+ Add Bill Now</Text>
@@ -270,36 +272,36 @@ function UpcomingBillsContent() {
         <ScrollView
           style={{ flex: 1 }}
           contentContainerStyle={{ paddingBottom: 40 }}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={Colors.primary[500]} />}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={colors.primary[500]} />}
         >
           {filteredBills.map((bill) => {
             const dueDate = parseISO(bill.due_date);
             const daysLeft = differenceInDays(dueDate, new Date());
 
             let statusLabel = `${daysLeft} days left`;
-            let statusColor = Colors.success[500];
-            let statusBg = Colors.success[50];
+            let statusColor = isDark ? colors.success[400] : Colors.success[500];
+            let statusBg = isDark ? `${colors.success[500]}22` : Colors.success[50];
 
             if (bill.status === 'paid') {
               statusLabel = 'Paid';
-              statusColor = Colors.success[600];
-              statusBg = Colors.success[50];
+              statusColor = isDark ? colors.success[400] : Colors.success[600];
+              statusBg = isDark ? `${colors.success[500]}22` : Colors.success[50];
             } else if (bill.status === 'overdue' || daysLeft < 0) {
               statusLabel = 'Overdue';
-              statusColor = Colors.danger[500];
-              statusBg = Colors.danger[50];
+              statusColor = isDark ? colors.danger[400] : Colors.danger[500];
+              statusBg = isDark ? `${colors.danger[500]}22` : Colors.danger[50];
             } else if (daysLeft === 0) {
               statusLabel = 'Due Today';
-              statusColor = Colors.warning[500];
-              statusBg = Colors.warning[50];
+              statusColor = isDark ? colors.warning[400] : Colors.warning[500];
+              statusBg = isDark ? `${colors.warning[500]}22` : Colors.warning[50];
             } else if (daysLeft === 1) {
               statusLabel = 'Tomorrow';
-              statusColor = Colors.warning[400];
-              statusBg = Colors.warning[50];
+              statusColor = isDark ? colors.warning[400] : Colors.warning[400];
+              statusBg = isDark ? `${colors.warning[500]}22` : Colors.warning[50];
             } else if (bill.status === 'snoozed') {
               statusLabel = 'Snoozed';
-              statusColor = Colors.gray[500];
-              statusBg = Colors.gray[100];
+              statusColor = colors.gray[500];
+              statusBg = colors.gray[100];
             }
 
             const isActionLoading = actionLoadingId === bill.id;
@@ -310,29 +312,29 @@ function UpcomingBillsContent() {
                 onEdit={() => handleEditBill(bill)}
                 onDelete={() => handleDeleteBill(bill)}
               >
-                <View style={styles.billRow}>
+                <View style={[styles.billRow, { backgroundColor: colors.white, borderColor: colors.gray[100], borderRadius: radius.lg }]}>
                   {/* Left Column: Icon */}
-                  <View style={styles.billIconContainer}>
+                  <View style={[styles.billIconContainer, { backgroundColor: colors.gray[50] }]}>
                     <Text style={{ fontSize: 20 }}>{bill.icon || '📄'}</Text>
                   </View>
 
                   {/* Middle Column: Details */}
                   <View style={{ flex: 1, marginRight: 12 }}>
-                    <Text style={styles.billNameText}>{bill.name}</Text>
-                    <Text style={styles.billMetaText}>
+                    <Text style={[styles.billNameText, { color: colors.gray[900] }]}>{bill.name}</Text>
+                    <Text style={[styles.billMetaText, { color: colors.gray[500] }]}>
                       {bill.category} {bill.recurrence !== 'once' && `• ${bill.recurrence}`}
                     </Text>
-                    <Text style={styles.billDueDateText}>
+                    <Text style={[styles.billDueDateText, { color: colors.gray[600] }]}>
                       Due: {format(dueDate, 'MMM dd, yyyy')}
                     </Text>
                     {bill.account_name && (
-                      <Text style={styles.billAccountText}>Pay from: {bill.account_name}</Text>
+                      <Text style={[styles.billAccountText, { color: colors.gray[400] }]}>Pay from: {bill.account_name}</Text>
                     )}
                   </View>
 
                   {/* Right Column: Amount & Action */}
                   <View style={{ alignItems: 'flex-end', justifyContent: 'center' }}>
-                    <Text style={styles.billAmountText}>{formatCurrency(bill.amount)}</Text>
+                    <Text style={[styles.billAmountText, { color: colors.gray[900] }]}>{formatCurrency(bill.amount)}</Text>
                     <View style={[styles.statusBadge, { backgroundColor: statusBg, marginTop: 6 }]}>
                       <Text style={[styles.statusBadgeText, { color: statusColor }]}>{statusLabel}</Text>
                     </View>
@@ -341,21 +343,21 @@ function UpcomingBillsContent() {
                     {bill.status !== 'paid' && (
                       <View style={styles.rowActions}>
                         <TouchableOpacity
-                          style={styles.rowActionBtn}
+                          style={[styles.rowActionBtn, { backgroundColor: colors.gray[100] }]}
                           onPress={() => handleSnoozePress(bill)}
                           disabled={isActionLoading}
                         >
-                          <Clock size={16} color={Colors.gray[500]} />
+                          <Clock size={16} color={colors.gray[500]} />
                         </TouchableOpacity>
                         <TouchableOpacity
-                          style={[styles.rowActionBtn, { backgroundColor: Colors.primary[50] }]}
+                          style={[styles.rowActionBtn, { backgroundColor: isDark ? `${colors.primary[500]}22` : Colors.primary[50] }]}
                           onPress={() => handleMarkPaid(bill)}
                           disabled={isActionLoading}
                         >
                           {isActionLoading ? (
-                            <ActivityIndicator size="small" color={Colors.primary[600]} style={{ transform: [{ scale: 0.8 }] }} />
+                            <ActivityIndicator size="small" color={colors.primary[600]} style={{ transform: [{ scale: 0.8 }] }} />
                           ) : (
-                            <CheckCircle2 size={16} color={Colors.primary[600]} />
+                            <CheckCircle2 size={16} color={colors.primary[600]} />
                           )}
                         </TouchableOpacity>
                       </View>

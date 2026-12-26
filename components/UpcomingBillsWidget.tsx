@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState, useCallback, useRef } from 'react';
 import {
   View, Text, StyleSheet, TouchableOpacity, ScrollView,
   Modal, ActivityIndicator, Pressable,
@@ -6,10 +6,12 @@ import {
 import { useRouter } from 'expo-router';
 import { CreditCard, Clock, CheckCircle2, X, Wallet, ChevronRight } from 'lucide-react-native';
 import { Colors, Layout, Typography } from '../constants/Theme';
+import { useTheme } from '../context/ThemeContext';
 import { getBillsDueInDays, markBillPaid, UpcomingBill } from '../services/upcomingBills';
 import { useApp } from '../context/AppContext';
 import { formatCurrency } from '../utils/currency';
-import { format, differenceInDays, parseISO } from 'date-fns';
+import { parseDate } from '../utils/dateUtils';
+import { format, differenceInCalendarDays, startOfDay } from 'date-fns';
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // INLINE TOAST / STATUS BANNER
@@ -34,6 +36,7 @@ interface AccountPickerSheetProps {
 }
 
 const AccountPickerSheet = ({ visible, bill, accounts, onSelect, onClose, isLoading }: AccountPickerSheetProps) => {
+  const { colors, isDark } = useTheme();
   if (!visible || !bill) return null;
 
   return (
@@ -44,26 +47,26 @@ const AccountPickerSheet = ({ visible, bill, accounts, onSelect, onClose, isLoad
       onRequestClose={onClose}
     >
       <Pressable style={sheetStyles.overlay} onPress={onClose}>
-        <Pressable style={sheetStyles.sheet} onPress={() => {}}>
+        <Pressable style={[sheetStyles.sheet, { backgroundColor: colors.white }]} onPress={() => {}}>
           {/* Handle */}
-          <View style={sheetStyles.handle} />
+          <View style={[sheetStyles.handle, { backgroundColor: colors.gray[300] }]} />
 
           {/* Header */}
           <View style={sheetStyles.header}>
             <View>
-              <Text style={sheetStyles.title}>Pay from which account?</Text>
-              <Text style={sheetStyles.subtitle} numberOfLines={1}>
+              <Text style={[sheetStyles.title, { color: colors.gray[900] }]}>Pay from which account?</Text>
+              <Text style={[sheetStyles.subtitle, { color: colors.gray[500] }]} numberOfLines={1}>
                 {bill.name} — {formatCurrency(bill.amount)}
               </Text>
             </View>
-            <TouchableOpacity onPress={onClose} hitSlop={12} style={sheetStyles.closeBtn}>
-              <X size={20} color={Colors.gray[500]} />
+            <TouchableOpacity onPress={onClose} hitSlop={12} style={[sheetStyles.closeBtn, { backgroundColor: colors.gray[100] }]}>
+              <X size={20} color={colors.gray[500]} />
             </TouchableOpacity>
           </View>
 
           {/* Bill amount pill */}
-          <View style={sheetStyles.amountPill}>
-            <Text style={sheetStyles.amountPillText}>Amount to deduct: {formatCurrency(bill.amount)}</Text>
+          <View style={[sheetStyles.amountPill, { backgroundColor: isDark ? `${colors.primary[500]}22` : '#EFF6FF' }]}>
+            <Text style={[sheetStyles.amountPillText, { color: isDark ? colors.primary[300] : colors.primary[700] }]}>Amount to deduct: {formatCurrency(bill.amount)}</Text>
           </View>
 
           {/* Account list */}
@@ -76,28 +79,28 @@ const AccountPickerSheet = ({ visible, bill, accounts, onSelect, onClose, isLoad
                   key={account.id}
                   style={[
                     sheetStyles.accountRow,
-                    !isLast && sheetStyles.accountRowBorder,
+                    !isLast && [sheetStyles.accountRowBorder, { borderBottomColor: colors.gray[100] }],
                     insufficientFunds && sheetStyles.accountRowDim,
                   ]}
                   onPress={() => !isLoading && onSelect(account.id)}
                   disabled={isLoading}
                   activeOpacity={0.7}
                 >
-                  <View style={[sheetStyles.accountIcon, { backgroundColor: insufficientFunds ? Colors.gray[100] : '#EFF6FF' }]}>
-                    <Wallet size={18} color={insufficientFunds ? Colors.gray[400] : Colors.primary[600]} />
+                  <View style={[sheetStyles.accountIcon, { backgroundColor: insufficientFunds ? colors.gray[100] : (isDark ? `${colors.primary[500]}22` : '#EFF6FF') }]}>
+                    <Wallet size={18} color={insufficientFunds ? colors.gray[400] : colors.primary[600]} />
                   </View>
                   <View style={{ flex: 1 }}>
-                    <Text style={[sheetStyles.accountName, insufficientFunds && { color: Colors.gray[400] }]}>
+                    <Text style={[sheetStyles.accountName, { color: colors.gray[900] }, insufficientFunds && { color: colors.gray[400] }]}>
                       {account.name}
                     </Text>
-                    <Text style={[sheetStyles.accountBalance, insufficientFunds && { color: Colors.danger[400] }]}>
+                    <Text style={[sheetStyles.accountBalance, { color: colors.gray[500] }, insufficientFunds && { color: colors.danger[400] }]}>
                       {insufficientFunds ? 'Insufficient funds · ' : ''}{formatCurrency(account.balance)}
                     </Text>
                   </View>
                   {isLoading ? (
-                    <ActivityIndicator size="small" color={Colors.primary[500]} />
+                    <ActivityIndicator size="small" color={colors.primary[500]} />
                   ) : (
-                    <ChevronRight size={16} color={insufficientFunds ? Colors.gray[300] : Colors.gray[400]} />
+                    <ChevronRight size={16} color={insufficientFunds ? colors.gray[300] : colors.gray[400]} />
                   )}
                 </TouchableOpacity>
               );
@@ -106,7 +109,7 @@ const AccountPickerSheet = ({ visible, bill, accounts, onSelect, onClose, isLoad
 
           {accounts.length === 0 && (
             <View style={sheetStyles.noAccountsState}>
-              <Text style={sheetStyles.noAccountsText}>No accounts found. Please add an account first.</Text>
+              <Text style={[sheetStyles.noAccountsText, { color: colors.gray[500] }]}>No accounts found. Please add an account first.</Text>
             </View>
           )}
         </Pressable>
@@ -121,16 +124,25 @@ const AccountPickerSheet = ({ visible, bill, accounts, onSelect, onClose, isLoad
 export const UpcomingBillsWidget = ({ hideBalance = false }: { hideBalance?: boolean }) => {
   const router = useRouter();
   const { accounts, refreshData } = useApp();
+  const { colors, radius } = useTheme();
 
   const [bills, setBills] = useState<UpcomingBill[]>([]);
   const [loading, setLoading] = useState(false);
   const [selectedBill, setSelectedBill] = useState<UpcomingBill | null>(null);
   const [isMarkingPaid, setIsMarkingPaid] = useState(false);
   const [toast, setToast] = useState<ToastState>({ visible: false, message: '', type: 'success' });
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    };
+  }, []);
 
   const showToast = useCallback((message: string, type: 'success' | 'error') => {
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     setToast({ visible: true, message, type });
-    setTimeout(() => setToast(t => ({ ...t, visible: false })), 3000);
+    toastTimerRef.current = setTimeout(() => setToast(t => ({ ...t, visible: false })), 3000);
   }, []);
 
   const loadBills = useCallback(async () => {
@@ -204,17 +216,17 @@ export const UpcomingBillsWidget = ({ hideBalance = false }: { hideBalance?: boo
 
       {loading && bills.length === 0 ? (
         <View style={styles.loadingContainer}>
-          <ActivityIndicator size="small" color={Colors.primary[500]} />
+          <ActivityIndicator size="small" color={colors.primary[500]} />
         </View>
       ) : bills.length === 0 ? (
-        <View style={styles.emptyCard}>
-          <CreditCard size={28} color={Colors.gray[300]} style={{ marginBottom: 8 }} />
-          <Text style={styles.emptyText}>No bills due in the next 30 days</Text>
+        <View style={[styles.emptyCard, { backgroundColor: colors.white, borderColor: colors.gray[100], borderRadius: radius.xl }]}>
+          <CreditCard size={28} color={colors.gray[300]} style={{ marginBottom: 8 }} />
+          <Text style={[styles.emptyText, { color: colors.gray[500] }]}>No bills due in the next 30 days</Text>
           <TouchableOpacity
             style={styles.addBillLink}
             onPress={() => router.push('/upcoming-bills/add')}
           >
-            <Text style={styles.addBillLinkText}>+ Add a Bill</Text>
+            <Text style={[styles.addBillLinkText, { color: colors.primary[600] }]}>+ Add a Bill</Text>
           </TouchableOpacity>
         </View>
       ) : (
@@ -224,10 +236,10 @@ export const UpcomingBillsWidget = ({ hideBalance = false }: { hideBalance?: boo
           contentContainerStyle={styles.scrollContent}
         >
           {bills.map((bill) => {
-            const dueDate = parseISO(bill.due_date);
-            const daysLeft = differenceInDays(dueDate, new Date());
+            const dueDate = parseDate(bill.due_date) ?? new Date();
+            const daysLeft = differenceInCalendarDays(dueDate, startOfDay(new Date()));
 
-            let statusColor = Colors.success[600];
+            let statusColor = colors.success[600];
             let statusBg = '#DCFCE7';
             let statusText = `${daysLeft}d left`;
 
@@ -251,7 +263,7 @@ export const UpcomingBillsWidget = ({ hideBalance = false }: { hideBalance?: boo
             const isProcessing = isMarkingPaid && selectedBill?.id === bill.id;
 
             return (
-              <View key={bill.id} style={styles.card}>
+              <View key={bill.id} style={[styles.card, { backgroundColor: colors.white, borderColor: colors.gray[100], borderRadius: radius.xl }]}>
                 <View style={styles.cardTopRow}>
                   <View style={[styles.statusBadge, { backgroundColor: statusBg }]}>
                     <Text style={[styles.statusText, { color: statusColor }]}>
@@ -260,36 +272,36 @@ export const UpcomingBillsWidget = ({ hideBalance = false }: { hideBalance?: boo
                   </View>
 
                   <TouchableOpacity
-                    style={[styles.payBtn, isProcessing && { opacity: 0.6 }]}
+                    style={[styles.payBtn, { backgroundColor: colors.primary[600] }, isProcessing && { opacity: 0.6 }]}
                     disabled={isProcessing}
                     onPress={() => handleMarkPaidPress(bill)}
                     hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                   >
                     {isProcessing ? (
-                      <ActivityIndicator size="small" color={Colors.white} style={{ transform: [{ scale: 0.7 }] }} />
+                      <ActivityIndicator size="small" color="#FFFFFF" style={{ transform: [{ scale: 0.7 }] }} />
                     ) : (
-                      <CheckCircle2 size={13} color={Colors.white} />
+                      <CheckCircle2 size={13} color="#FFFFFF" />
                     )}
                   </TouchableOpacity>
                 </View>
 
                 <View style={styles.cardHeader}>
-                  <View style={styles.iconContainer}>
+                  <View style={[styles.iconContainer, { backgroundColor: colors.gray[50] }]}>
                     <Text style={{ fontSize: 16 }}>{bill.icon || '📄'}</Text>
                   </View>
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.billName} numberOfLines={1}>
+                    <Text style={[styles.billName, { color: colors.gray[900] }]} numberOfLines={1}>
                       {bill.name}
                     </Text>
-                    <Text style={styles.dueDateText}>Due {format(dueDate, 'dd MMM')}</Text>
+                    <Text style={[styles.dueDateText, { color: colors.gray[400] }]}>Due {format(dueDate, 'dd MMM')}</Text>
                   </View>
                 </View>
 
-                <View style={styles.footer}>
-                  <Text style={styles.amountText}>
+                <View style={[styles.footer, { borderTopColor: colors.gray[100] }]}>
+                  <Text style={[styles.amountText, { color: colors.gray[900] }]}>
                     {hideBalance ? '••••' : formatCurrency(bill.amount)}
                   </Text>
-                  <Clock size={12} color={Colors.gray[400]} style={{ marginLeft: 'auto' }} />
+                  <Clock size={12} color={colors.gray[400]} style={{ marginLeft: 'auto' }} />
                 </View>
               </View>
             );

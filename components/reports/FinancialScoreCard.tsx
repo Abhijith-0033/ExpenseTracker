@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { View, Text, StyleSheet, Animated } from 'react-native';
 import { Colors, Typography, Layout } from '../../constants/Theme';
+import { useTheme } from '../../context/ThemeContext';
 
 interface FinancialScoreCardProps {
   score: number; // 0-100
@@ -8,6 +9,7 @@ interface FinancialScoreCardProps {
 }
 
 export function FinancialScoreCard({ score, label = 'Financial Health Score' }: FinancialScoreCardProps) {
+  const { colors } = useTheme();
   const countAnim = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
@@ -36,14 +38,14 @@ export function FinancialScoreCard({ score, label = 'Financial Health Score' }: 
 
   return (
     <View style={styles.container}>
-      <View style={[styles.circle, { borderColor: color }]}>
+      <View style={[styles.circle, { borderColor: color, backgroundColor: colors.gray[50] }]}>
         <Text style={[styles.score, { color }]}>
           {Math.round(score)}
         </Text>
-        <Text style={[styles.outOf, { color: Colors.gray[500] }]}>/100</Text>
+        <Text style={[styles.outOf, { color: colors.gray[500] }]}>/100</Text>
         <Text style={[styles.levelLabel, { color }]}>{getScoreLabel(score)}</Text>
       </View>
-      <Text style={styles.mainLabel}>{label}</Text>
+      <Text style={[styles.mainLabel, { color: colors.gray[600] }]}>{label}</Text>
     </View>
   );
 }

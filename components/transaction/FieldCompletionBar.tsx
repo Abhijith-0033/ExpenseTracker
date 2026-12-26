@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { Colors, Typography } from '../../constants/Theme';
+import { Typography } from '../../constants/Theme';
+import { useTheme } from '../../context/ThemeContext';
 
 export interface FieldCompletionBarProps {
   typeColor: string;
@@ -13,6 +14,7 @@ export const FieldCompletionBar: React.FC<FieldCompletionBarProps> = ({
   filledCount,
   totalRequired,
 }) => {
+  const { colors } = useTheme();
   const isComplete = filledCount >= totalRequired;
 
   return (
@@ -27,7 +29,7 @@ export const FieldCompletionBar: React.FC<FieldCompletionBarProps> = ({
                 styles.dot,
                 isFilled
                   ? { backgroundColor: typeColor, width: 20 }
-                  : styles.emptyDot,
+                  : { backgroundColor: colors.gray[200] },
               ]}
             />
           );
@@ -36,7 +38,7 @@ export const FieldCompletionBar: React.FC<FieldCompletionBarProps> = ({
       <Text
         style={[
           styles.text,
-          isComplete ? { color: typeColor, fontWeight: '700' } : styles.incompleteText,
+          isComplete ? { color: typeColor, fontWeight: '700' } : { color: colors.gray[400] },
         ]}
       >
         {isComplete
@@ -64,14 +66,8 @@ const styles = StyleSheet.create({
     width: 12,
     borderRadius: 2,
   },
-  emptyDot: {
-    backgroundColor: Colors.gray[200],
-  },
   text: {
     fontSize: Typography.size.xs,
     fontFamily: Typography.family.medium,
-  },
-  incompleteText: {
-    color: Colors.gray[400],
   },
 });

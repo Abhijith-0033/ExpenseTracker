@@ -2,15 +2,19 @@ import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert, ActivityIndicator } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { ArrowLeft, Save, DollarSign, Info, Trash2 } from 'lucide-react-native';
-import { Colors, Layout, Typography, SemanticColors } from '../../../constants/Theme';
+import { Layout, Typography, SemanticColors } from '../../../constants/Theme';
+import { useTheme } from '../../../context/ThemeContext';
 import { getChitFundById, updateChitFund, deleteChitFund } from '../../../services/chitfund/chitService';
 import { ChitFund } from '../../../services/chitfund/ChitEngine';
 import { Snackbar } from '../../../components/Snackbar';
 import { FormField } from '../../../components/FormField';
 import { formatCurrency } from '../../../utils/currency';
+import { safeBack } from '../../../utils/navigation';
 
 export default function EditChitFundScreen() {
   const router = useRouter();
+  const { colors, isDark } = useTheme();
+  const styles = createStyles(colors, isDark);
   const { id } = useLocalSearchParams<{ id: string }>();
   const chitFundId = parseInt(id);
   
@@ -121,12 +125,7 @@ export default function EditChitFundScreen() {
         notes: notes.trim() || null,
       });
 
-      setSnackbarMessage('Chit fund updated successfully');
-      setSnackbarVisible(true);
-      
-      setTimeout(() => {
-        router.push('/chit-funds' as any);
-      }, 1500);
+      safeBack(router, '/chit-funds');
       
     } catch (error) {
       console.error('Failed to update chit fund:', error);
@@ -148,12 +147,7 @@ export default function EditChitFundScreen() {
           onPress: async () => {
             try {
               await deleteChitFund(chitFundId);
-              setSnackbarMessage('Chit fund deleted successfully');
-              setSnackbarVisible(true);
-              
-              setTimeout(() => {
-                router.push('/chit-funds' as any);
-              }, 1500);
+              router.replace('/chit-funds' as any);
             } catch (_error) {
               Alert.alert('Error', 'Failed to delete chit fund');
             }
@@ -165,27 +159,27 @@ export default function EditChitFundScreen() {
 
   if (initialLoading) {
     return (
-      <View style={styles.container}>
-        <ActivityIndicator size="large" color={Colors.primary[500]} style={{ marginTop: 100 }} />
+      <View style={[styles.container, { backgroundColor: colors.gray[50] }]}>
+        <ActivityIndicator size="large" color={colors.primary[500]} style={{ marginTop: 100 }} />
       </View>
     );
   }
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { backgroundColor: colors.gray[50] }]}>
       {/* Header */}
-      <View style={styles.header}>
+      <View style={[styles.header, { backgroundColor: colors.white }]}>
         <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
-          <ArrowLeft size={24} color={Colors.gray[900]} />
+          <ArrowLeft size={24} color={colors.gray[900]} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Edit Chit Fund</Text>
+        <Text style={[styles.headerTitle, { color: colors.gray[900] }]}>Edit Chit Fund</Text>
         <View style={styles.headerActions}>
-          <TouchableOpacity onPress={handleDelete} style={styles.deleteBtn}>
-            <Trash2 size={20} color={Colors.danger[600]} />
+          <TouchableOpacity onPress={handleDelete} style={[styles.deleteBtn, { backgroundColor: isDark ? `${colors.danger[500]}22` : colors.danger[100] }]}>
+            <Trash2 size={20} color={colors.danger[600]} />
           </TouchableOpacity>
           <TouchableOpacity 
             onPress={handleSave} 
-            style={[styles.saveBtn, loading && styles.saveBtnDisabled]}
+            style={[styles.saveBtn, { backgroundColor: colors.primary[600] }, loading && { backgroundColor: colors.gray[300] }]}
             disabled={loading}
           >
             {loading ? (
@@ -199,8 +193,8 @@ export default function EditChitFundScreen() {
 
       <ScrollView style={styles.scrollView} showsVerticalScrollIndicator={false}>
         {/* Basic Information */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Basic Information</Text>
+        <View style={[styles.section, { backgroundColor: colors.white }]}>
+          <Text style={[styles.sectionTitle, { color: colors.gray[900] }]}>Basic Information</Text>
           
           <FormField
             label="Chit Fund Name *"
@@ -266,46 +260,46 @@ export default function EditChitFundScreen() {
         </View>
 
         {/* Preview */}
-        <View style={styles.section}>
+        <View style={[styles.section, { backgroundColor: colors.white }]}>
           <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>Preview</Text>
+            <Text style={[styles.sectionTitle, { color: colors.gray[900] }]}>Preview</Text>
             <TouchableOpacity 
               onPress={() => setShowPreview(!showPreview)}
               style={styles.previewToggle}
             >
-              <Info size={20} color={Colors.gray[500]} />
+              <Info size={20} color={colors.gray[500]} />
             </TouchableOpacity>
           </View>
 
           {showPreview && members > 0 && monthlyAmountNum > 0 && duration > 0 && (
-            <View style={styles.previewCard}>
+            <View style={[styles.previewCard, { backgroundColor: isDark ? `${colors.primary[500]}1A` : colors.primary[50], borderColor: colors.primary[200] }]}>
               <View style={styles.previewHeader}>
-                <DollarSign size={16} color={Colors.primary[600]} />
-                <Text style={styles.previewTitle}>Financial Summary</Text>
+                <DollarSign size={16} color={colors.primary[600]} />
+                <Text style={[styles.previewTitle, { color: colors.primary[600] }]}>Financial Summary</Text>
               </View>
               
               <View style={styles.previewRow}>
-                <Text style={styles.previewLabel}>Monthly Pot:</Text>
-                <Text style={styles.previewValue}>{formatCurrency(totalPot)}</Text>
+                <Text style={[styles.previewLabel, { color: colors.gray[600] }]}>Monthly Pot:</Text>
+                <Text style={[styles.previewValue, { color: colors.gray[900] }]}>{formatCurrency(totalPot)}</Text>
               </View>
               
               <View style={styles.previewRow}>
-                <Text style={styles.previewLabel}>Net Pot (after {commission}% commission):</Text>
-                <Text style={styles.previewValue}>{formatCurrency(netPot)}</Text>
+                <Text style={[styles.previewLabel, { color: colors.gray[600] }]}>Net Pot (after {commission}% commission):</Text>
+                <Text style={[styles.previewValue, { color: colors.gray[900] }]}>{formatCurrency(netPot)}</Text>
               </View>
               
               <View style={styles.previewRow}>
-                <Text style={styles.previewLabel}>Total Investment:</Text>
-                <Text style={styles.previewValue}>{formatCurrency(totalInvestment)}</Text>
+                <Text style={[styles.previewLabel, { color: colors.gray[600] }]}>Total Investment:</Text>
+                <Text style={[styles.previewValue, { color: colors.gray[900] }]}>{formatCurrency(totalInvestment)}</Text>
               </View>
               
               <View style={styles.previewRow}>
-                <Text style={styles.previewLabel}>Expected Return (if you win once):</Text>
-                <Text style={styles.previewValue}>{formatCurrency(expectedReturn)}</Text>
+                <Text style={[styles.previewLabel, { color: colors.gray[600] }]}>Expected Return (if you win once):</Text>
+                <Text style={[styles.previewValue, { color: colors.gray[900] }]}>{formatCurrency(expectedReturn)}</Text>
               </View>
               
-              <View style={[styles.previewRow, styles.previewRowTotal]}>
-                <Text style={styles.previewLabel}>Projected ROI:</Text>
+              <View style={[styles.previewRow, styles.previewRowTotal, { borderTopColor: colors.primary[200] }]}>
+                <Text style={[styles.previewLabel, { color: colors.gray[600] }]}>Projected ROI:</Text>
                 <Text style={[
                   styles.previewValue,
                   { color: projectedRoi >= 0 ? SemanticColors.income : SemanticColors.expense }
@@ -317,9 +311,9 @@ export default function EditChitFundScreen() {
           )}
 
           {/* Important Notes */}
-          <View style={styles.infoCard}>
-            <Text style={styles.infoTitle}>Important Notes</Text>
-            <Text style={styles.infoText}>
+          <View style={[styles.infoCard, { backgroundColor: isDark ? `${colors.warning[500]}18` : colors.warning[50], borderColor: colors.warning[200] }]}>
+            <Text style={[styles.infoTitle, { color: colors.warning[700] }]}>Important Notes</Text>
+            <Text style={[styles.infoText, { color: colors.warning[700] }]}>
               • Chit funds involve regular monthly payments{'\n'}
               • Returns depend on when you win the auction{'\n'}
               • Early wins typically yield better ROI{'\n'}
@@ -331,10 +325,10 @@ export default function EditChitFundScreen() {
 
         {/* Status Info */}
         {chitFund && chitFund.status === 'completed' && (
-          <View style={styles.section}>
-            <View style={styles.statusInfo}>
-              <Text style={styles.statusTitle}>Status: Completed</Text>
-              <Text style={styles.statusDescription}>
+          <View style={[styles.section, { backgroundColor: colors.white }]}>
+            <View style={[styles.statusInfo, { backgroundColor: isDark ? `${colors.success[500]}18` : colors.success[50], borderColor: colors.success[200] }]}>
+              <Text style={[styles.statusTitle, { color: colors.success[600] }]}>Status: Completed</Text>
+              <Text style={[styles.statusDescription, { color: colors.success[700] }]}>
                 This chit fund has been completed. You can still edit details but the status remains completed.
               </Text>
             </View>
@@ -354,10 +348,10 @@ export default function EditChitFundScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: Colors.gray[50],
+    backgroundColor: colors.gray[50],
   },
   header: {
     flexDirection: 'row',
@@ -366,7 +360,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingTop: 60,
     paddingBottom: 20,
-    backgroundColor: Colors.white,
+    backgroundColor: colors.white,
   },
   backBtn: {
     padding: 4,
@@ -375,7 +369,7 @@ const styles = StyleSheet.create({
   headerTitle: {
     fontSize: Typography.size.xl,
     fontFamily: Typography.family.bold,
-    color: Colors.gray[900],
+    color: colors.gray[900],
   },
   headerActions: {
     flexDirection: 'row',
@@ -385,18 +379,18 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: Colors.primary[600],
+    backgroundColor: colors.primary[600],
     justifyContent: 'center',
     alignItems: 'center',
   },
   saveBtnDisabled: {
-    backgroundColor: Colors.gray[300],
+    backgroundColor: colors.gray[300],
   },
   deleteBtn: {
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: Colors.danger[100],
+    backgroundColor: isDark ? `${colors.danger[500]}22` : colors.danger[100],
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -405,7 +399,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
   },
   section: {
-    backgroundColor: Colors.white,
+    backgroundColor: colors.white,
     borderRadius: Layout.radius.lg,
     padding: 20,
     marginBottom: 16,
@@ -420,19 +414,19 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontSize: Typography.size.lg,
     fontFamily: Typography.family.bold,
-    color: Colors.gray[900],
+    color: colors.gray[900],
     marginBottom: 16,
   },
   previewToggle: {
     padding: 8,
   },
   previewCard: {
-    backgroundColor: Colors.primary[50],
+    backgroundColor: isDark ? `${colors.primary[500]}1A` : colors.primary[50],
     borderRadius: Layout.radius.lg,
     padding: 16,
     marginBottom: 16,
     borderWidth: 1,
-    borderColor: Colors.primary[200],
+    borderColor: colors.primary[200],
   },
   previewHeader: {
     flexDirection: 'row',
@@ -442,7 +436,7 @@ const styles = StyleSheet.create({
   previewTitle: {
     fontSize: Typography.size.md,
     fontFamily: Typography.family.bold,
-    color: Colors.primary[600],
+    color: colors.primary[600],
     marginLeft: 8,
   },
   previewRow: {
@@ -453,54 +447,54 @@ const styles = StyleSheet.create({
   },
   previewRowTotal: {
     borderTopWidth: 1,
-    borderTopColor: Colors.primary[200],
+    borderTopColor: colors.primary[200],
     paddingTop: 12,
     marginTop: 4,
   },
   previewLabel: {
     fontSize: Typography.size.sm,
-    color: Colors.gray[600],
+    color: colors.gray[600],
     flex: 1,
   },
   previewValue: {
     fontSize: Typography.size.sm,
-    color: Colors.gray[900],
+    color: colors.gray[900],
     fontFamily: Typography.family.bold,
   },
   infoCard: {
-    backgroundColor: Colors.warning[50],
+    backgroundColor: isDark ? `${colors.warning[500]}1A` : colors.warning[50],
     borderRadius: Layout.radius.lg,
     padding: 16,
     borderWidth: 1,
-    borderColor: Colors.warning[200],
+    borderColor: colors.warning[200],
   },
   infoTitle: {
     fontSize: Typography.size.md,
     fontFamily: Typography.family.bold,
-    color: Colors.warning[700],
+    color: colors.warning[700],
     marginBottom: 8,
   },
   infoText: {
     fontSize: Typography.size.sm,
-    color: Colors.warning[700],
+    color: colors.warning[700],
     lineHeight: 20,
   },
   statusInfo: {
-    backgroundColor: Colors.success[50],
+    backgroundColor: isDark ? `${colors.success[500]}1A` : colors.success[50],
     borderRadius: Layout.radius.lg,
     padding: 16,
     borderWidth: 1,
-    borderColor: Colors.success[200],
+    borderColor: colors.success[200],
   },
   statusTitle: {
     fontSize: Typography.size.md,
     fontFamily: Typography.family.bold,
-    color: Colors.success[600],
+    color: colors.success[600],
     marginBottom: 8,
   },
   statusDescription: {
     fontSize: Typography.size.sm,
-    color: Colors.success[700],
+    color: colors.success[700],
     lineHeight: 20,
   },
 });

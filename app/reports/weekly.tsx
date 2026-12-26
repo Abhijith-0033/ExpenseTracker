@@ -10,6 +10,7 @@ import { ArrowLeft } from 'lucide-react-native';
 import { CustomBarChart } from '../../components/reports/CustomBarChart';
 import { format, addDays, subWeeks } from 'date-fns';
 import { Colors, Typography, Layout } from '../../constants/Theme';
+import { useTheme } from '../../context/ThemeContext';
 import {
   fetchPeriodData, computeMetrics, generateInsights,
   PeriodData, ComputedMetrics, Insight, getWeeklyRange, getCategoryColor
@@ -22,11 +23,13 @@ import { CashFlowWaterfall } from '../../components/reports/CashFlowWaterfall';
 import { SpendingRadar } from '../../components/reports/SpendingRadar';
 import { formatCurrency } from '../../utils/currency';
 import { safeDivide } from '../../utils/mathUtils';
+import { parseDate } from '../../utils/dateUtils';
 
 
 export default function ReportsWeeklyScreen() {
+  const { colors, isDark } = useTheme();
   const params = useLocalSearchParams<{ date?: string }>();
-  const initialDate = params.date ? new Date(params.date) : new Date();
+  const initialDate = (params.date ? parseDate(params.date) : null) ?? new Date();
 
   const [periodType, setPeriodType] = useState<PeriodType>('weekly');
   const [currentDate, setCurrentDate] = useState(initialDate);
@@ -71,9 +74,9 @@ export default function ReportsWeeklyScreen() {
 
   if (loading) {
     return (
-      <SafeAreaView style={styles.container} edges={['top']}>
+      <SafeAreaView style={[styles.container, { backgroundColor: colors.gray[50] }]} edges={['top']}>
         <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
-          <ActivityIndicator size="large" color={Colors.primary[500]} />
+          <ActivityIndicator size="large" color={colors.primary[500]} />
         </View>
       </SafeAreaView>
     );
@@ -91,7 +94,7 @@ export default function ReportsWeeklyScreen() {
   const dayLabels = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
   const sevenDayData = dayLabels.map((label, i) => {
     const d = addDays(monday, i);
-    const dateStr = d.toISOString().split('T')[0];
+    const dateStr = format(d, 'yyyy-MM-dd');
     const dayAgg = periodData?.dailyAggregates.find(a => a.date === dateStr);
     return { label, expense: dayAgg?.expense ?? 0, income: dayAgg?.income ?? 0 };
   });
@@ -110,7 +113,7 @@ export default function ReportsWeeklyScreen() {
   const periods = ['Morning', 'Afternoon', 'Evening', 'Night'];
   const heatmapData = periods.flatMap(period => dayLabels.map((day, dIdx) => {
     const d = addDays(monday, dIdx);
-    const dateStr = d.toISOString().split('T')[0];
+    const dateStr = format(d, 'yyyy-MM-dd');
     const txsForDay = periodData?.transactions.filter(t => {
       const txDate = t.date.split('T')[0];
       const hour = new Date(t.created_at).getHours();
@@ -138,14 +141,14 @@ export default function ReportsWeeklyScreen() {
   });
 
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
-      <StatusBar barStyle="dark-content" backgroundColor="transparent" translucent />
+    <SafeAreaView style={[styles.container, { backgroundColor: colors.gray[50] }]} edges={['top']}>
+      <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} backgroundColor="transparent" translucent />
 
       <View style={styles.topNav}>
         <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
-          <ArrowLeft size={22} color={Colors.gray[800]} />
+          <ArrowLeft size={22} color={colors.gray[800]} />
         </TouchableOpacity>
-        <Text style={styles.navTitle}>Weekly Report</Text>
+        <Text style={[styles.navTitle, { color: colors.gray[900] }]}>Weekly Report</Text>
         <View style={{ width: 38 }} />
       </View>
 
@@ -200,9 +203,9 @@ export default function ReportsWeeklyScreen() {
           </View>
           <View style={styles.barLegend}>
             <View style={[styles.legendDot, { backgroundColor: Colors.success[500] }]} />
-            <Text style={styles.legendText}>Income</Text>
+            <Text style={[styles.legendText, { color: colors.gray[500] }]}>Income</Text>
             <View style={[styles.legendDot, { backgroundColor: Colors.danger[500], marginLeft: 12 }]} />
-            <Text style={styles.legendText}>Expense</Text>
+            <Text style={[styles.legendText, { color: colors.gray[500] }]}>Expense</Text>
           </View>
         </ReportCard>
 
@@ -216,11 +219,11 @@ export default function ReportsWeeklyScreen() {
 
             return (
               <View key={cat.name} style={styles.catPerfRow}>
-                <Text style={styles.catPerfName} numberOfLines={1}>{cat.name}</Text>
-                <View style={styles.catPerfBar}>
+                <Text style={[styles.catPerfName, { color: colors.gray[700] }]} numberOfLines={1}>{cat.name}</Text>
+                <View style={[styles.catPerfBar, { backgroundColor: colors.gray[100] }]}>
                   <View style={[styles.catPerfFill, { width: `${widthPct}%`, backgroundColor: getCategoryColor(cat.name) }]} />
                 </View>
-                <Text style={styles.catPerfAmt}>{formatCurrency(Math.round(cat.total))}</Text>
+                <Text style={[styles.catPerfAmt, { color: colors.gray[900] }]}>{formatCurrency(Math.round(cat.total))}</Text>
                 {prevCat && (
                   <Text style={[styles.catPerfChange, { color: change > 0 ? Colors.danger[500] : Colors.success[500] }]} adjustsFontSizeToFit numberOfLines={1}>
                     {change > 0 ? '▲' : '▼'} {Math.abs(change).toFixed(0)}%
@@ -264,15 +267,15 @@ export default function ReportsWeeklyScreen() {
         )}
 
         {/* ── SECTION 8: NEXT WEEK FORECAST ────────  */}
-        <LinearGradient colors={[Colors.primary[500] + '33', Colors.primary[50]]} style={styles.forecastCard} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}>
-          <Text style={styles.forecastTitle}>🔮 Next Week Forecast</Text>
-          <Text style={styles.forecastBody}>
+        <LinearGradient colors={[colors.primary[500] + '33', isDark ? colors.white : Colors.primary[50]]} style={[styles.forecastCard, { borderColor: colors.primary[500] + '40' }]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}>
+          <Text style={[styles.forecastTitle, { color: isDark ? colors.primary[400] : Colors.primary[700] }]}>🔮 Next Week Forecast</Text>
+          <Text style={[styles.forecastBody, { color: colors.gray[700] }]}>
             Based on your spending patterns this week:{'\n\n'}
             📊 Expected Expense: {formatCurrency(Math.round((metrics?.totalExpense ?? 0) * 1.05))}{'\n'}
             📈 Recommended Daily Budget: {formatCurrency(Math.round((metrics?.avgDailyExpense ?? 0) * 0.95))}{'\n\n'}
             {metrics?.topCategory ? `💡 Focus area: ${metrics.topCategory.name}` : ''}
           </Text>
-          <Text style={styles.forecastDisclaimer}>Prediction based on spending history</Text>
+          <Text style={[styles.forecastDisclaimer, { color: colors.gray[400] }]}>Prediction based on spending history</Text>
         </LinearGradient>
 
         <View style={{ height: 100 }} />

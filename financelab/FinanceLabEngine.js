@@ -12,6 +12,7 @@
  */
 
 import { getDatabase, initDatabase } from '../services/database';
+import { getBucketTotals } from '../services/bucketQueries';
 import { getMergedClassifications } from '../satisfaction/categoryClassification';
 import { startOfMonth, endOfMonth, subMonths, format, differenceInMonths } from 'date-fns';
 import { safeDivide, clamp } from '../utils/mathUtils';
@@ -53,11 +54,13 @@ async function fetchMonthlyIncomeExpense(monthsBack = 6) {
     const end = endOfMonth(now).toISOString();
 
     const rows = await db.getAllAsync(
-        `SELECT substr(date, 1, 7) as month, category, SUM(amount) as total
+        `SELECT substr(date, 1, 7) as month,
+                CASE WHEN category = 'Income' THEN 'income' ELSE 'expense' END as tx_kind,
+                SUM(amount) as total
          FROM transactions
          WHERE date >= ? AND date <= ?
-           AND category != 'Transfer'
-         GROUP BY substr(date, 1, 7), CASE WHEN category = 'Income' THEN 'Income' ELSE 'expense' END
+           AND category NOT IN ('Transfer', 'Debt/Credit')
+         GROUP BY substr(date, 1, 7), tx_kind
          ORDER BY month ASC`,
         [start, end]
     );
@@ -66,9 +69,9 @@ async function fetchMonthlyIncomeExpense(monthsBack = 6) {
     const map = {};
     rows.forEach(row => {
         if (!map[row.month]) map[row.month] = { income: 0, expense: 0 };
-        if (row.category === 'Income') {
+        if (row.tx_kind === 'income') {
             map[row.month].income += row.total;
-        } else if (row.category !== 'Debt/Credit') {
+        } else {
             map[row.month].expense += row.total;
         }
     });
@@ -112,16 +115,53 @@ async function fetchExpenseBreakdown(startIso, endIso) {
 }
 
 /**
- * Fetch total account balance (sum of all real accounts, excluding meta).
+ * Fetch total account balance (sum of all visible real accounts, excluding meta and system accounts).
  */
 async function fetchTotalAccountBalance() {
     const db = await ensureDb();
     const result = await db.getFirstAsync(
         `SELECT COALESCE(SUM(balance), 0) as total
          FROM accounts
-         WHERE type != 'meta_categories'`
+         WHERE type != 'meta_categories' AND COALESCE(is_system, 0) = 0`
     );
     return result ? result.total : 0;
+}
+
+/**
+ * Fetch live market/accrued value of active investment holdings.
+ */
+async function fetchInvestmentPortfolioValue() {
+    const db = await ensureDb();
+    try {
+        const result = await db.getFirstAsync(
+            `SELECT COALESCE(SUM(current_value), 0) as total
+             FROM investments
+             WHERE COALESCE(is_archived, 0) = 0`
+        );
+        return result ? result.total : 0;
+    } catch (_e) {
+        return 0;
+    }
+}
+
+/**
+ * Fetch accounts specifically tagged with 'emergency' purpose (returns null if user hasn't tagged any).
+ */
+async function fetchDedicatedEmergencyBalance() {
+    const db = await ensureDb();
+    try {
+        const countRow = await db.getFirstAsync(
+            `SELECT COUNT(*) as cnt, COALESCE(SUM(balance), 0) as total
+             FROM accounts
+             WHERE type != 'meta_categories' AND COALESCE(is_system, 0) = 0 AND purpose = 'emergency'`
+        );
+        if (countRow && countRow.cnt > 0) {
+            return countRow.total;
+        }
+        return null;
+    } catch (_e) {
+        return null;
+    }
 }
 
 /**
@@ -143,14 +183,19 @@ async function fetchDebtSummary() {
          GROUP BY direction`
     );
 
-    // Compute repaid amounts from debt_repayments
-    const repayments = await db.getFirstAsync(
-        `SELECT COALESCE(SUM(dr.amount), 0) as repaid
+    // Compute repaid amounts from debt_repayments grouped by direction
+    const repayments = await db.getAllAsync(
+        `SELECT rec.direction, COALESCE(SUM(dr.amount), 0) as repaid
          FROM debt_repayments dr
          JOIN debt_records rec ON dr.debt_id = rec.id
-         WHERE rec.status = 'active' AND dr.payment_type = 'principal'`
+         WHERE rec.status = 'active' AND dr.payment_type IN ('principal', 'both')
+         GROUP BY rec.direction`
     );
-    const totalRepaid = repayments ? repayments.repaid : 0;
+    const repaidMap = { borrowed: 0, lent: 0 };
+    repayments.forEach(r => {
+        if (r.direction === 'borrowed') repaidMap.borrowed += r.repaid;
+        else if (r.direction === 'lent') repaidMap.lent += r.repaid;
+    });
 
     let legacyOwed = 0;   // I owe
     let legacyReceivable = 0; // They owe me
@@ -165,7 +210,8 @@ async function fetchDebtSummary() {
         if (d.direction === 'borrowed') advancedOwed += d.total;
         else advancedReceivable += d.total;
     });
-    advancedOwed = Math.max(0, advancedOwed - totalRepaid);
+    advancedOwed = Math.max(0, advancedOwed - repaidMap.borrowed);
+    advancedReceivable = Math.max(0, advancedReceivable - repaidMap.lent);
 
     return {
         totalDebt: legacyOwed + advancedOwed,
@@ -193,13 +239,16 @@ async function fetchMonthlyEMIObligations() {
 async function fetchSavingsGoals() {
     const db = await ensureDb();
     const goals = await db.getAllAsync(
-        `SELECT id, name, target_amount, current_amount, deadline, is_completed
+        `SELECT id, name, target_amount, current_amount, deadline, is_completed, linked_account_id
          FROM savings_goals WHERE is_completed = 0
          ORDER BY deadline ASC`
     );
     const total_saved = goals.reduce((sum, g) => sum + g.current_amount, 0);
+    const unlinked_saved = goals
+        .filter(g => g.linked_account_id == null)
+        .reduce((sum, g) => sum + g.current_amount, 0);
     const total_target = goals.reduce((sum, g) => sum + g.target_amount, 0);
-    return { goals, total_saved, total_target };
+    return { goals, total_saved, unlinked_saved, total_target };
 }
 
 /**
@@ -222,18 +271,19 @@ export async function computeSavingsRate() {
     const db = await ensureDb();
 
     const rows = await db.getAllAsync(
-        `SELECT category, SUM(amount) as total
+        `SELECT CASE WHEN category = 'Income' THEN 'income' ELSE 'expense' END as tx_kind,
+                SUM(amount) as total
          FROM transactions
          WHERE date >= ? AND date <= ?
-           AND category != 'Transfer' AND category != 'Debt/Credit'
-         GROUP BY CASE WHEN category = 'Income' THEN 'Income' ELSE 'expense' END`,
+           AND category NOT IN ('Transfer', 'Debt/Credit')
+         GROUP BY tx_kind`,
         [start, end]
     );
 
     let income = 0;
     let expense = 0;
     rows.forEach(r => {
-        if (r.category === 'Income') income += r.total;
+        if (r.tx_kind === 'income') income += r.total;
         else expense += r.total;
     });
 
@@ -300,7 +350,21 @@ export async function computeBurnRateRunway() {
  */
 export async function compute503020() {
     const { start, end } = getCurrentMonthRange();
-    const breakdown = await fetchExpenseBreakdown(start, end);
+    const [breakdown, bucketSummary] = await Promise.all([
+        fetchExpenseBreakdown(start, end),
+        getBucketTotals(start.slice(0, 10), end.slice(0, 10)),
+    ]);
+
+    const useBuckets =
+        bucketSummary.totalExpenses > 0 &&
+        bucketSummary.unassignedAmount < bucketSummary.totalExpenses * 0.5;
+
+    const needsTotal = useBuckets
+        ? bucketSummary.byBucket.needs + bucketSummary.byBucket.debt + bucketSummary.byBucket.family
+        : breakdown.essential;
+    const wantsTotal = useBuckets
+        ? bucketSummary.byBucket.wants + bucketSummary.byBucket.self_growth + bucketSummary.byBucket.giving + bucketSummary.byBucket.unassigned
+        : breakdown.nonEssential;
 
     const db = await ensureDb();
     const incomeRow = await db.getFirstAsync(
@@ -312,8 +376,8 @@ export async function compute503020() {
     const totalExpense = breakdown.essential + breakdown.nonEssential;
     const savings = income - totalExpense;
 
-    const needsPct = safeDivide(breakdown.essential, income, 0) * 100;
-    const wantsPct = safeDivide(breakdown.nonEssential, income, 0) * 100;
+    const needsPct = safeDivide(needsTotal, income, 0) * 100;
+    const wantsPct = safeDivide(wantsTotal, income, 0) * 100;
     const savingsPct = safeDivide(Math.max(savings, 0), income, 0) * 100;
 
     // Score: how close to ideal 50/30/20
@@ -324,8 +388,8 @@ export async function compute503020() {
 
     return {
         income,
-        needs: breakdown.essential,
-        wants: breakdown.nonEssential,
+        needs: needsTotal,
+        wants: wantsTotal,
         savings: Math.max(savings, 0),
         needsPct: Math.round(needsPct),
         wantsPct: Math.round(wantsPct),
@@ -388,8 +452,11 @@ export async function computeDTI() {
  * Net Worth = Total Assets (account balances) - Total Liabilities (debts + active EMI remaining)
  */
 export async function computeNetWorth() {
-    const totalBalance = await fetchTotalAccountBalance();
-    const { totalDebt } = await fetchDebtSummary();
+    const [totalBalance, { totalDebt }, investmentsValue] = await Promise.all([
+        fetchTotalAccountBalance(),
+        fetchDebtSummary(),
+        fetchInvestmentPortfolioValue(),
+    ]);
 
     // EMI remaining = sum of pending payments principal
     const db = await ensureDb();
@@ -406,7 +473,7 @@ export async function computeNetWorth() {
     const emiOutstanding = emiResult ? emiResult.total : 0;
 
     const totalLiabilities = totalDebt + emiOutstanding;
-    const totalAssets = Math.max(totalBalance, 0);
+    const totalAssets = Math.max(totalBalance, 0) + Math.max(investmentsValue, 0);
     const netWorth = totalAssets - totalLiabilities;
 
     // Savings goals contribution to net worth
@@ -418,6 +485,7 @@ export async function computeNetWorth() {
         emiOutstanding: Math.round(emiOutstanding),
         debtOwed: Math.round(totalDebt),
         savingsGoalsSaved: Math.round(total_saved),
+        investmentsValue: Math.round(investmentsValue),
         netWorth: Math.round(netWorth),
         isPositive: netWorth >= 0,
     };
@@ -426,7 +494,7 @@ export async function computeNetWorth() {
 /**
  * 6. EMERGENCY FUND STATUS
  * Target: 3–6 months of average monthly expense as emergency fund
- * Current proxy: sum of all account balances (conservative measure)
+ * Uses dedicated 'emergency' accounts if configured, else falls back to liquid accounts total.
  */
 export async function computeEmergencyFund() {
     const trend = await fetchMonthlyIncomeExpense(6);
@@ -436,7 +504,8 @@ export async function computeEmergencyFund() {
         ? completedMonths.reduce((s, m) => s + m.expense, 0) / completedMonths.length
         : 0;
 
-    const totalBalance = await fetchTotalAccountBalance();
+    const dedicatedEmergency = await fetchDedicatedEmergencyBalance();
+    const totalBalance = dedicatedEmergency !== null ? dedicatedEmergency : await fetchTotalAccountBalance();
 
     const target3Month = avgMonthlyExpense * 3;
     const target6Month = avgMonthlyExpense * 6;
@@ -478,9 +547,12 @@ export async function computeFreedomNumber() {
     const safeWithdrawalRate = 0.04; // 4% rule
     const freedomNumber = safeDivide(annualExpense, safeWithdrawalRate, 0);
 
-    const totalBalance = await fetchTotalAccountBalance();
-    const { total_saved } = await fetchSavingsGoals();
-    const currentWealth = totalBalance + total_saved;
+    const [totalBalance, { unlinked_saved }, investmentsValue] = await Promise.all([
+        fetchTotalAccountBalance(),
+        fetchSavingsGoals(),
+        fetchInvestmentPortfolioValue(),
+    ]);
+    const currentWealth = totalBalance + unlinked_saved + investmentsValue;
     const progressToFreedom = clamp(safeDivide(currentWealth, freedomNumber, 0), 0, 1);
 
     // Projected time to financial freedom (assuming 12% annual return on savings)

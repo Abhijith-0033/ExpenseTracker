@@ -1,3 +1,5 @@
+import { clamp, safeDivide } from '../../utils/mathUtils';
+
 export interface SinkingFund {
   id: number;
   name: string;
@@ -36,9 +38,19 @@ export interface FundStatus {
   monthsRemaining: number;
 }
 
+function parseLocalDate(dateInput: Date | string): Date {
+  if (dateInput instanceof Date) return dateInput;
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(dateInput.trim());
+  if (m) {
+    return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  }
+  return new Date(dateInput);
+}
+
 export function monthsBetween(from: Date | string, to: Date | string): number {
-  const f = typeof from === 'string' ? new Date(from) : from;
-  const t = typeof to === 'string' ? new Date(to) : to;
+  const f = parseLocalDate(from);
+  const t = parseLocalDate(to);
+  if (isNaN(f.getTime()) || isNaN(t.getTime())) return 0;
   return (t.getFullYear() - f.getFullYear()) * 12 + (t.getMonth() - f.getMonth());
 }
 
@@ -49,23 +61,22 @@ export function calculateMonthlyContribution(
 ): number {
   const months = monthsBetween(startDate, targetDate);
   if (months <= 0) return targetAmount;
-  return Math.ceil(targetAmount / months);
+  return Math.ceil(safeDivide(targetAmount, months, targetAmount));
 }
 
 export function getFundStatus(fund: SinkingFund, totalSaved: number): FundStatus {
   const remaining = Math.max(0, fund.target_amount - totalSaved);
-  const percentComplete = fund.target_amount > 0
-    ? (totalSaved / fund.target_amount) * 100 : 0;
+  const percentComplete = safeDivide(totalSaved, fund.target_amount, 0) * 100;
 
   const today = new Date();
-  const targetDate = new Date(fund.target_date);
-  const startDate = new Date(fund.start_date);
+  const targetDate = parseLocalDate(fund.target_date);
+  const startDate = parseLocalDate(fund.start_date);
 
   const monthsRemaining = Math.max(0, monthsBetween(today, targetDate));
   const totalMonths = Math.max(1, monthsBetween(startDate, targetDate));
-  const monthsElapsed = Math.max(0, monthsBetween(startDate, today));
+  const monthsElapsed = clamp(monthsBetween(startDate, today), 0, totalMonths);
 
-  const expectedSavedByNow = (fund.target_amount / totalMonths) * monthsElapsed;
+  const expectedSavedByNow = safeDivide(fund.target_amount, totalMonths, 0) * monthsElapsed;
   const isOnTrack = totalSaved >= expectedSavedByNow * 0.9;
 
   let status: FundStatus['status'];
@@ -80,7 +91,7 @@ export function getFundStatus(fund: SinkingFund, totalSaved: number): FundStatus
   }
 
   const catchUpMonthly = monthsRemaining > 0
-    ? Math.ceil(remaining / monthsRemaining)
+    ? Math.ceil(safeDivide(remaining, monthsRemaining, remaining))
     : remaining;
 
   return { totalSaved, remaining, percentComplete, isOnTrack, status, catchUpMonthly, monthsRemaining };

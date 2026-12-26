@@ -1,13 +1,15 @@
-import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Switch, Linking, ActivityIndicator, Platform } from 'react-native';
+import React, { useState, useEffect, useCallback } from 'react';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Switch, Linking, ActivityIndicator, Platform, Modal } from 'react-native';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { useRouter } from 'expo-router';
 import { ArrowLeft, Bell, CheckCircle, AlertCircle, ChevronRight } from 'lucide-react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Colors, Layout, Typography } from '../../constants/Theme';
+import { useTheme } from '../../context/ThemeContext';
 import { 
   SETTINGS_KEYS, 
   checkAndRequestPermission,
+  scheduleDailySpendNotification,
   scheduleDailyReminder,
   scheduleDailyReport,
   rescheduleAll,
@@ -15,14 +17,88 @@ import {
 } from '../../services/notifications/NotificationManager';
 import { Snackbar } from '../../components/Snackbar';
 
+function formatTime(time: string): string {
+  const [hour, minute] = time.split(':');
+  const hourNum = parseInt(hour, 10);
+  const ampm = hourNum >= 12 ? 'PM' : 'AM';
+  const displayHour = hourNum > 12 ? hourNum - 12 : hourNum === 0 ? 12 : hourNum;
+  return `${displayHour}:${minute} ${ampm}`;
+}
+
+interface ToggleRowProps {
+  title: string;
+  subtitle?: string;
+  value: boolean;
+  onToggle: (value: boolean) => void;
+  disabled?: boolean;
+}
+
+const ToggleRow = React.memo(function ToggleRow({
+  title,
+  subtitle,
+  value,
+  onToggle,
+  disabled = false,
+}: ToggleRowProps) {
+  const { colors } = useTheme();
+  return (
+    <View style={[styles.toggleRow, { borderBottomColor: colors.gray[100] }, disabled && styles.disabledRow]}>
+      <View style={styles.toggleContent}>
+        <Text style={[styles.toggleTitle, { color: colors.gray[900] }, disabled && { color: colors.gray[400] }]}>{title}</Text>
+        {subtitle && <Text style={[styles.toggleSubtitle, { color: colors.gray[500] }, disabled && { color: colors.gray[400] }]}>{subtitle}</Text>}
+      </View>
+      <Switch
+        value={value}
+        onValueChange={onToggle}
+        disabled={disabled}
+        trackColor={{ false: colors.gray[300], true: colors.primary[500] }}
+        thumbColor="#FFFFFF"
+        ios_backgroundColor={colors.gray[300]}
+      />
+    </View>
+  );
+});
+
+interface TimeRowProps {
+  title: string;
+  time: string;
+  onPress: () => void;
+  disabled?: boolean;
+}
+
+const TimeRow = React.memo(function TimeRow({
+  title,
+  time,
+  onPress,
+  disabled = false,
+}: TimeRowProps) {
+  const { colors, radius } = useTheme();
+  return (
+    <TouchableOpacity 
+      style={[styles.timeRow, { backgroundColor: colors.gray[50], borderBottomColor: colors.gray[100], borderRadius: radius.md }, disabled && styles.disabledRow]} 
+      onPress={onPress}
+      disabled={disabled}
+    >
+      <View style={styles.timeContent}>
+        <Text style={[styles.timeTitle, { color: colors.gray[700] }, disabled && { color: colors.gray[400] }]}>{title}</Text>
+        <Text style={[styles.timeValue, { color: colors.primary[600] }, disabled && { color: colors.gray[400] }]}>{formatTime(time)}</Text>
+      </View>
+      <ChevronRight size={20} color={colors.gray[400]} />
+    </TouchableOpacity>
+  );
+});
+
 export default function NotificationSettingsScreen() {
   const router = useRouter();
+  const { colors, radius, isDark } = useTheme();
   
   // Permission state
   const [permissionStatus, setPermissionStatus] = useState<'checking' | 'granted' | 'denied'>('checking');
   
   // Settings state
   const [masterEnabled, setMasterEnabled] = useState(true);
+  const [dailySpendEnabled, setDailySpendEnabled] = useState(true);
+  const [dailySpendTime, setDailySpendTime] = useState('09:00');
   const [dailyReminderEnabled, setDailyReminderEnabled] = useState(true);
   const [dailyReportEnabled, setDailyReportEnabled] = useState(true);
   const [dailyReminderTime, setDailyReminderTime] = useState('21:00');
@@ -41,6 +117,8 @@ export default function NotificationSettingsScreen() {
   const [scheduledAutoConfirmEnabled, setScheduledAutoConfirmEnabled] = useState(true);
   const [scheduledApprovalEnabled, setScheduledApprovalEnabled] = useState(true);
   const [growthNotifsEnabled, setGrowthNotifsEnabled] = useState(true);
+  const [salaryAlertsEnabled, setSalaryAlertsEnabled] = useState(true);
+  const [sipRemindersEnabled, setSipRemindersEnabled] = useState(true);
   
   // Custom time states
   const [upcomingBillsTime, setUpcomingBillsTime] = useState('09:00');
@@ -57,7 +135,7 @@ export default function NotificationSettingsScreen() {
   
   // Custom time picker state
   const [showTimePickerModal, setShowTimePickerModal] = useState(false);
-  const [timePickerTarget, setTimePickerTarget] = useState<'reminder' | 'report' | 'upcoming_bills' | 'recurring' | 'debt_overdue' | 'debt_reminders' | 'chit_monthly' | 'emi_reminders'>('reminder');
+  const [timePickerTarget, setTimePickerTarget] = useState<'daily_spend' | 'reminder' | 'report' | 'upcoming_bills' | 'recurring' | 'debt_overdue' | 'debt_reminders' | 'chit_monthly' | 'emi_reminders'>('reminder');
   const [timePickerValue, setTimePickerValue] = useState(new Date());
 
   // Load settings on mount
@@ -70,6 +148,8 @@ export default function NotificationSettingsScreen() {
     try {
       const [
         master,
+        dailySpend,
+        dailySpendTimeVal,
         dailyReminder,
         dailyReport,
         dailyReminderTime,
@@ -94,8 +174,12 @@ export default function NotificationSettingsScreen() {
         chitMonthlyTime,
         emiRemindersTime,
         growthNotifs,
+        salaryAlerts,
+        sipReminders,
       ] = await Promise.all([
         AsyncStorage.getItem(SETTINGS_KEYS.NOTIF_MASTER_ENABLED),
+        AsyncStorage.getItem(SETTINGS_KEYS.NOTIF_DAILY_SPEND),
+        AsyncStorage.getItem(SETTINGS_KEYS.NOTIF_DAILY_SPEND_TIME),
         AsyncStorage.getItem(SETTINGS_KEYS.NOTIF_DAILY_REMINDER),
         AsyncStorage.getItem(SETTINGS_KEYS.NOTIF_DAILY_REPORT),
         AsyncStorage.getItem(SETTINGS_KEYS.NOTIF_DAILY_REMINDER_TIME),
@@ -119,10 +203,14 @@ export default function NotificationSettingsScreen() {
         AsyncStorage.getItem(SETTINGS_KEYS.NOTIF_DEBT_REMINDERS_TIME),
         AsyncStorage.getItem(SETTINGS_KEYS.NOTIF_CHIT_MONTHLY_TIME),
         AsyncStorage.getItem(SETTINGS_KEYS.NOTIF_EMI_REMINDERS_TIME),
-        AsyncStorage.getItem(SETTINGS_KEYS.NOTIF_GROWTH_ENABLED || 'growth_notif_enabled'),
+        AsyncStorage.getItem(SETTINGS_KEYS.NOTIF_GROWTH_ENABLED),
+        AsyncStorage.getItem(SETTINGS_KEYS.NOTIF_SALARY_ALERTS),
+        AsyncStorage.getItem(SETTINGS_KEYS.NOTIF_SIP_REMINDERS),
       ]);
 
       setMasterEnabled(master !== 'false');
+      setDailySpendEnabled(dailySpend !== 'false');
+      setDailySpendTime(dailySpendTimeVal || '09:00');
       setDailyReminderEnabled(dailyReminder !== 'false');
       setDailyReportEnabled(dailyReport !== 'false');
       setDailyReminderTime(dailyReminderTime || '21:00');
@@ -148,6 +236,8 @@ export default function NotificationSettingsScreen() {
       setChitMonthlyTime(chitMonthlyTime || '09:00');
       setEMIRemindersTime(emiRemindersTime || '09:00');
       setGrowthNotifsEnabled(growthNotifs !== 'false');
+      setSalaryAlertsEnabled(salaryAlerts !== 'false');
+      setSipRemindersEnabled(sipReminders !== 'false');
     } catch (error) {
       console.error('Failed to load notification settings:', error);
     }
@@ -181,7 +271,9 @@ export default function NotificationSettingsScreen() {
       setSnackbarVisible(true);
       
       // Reschedule affected notifications
-      if (key === SETTINGS_KEYS.NOTIF_DAILY_REMINDER_TIME) {
+      if (key === SETTINGS_KEYS.NOTIF_DAILY_SPEND_TIME) {
+        await scheduleDailySpendNotification();
+      } else if (key === SETTINGS_KEYS.NOTIF_DAILY_REMINDER_TIME) {
         await scheduleDailyReminder();
       } else if (key === SETTINGS_KEYS.NOTIF_DAILY_REPORT_TIME) {
         await scheduleDailyReport();
@@ -197,53 +289,19 @@ export default function NotificationSettingsScreen() {
 
   const handleMasterToggle = async (value: boolean) => {
     setMasterEnabled(value);
-    await updateSetting(SETTINGS_KEYS.NOTIF_MASTER_ENABLED, value);
-    
-    if (!value) {
-      // Disable all individual settings when master is off
-      await Promise.all([
-        AsyncStorage.setItem(SETTINGS_KEYS.NOTIF_DAILY_REMINDER, 'false'),
-        AsyncStorage.setItem(SETTINGS_KEYS.NOTIF_DAILY_REPORT, 'false'),
-        AsyncStorage.setItem(SETTINGS_KEYS.NOTIF_UPCOMING_BILLS, 'false'),
-        AsyncStorage.setItem(SETTINGS_KEYS.NOTIF_RECURRING, 'false'),
-        AsyncStorage.setItem(SETTINGS_KEYS.NOTIF_DEBT_OVERDUE, 'false'),
-        AsyncStorage.setItem(SETTINGS_KEYS.NOTIF_DEBT_REMINDERS, 'false'),
-        AsyncStorage.setItem(SETTINGS_KEYS.NOTIF_CHIT_MONTHLY, 'false'),
-        AsyncStorage.setItem(SETTINGS_KEYS.NOTIF_CHIT_WINNING, 'false'),
-        AsyncStorage.setItem(SETTINGS_KEYS.NOTIF_SAVINGS_GOALS, 'false'),
-        AsyncStorage.setItem(SETTINGS_KEYS.NOTIF_BUDGET_ALERTS, 'false'),
-        AsyncStorage.setItem(SETTINGS_KEYS.NOTIF_EMI_REMINDERS, 'false'),
-        AsyncStorage.setItem(SETTINGS_KEYS.NOTIF_EMI_AUTOPAY, 'false'),
-        AsyncStorage.setItem(SETTINGS_KEYS.NOTIF_TELEGRAM, 'false'),
-        AsyncStorage.setItem(SETTINGS_KEYS.NOTIF_SCHED_AUTO_CONFIRM, 'false'),
-        AsyncStorage.setItem(SETTINGS_KEYS.NOTIF_SCHED_APPROVAL, 'false'),
-        AsyncStorage.setItem(SETTINGS_KEYS.NOTIF_GROWTH_ENABLED || 'growth_notif_enabled', 'false'),
-      ]);
-      
-      // Update UI state
-      setDailyReminderEnabled(false);
-      setDailyReportEnabled(false);
-      setUpcomingBillsEnabled(false);
-      setRecurringEnabled(false);
-      setDebtOverdueEnabled(false);
-      setDebtRemindersEnabled(false);
-      setChitMonthlyEnabled(false);
-      setChitWinningEnabled(false);
-      setSavingsGoalsEnabled(false);
-      setBudgetAlertsEnabled(false);
-      setEMIRemindersEnabled(false);
-      setEMIAutopayEnabled(false);
-      setTelegramAlertsEnabled(false);
-      setScheduledAutoConfirmEnabled(false);
-      setScheduledApprovalEnabled(false);
-      setGrowthNotifsEnabled(false);
-      
-      // Cancel all notifications
-      await cancelByPrefix('');
-    } else {
-      // Re-enable previously enabled settings
-      await loadSettings();
-      await rescheduleAll();
+    try {
+      await AsyncStorage.setItem(SETTINGS_KEYS.NOTIF_MASTER_ENABLED, value ? 'true' : 'false');
+      if (!value) {
+        await cancelByPrefix('');
+      } else {
+        await rescheduleAll();
+      }
+      setSnackbarMessage(`${value ? 'Enabled' : 'Disabled'} successfully`);
+      setSnackbarVisible(true);
+    } catch (error) {
+      console.error('Failed to update master notification toggle:', error);
+      setSnackbarMessage('Failed to update setting');
+      setSnackbarVisible(true);
     }
   };
 
@@ -262,6 +320,10 @@ export default function NotificationSettingsScreen() {
 
   const handleTimeSelect = (time: string, type: typeof timePickerTarget) => {
     switch (type) {
+      case 'daily_spend':
+        setDailySpendTime(time);
+        updateTimeSetting(SETTINGS_KEYS.NOTIF_DAILY_SPEND_TIME, time);
+        break;
       case 'reminder':
         setDailyReminderTime(time);
         updateTimeSetting(SETTINGS_KEYS.NOTIF_DAILY_REMINDER_TIME, time);
@@ -297,86 +359,48 @@ export default function NotificationSettingsScreen() {
     }
   };
 
-  const formatTime = (time: string) => {
-    const [hour, minute] = time.split(':');
-    const hourNum = parseInt(hour);
-    const ampm = hourNum >= 12 ? 'PM' : 'AM';
-    const displayHour = hourNum > 12 ? hourNum - 12 : hourNum === 0 ? 12 : hourNum;
-    return `${displayHour}:${minute} ${ampm}`;
-  };
-
-  const ToggleRow = ({ title, subtitle, value, onToggle, disabled = false }: {
-    title: string;
-    subtitle?: string;
-    value: boolean;
-    onToggle: (value: boolean) => void;
-    disabled?: boolean;
-  }) => (
-    <View style={[styles.toggleRow, disabled && styles.disabledRow]}>
-      <View style={styles.toggleContent}>
-        <Text style={[styles.toggleTitle, disabled && styles.disabledText]}>{title}</Text>
-        {subtitle && <Text style={[styles.toggleSubtitle, disabled && styles.disabledText]}>{subtitle}</Text>}
-      </View>
-      <Switch
-        value={value}
-        onValueChange={onToggle}
-        disabled={disabled || !masterEnabled}
-        trackColor={{ false: Colors.gray[300], true: Colors.primary[500] }}
-        thumbColor={Colors.white}
-        ios_backgroundColor={Colors.gray[300]}
-      />
-    </View>
-  );
-
-  const TimeRow = ({ title, time, onPress, disabled = false }: any) => (
-    <TouchableOpacity 
-      style={[styles.timeRow, disabled && styles.disabledRow]} 
-      onPress={onPress}
-      disabled={disabled || !masterEnabled}
-    >
-      <View style={styles.timeContent}>
-        <Text style={[styles.timeTitle, disabled && styles.disabledText]}>{title}</Text>
-        <Text style={[styles.timeValue, disabled && styles.disabledText]}>{formatTime(time)}</Text>
-      </View>
-      <ChevronRight size={20} color={disabled ? Colors.gray[400] : Colors.gray[400]} />
-    </TouchableOpacity>
-  );
+  const handleConfirmIOSTime = useCallback(() => {
+    const h = timePickerValue.getHours().toString().padStart(2, '0');
+    const m = timePickerValue.getMinutes().toString().padStart(2, '0');
+    setShowTimePickerModal(false);
+    handleTimeSelect(`${h}:${m}`, timePickerTarget);
+  }, [timePickerValue, timePickerTarget]);
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { backgroundColor: colors.gray[50] }]}>
       {/* Header */}
-      <View style={styles.header}>
+      <View style={[styles.header, { backgroundColor: colors.white }]}>
         <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
-          <ArrowLeft size={24} color={Colors.gray[900]} />
+          <ArrowLeft size={24} color={colors.gray[900]} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Notifications</Text>
+        <Text style={[styles.headerTitle, { color: colors.gray[900] }]}>Notifications</Text>
         <View style={styles.headerRight} />
       </View>
 
       <ScrollView style={styles.scrollView} showsVerticalScrollIndicator={false}>
         {/* Permission Status Card */}
-        <View style={styles.permissionCard}>
+        <View style={[styles.permissionCard, { backgroundColor: colors.white, borderRadius: radius.lg }]}>
           {permissionStatus === 'checking' && (
             <View style={styles.permissionChecking}>
-              <ActivityIndicator size="small" color={Colors.primary[600]} />
-              <Text style={styles.permissionText}>Checking permission status...</Text>
+              <ActivityIndicator size="small" color={colors.primary[600]} />
+              <Text style={[styles.permissionText, { color: colors.gray[900] }]}>Checking permission status...</Text>
             </View>
           )}
           
           {permissionStatus === 'granted' && (
             <View style={styles.permissionGranted}>
-              <CheckCircle size={20} color={Colors.success[600]} />
-              <Text style={styles.permissionText}>✅ Notifications Allowed</Text>
+              <CheckCircle size={20} color={isDark ? colors.success[400] : Colors.success[600]} />
+              <Text style={[styles.permissionText, { color: colors.gray[900] }]}>✅ Notifications Allowed</Text>
             </View>
           )}
           
           {permissionStatus === 'denied' && (
             <View style={styles.permissionDenied}>
-              <AlertCircle size={20} color={Colors.danger[600]} />
+              <AlertCircle size={20} color={isDark ? colors.danger[400] : Colors.danger[600]} />
               <View style={styles.permissionContent}>
-                <Text style={styles.permissionText}>⚠️ Notifications Blocked</Text>
-                <Text style={styles.permissionSubtext}>Tap to open Settings and allow notifications</Text>
-                <TouchableOpacity style={styles.openSettingsBtn} onPress={openDeviceSettings}>
+                <Text style={[styles.permissionText, { color: colors.gray[900] }]}>⚠️ Notifications Blocked</Text>
+                <Text style={[styles.permissionSubtext, { color: colors.gray[600] }]}>Tap to open Settings and allow notifications</Text>
+                <TouchableOpacity style={[styles.openSettingsBtn, { borderRadius: radius.md }]} onPress={openDeviceSettings}>
                   <Text style={styles.openSettingsText}>Open Settings</Text>
                 </TouchableOpacity>
               </View>
@@ -385,21 +409,21 @@ export default function NotificationSettingsScreen() {
         </View>
 
         {/* Master Toggle */}
-        <View style={styles.masterToggleCard}>
+        <View style={[styles.masterToggleCard, { backgroundColor: isDark ? `${colors.primary[500]}22` : Colors.primary[100], borderColor: isDark ? `${colors.primary[500]}44` : Colors.primary[200], borderRadius: radius.lg }]}>
           <View style={styles.masterToggleContent}>
             <View style={styles.masterToggleInfo}>
-              <Bell size={24} color={Colors.primary[600]} />
+              <Bell size={24} color={colors.primary[600]} />
               <View style={styles.masterToggleText}>
-                <Text style={styles.masterToggleTitle}>All Notifications</Text>
-                <Text style={styles.masterToggleSubtitle}>Master switch for all app notifications</Text>
+                <Text style={[styles.masterToggleTitle, { color: isDark ? colors.primary[300] : Colors.primary[700] }]}>All Notifications</Text>
+                <Text style={[styles.masterToggleSubtitle, { color: isDark ? colors.primary[400] : Colors.primary[600] }]}>Master switch for all app notifications</Text>
               </View>
             </View>
             <Switch
               value={masterEnabled}
               onValueChange={handleMasterToggle}
-              trackColor={{ false: Colors.gray[300], true: Colors.primary[500] }}
-              thumbColor={Colors.white}
-              ios_backgroundColor={Colors.gray[300]}
+              trackColor={{ false: colors.gray[300], true: colors.primary[500] }}
+              thumbColor="#FFFFFF"
+              ios_backgroundColor={colors.gray[300]}
             />
           </View>
         </View>
@@ -407,8 +431,28 @@ export default function NotificationSettingsScreen() {
 
 
         {/* Daily Tracking Section */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>DAILY TRACKING</Text>
+        <View style={[styles.section, { backgroundColor: colors.white, borderRadius: radius.lg }]}>
+          <Text style={[styles.sectionTitle, { color: colors.gray[500] }]}>DAILY TRACKING</Text>
+
+          <ToggleRow
+            title="Daily Spend Allowance"
+            subtitle="Morning alert showing how much you can safely spend today"
+            value={dailySpendEnabled}
+            onToggle={(value) => {
+              setDailySpendEnabled(value);
+              updateSetting(SETTINGS_KEYS.NOTIF_DAILY_SPEND, value);
+            }}
+            disabled={!masterEnabled}
+          />
+
+          {dailySpendEnabled && (
+            <TimeRow
+              title="Daily Spend Time"
+              time={dailySpendTime}
+              onPress={() => showTimePicker(dailySpendTime, 'daily_spend')}
+              disabled={!masterEnabled}
+            />
+          )}
           
           <ToggleRow
             title="Daily Expense Reminder"
@@ -452,8 +496,8 @@ export default function NotificationSettingsScreen() {
         </View>
 
         {/* Bills & Payments Section */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>BILLS & PAYMENTS</Text>
+        <View style={[styles.section, { backgroundColor: colors.white, borderRadius: radius.lg }]}>
+          <Text style={[styles.sectionTitle, { color: colors.gray[500] }]}>BILLS & PAYMENTS</Text>
           
           <ToggleRow
             title="Upcoming Bill Reminders"
@@ -499,8 +543,8 @@ export default function NotificationSettingsScreen() {
         </View>
 
         {/* Debt Tracker Section */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>DEBT TRACKER</Text>
+        <View style={[styles.section, { backgroundColor: colors.white, borderRadius: radius.lg }]}>
+          <Text style={[styles.sectionTitle, { color: colors.gray[500] }]}>DEBT TRACKER</Text>
           
           <ToggleRow
             title="Overdue Payment Alerts"
@@ -544,8 +588,8 @@ export default function NotificationSettingsScreen() {
         </View>
 
         {/* Chit Funds Section */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>CHIT FUNDS</Text>
+        <View style={[styles.section, { backgroundColor: colors.white, borderRadius: radius.lg }]}>
+          <Text style={[styles.sectionTitle, { color: colors.gray[500] }]}>CHIT FUNDS</Text>
           
           <ToggleRow
             title="Monthly Payment Reminders"
@@ -580,8 +624,8 @@ export default function NotificationSettingsScreen() {
         </View>
 
         {/* Goals & Budgets Section */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>GOALS & BUDGETS</Text>
+        <View style={[styles.section, { backgroundColor: colors.white, borderRadius: radius.lg }]}>
+          <Text style={[styles.sectionTitle, { color: colors.gray[500] }]}>GOALS & BUDGETS</Text>
           
           <ToggleRow
             title="Savings Goal Progress"
@@ -607,8 +651,8 @@ export default function NotificationSettingsScreen() {
         </View>
 
         {/* EMI Tracker Section */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>EMI TRACKER</Text>
+        <View style={[styles.section, { backgroundColor: colors.white, borderRadius: radius.lg }]}>
+          <Text style={[styles.sectionTitle, { color: colors.gray[500] }]}>EMI TRACKER</Text>
           
           <ToggleRow
             title="EMI Payment Reminders"
@@ -643,8 +687,8 @@ export default function NotificationSettingsScreen() {
         </View>
 
         {/* Scheduled Expenses Section */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>SCHEDULED EXPENSES</Text>
+        <View style={[styles.section, { backgroundColor: colors.white, borderRadius: radius.lg }]}>
+          <Text style={[styles.sectionTitle, { color: colors.gray[500] }]}>SCHEDULED EXPENSES</Text>
           
           <ToggleRow
             title="Auto-Create Confirmations"
@@ -669,9 +713,36 @@ export default function NotificationSettingsScreen() {
           />
         </View>
 
+        {/* Salary Hub & Investments Section */}
+        <View style={[styles.section, { backgroundColor: colors.white, borderRadius: radius.lg }]}>
+          <Text style={[styles.sectionTitle, { color: colors.gray[500] }]}>SALARY & INVESTMENTS</Text>
+
+          <ToggleRow
+            title="Salary Cycle & Rule Alerts"
+            subtitle="Alerts on payday detection, allocation reminders & surplus sweeps"
+            value={salaryAlertsEnabled}
+            onToggle={(value) => {
+              setSalaryAlertsEnabled(value);
+              updateSetting(SETTINGS_KEYS.NOTIF_SALARY_ALERTS, value);
+            }}
+            disabled={!masterEnabled}
+          />
+
+          <ToggleRow
+            title="SIP Due & Settlement Reminders"
+            subtitle="Due date reminders with offline Log or Skip actions"
+            value={sipRemindersEnabled}
+            onToggle={(value) => {
+              setSipRemindersEnabled(value);
+              updateSetting(SETTINGS_KEYS.NOTIF_SIP_REMINDERS, value);
+            }}
+            disabled={!masterEnabled}
+          />
+        </View>
+
         {/* Integrations Section */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>INTEGRATIONS</Text>
+        <View style={[styles.section, { backgroundColor: colors.white, borderRadius: radius.lg }]}>
+          <Text style={[styles.sectionTitle, { color: colors.gray[500] }]}>INTEGRATIONS</Text>
           
           <ToggleRow
             title="Telegram Transaction Alerts"
@@ -686,9 +757,9 @@ export default function NotificationSettingsScreen() {
         </View>
 
         {/* Info Card */}
-        <View style={styles.infoCard}>
-          <Text style={styles.infoTitle}>💡 Tip</Text>
-          <Text style={styles.infoText}>
+        <View style={[styles.infoCard, { backgroundColor: isDark ? `${colors.primary[500]}1A` : Colors.primary[50], borderColor: isDark ? `${colors.primary[500]}40` : Colors.primary[200], borderRadius: radius.lg }]}>
+          <Text style={[styles.infoTitle, { color: isDark ? colors.primary[300] : Colors.primary[700] }]}>💡 Tip</Text>
+          <Text style={[styles.infoText, { color: isDark ? colors.primary[400] : Colors.primary[600] }]}>
             Notifications help you stay on top of your finances. We recommend keeping Daily Reminder and Budget Alerts enabled.
           </Text>
         </View>
@@ -704,21 +775,54 @@ export default function NotificationSettingsScreen() {
       />
 
       {/* Time Picker Modal */}
-      {showTimePickerModal && (
+      {showTimePickerModal && Platform.OS === 'android' && (
         <DateTimePicker
           value={timePickerValue}
           mode="time"
           is24Hour={false}
-          display={Platform.OS === 'ios' ? 'spinner' : 'clock'}
+          display="clock"
           onChange={(event, selectedDate) => {
             setShowTimePickerModal(false);
-            if (selectedDate) {
+            if (event.type === 'set' && selectedDate) {
               const h = selectedDate.getHours().toString().padStart(2, '0');
               const m = selectedDate.getMinutes().toString().padStart(2, '0');
               handleTimeSelect(`${h}:${m}`, timePickerTarget);
             }
           }}
         />
+      )}
+
+      {showTimePickerModal && Platform.OS === 'ios' && (
+        <Modal
+          transparent
+          animationType="slide"
+          visible={showTimePickerModal}
+          onRequestClose={() => setShowTimePickerModal(false)}
+        >
+          <View style={styles.iosPickerOverlay}>
+            <View style={[styles.iosPickerContainer, { backgroundColor: colors.white }]}>
+              <View style={[styles.iosPickerHeader, { borderBottomColor: colors.gray[200] }]}>
+                <TouchableOpacity onPress={() => setShowTimePickerModal(false)}>
+                  <Text style={[styles.iosPickerCancel, { color: colors.gray[500] }]}>Cancel</Text>
+                </TouchableOpacity>
+                <TouchableOpacity onPress={handleConfirmIOSTime}>
+                  <Text style={[styles.iosPickerDone, { color: colors.primary[600] }]}>Done</Text>
+                </TouchableOpacity>
+              </View>
+              <DateTimePicker
+                value={timePickerValue}
+                mode="time"
+                is24Hour={false}
+                display="spinner"
+                onChange={(_event, selectedDate) => {
+                  if (selectedDate) {
+                    setTimePickerValue(selectedDate);
+                  }
+                }}
+              />
+            </View>
+          </View>
+        </Modal>
       )}
     </View>
   );
@@ -926,5 +1030,35 @@ const styles = StyleSheet.create({
     fontSize: Typography.size.sm,
     color: Colors.primary[600],
     lineHeight: 20,
+  },
+  iosPickerOverlay: {
+    flex: 1,
+    justifyContent: 'flex-end',
+    backgroundColor: 'rgba(0, 0, 0, 0.35)',
+  },
+  iosPickerContainer: {
+    backgroundColor: Colors.white,
+    borderTopLeftRadius: Layout.radius.lg,
+    borderTopRightRadius: Layout.radius.lg,
+    paddingBottom: 24,
+  },
+  iosPickerHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 20,
+    paddingVertical: 14,
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.gray[200],
+  },
+  iosPickerCancel: {
+    fontSize: Typography.size.md,
+    fontFamily: Typography.family.medium,
+    color: Colors.gray[500],
+  },
+  iosPickerDone: {
+    fontSize: Typography.size.md,
+    fontFamily: Typography.family.bold,
+    color: Colors.primary[600],
   },
 });

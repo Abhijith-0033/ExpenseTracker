@@ -1,5 +1,5 @@
 import { getDatabase, initDatabase, Transaction } from './database';
-import { _startOfMonth, format } from 'date-fns';
+import { format } from 'date-fns';
 
 const ensureDb = async () => {
     return await initDatabase();

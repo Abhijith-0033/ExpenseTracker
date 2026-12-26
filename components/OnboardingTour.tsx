@@ -7,7 +7,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { 
   TrendingUp, Plus, Target, Bell, Lock, ChevronRight 
 } from 'lucide-react-native';
-import { Colors, Typography, Layout } from '../constants/Theme';
+import { Typography, Layout } from '../constants/Theme';
+import { useTheme } from '../context/ThemeContext';
 import { LinearGradient } from 'expo-linear-gradient';
 
 
@@ -18,6 +19,7 @@ interface OnboardingTourProps {
 }
 
 export const OnboardingTour: React.FC<OnboardingTourProps> = ({ visible, onClose }) => {
+  const { colors, isDark } = useTheme();
   const [currentSlide, setCurrentSlide] = useState(0);
   
   // Animation Values
@@ -28,41 +30,41 @@ export const OnboardingTour: React.FC<OnboardingTourProps> = ({ visible, onClose
       title: 'Welcome to Gastos',
       subtitle: 'Smart Personal Finance',
       description: 'Track every rupee, manage your accounts, and get a clear picture of your net worth in real-time.',
-      icon: <TrendingUp size={48} color={Colors.primary[600]} />,
-      bgColors: [Colors.primary[50], '#FFF0EC'] as [string, string],
-      iconBg: Colors.primary[100],
+      icon: <TrendingUp size={48} color={colors.primary[600]} />,
+      bgColors: (isDark ? ['#1E1B2E', '#2A1E2E'] : [colors.primary[50], '#FFF0EC']) as [string, string],
+      iconBg: isDark ? `${colors.primary[500]}28` : colors.primary[100],
     },
     {
       title: 'Fast Transaction Entry',
       subtitle: 'Log in Seconds',
       description: 'Tap the "+" button to record expenses, income, or transfers. Split bills with groups or automate with scheduled entries.',
       icon: <Plus size={48} color="#059669" />,
-      bgColors: ['#EBF7F0', '#D1F2E0'] as [string, string],
-      iconBg: '#ADDDC0',
+      bgColors: (isDark ? ['#0F2920', '#132A23'] : ['#EBF7F0', '#D1F2E0']) as [string, string],
+      iconBg: isDark ? 'rgba(5, 150, 105, 0.25)' : '#ADDDC0',
     },
     {
       title: 'Budgets & Sinking Funds',
       subtitle: 'Plan Ahead',
       description: 'Set smart category budgets to avoid overspending. Build Sinking Funds to save gradually for predictable big expenses.',
       icon: <Target size={48} color="#7C3AED" />,
-      bgColors: ['#F3E8FF', '#E9D5FF'] as [string, string],
-      iconBg: '#D8B4FE',
+      bgColors: (isDark ? ['#1E1433', '#2B1645'] : ['#F3E8FF', '#E9D5FF']) as [string, string],
+      iconBg: isDark ? 'rgba(124, 58, 237, 0.25)' : '#D8B4FE',
     },
     {
       title: 'Smart Bills & Alerts',
       subtitle: 'Never Miss a Payment',
       description: 'Get automated notifications 7, 3, 2 days before bills are due. Mark as paid in one click to silently log transactions.',
       icon: <Bell size={48} color="#D97706" />,
-      bgColors: ['#FDF8EC', '#FEF3C7'] as [string, string],
-      iconBg: '#FDE68A',
+      bgColors: (isDark ? ['#291E0E', '#33220D'] : ['#FDF8EC', '#FEF3C7']) as [string, string],
+      iconBg: isDark ? 'rgba(217, 119, 6, 0.25)' : '#FDE68A',
     },
     {
       title: 'All Modules Unlocked',
       subtitle: 'Complete Financial Freedom',
       description: 'Enjoy full access to Tax Planner, Sinking Funds, Future Forecasts, EMI Tracker, and Accounts Analytics completely free.',
-      icon: <Target size={48} color={Colors.primary[600]} />,
-      bgColors: [Colors.primary[50], '#FFF0EC'] as [string, string],
-      iconBg: Colors.primary[100],
+      icon: <Target size={48} color={colors.primary[600]} />,
+      bgColors: (isDark ? ['#1E1B2E', '#2A1E2E'] : [colors.primary[50], '#FFF0EC']) as [string, string],
+      iconBg: isDark ? `${colors.primary[500]}28` : colors.primary[100],
     },
   ];
 
@@ -96,21 +98,21 @@ export const OnboardingTour: React.FC<OnboardingTourProps> = ({ visible, onClose
   };
 
   return (
-    <Modal visible={visible} transparent={false} animationType="slide">
+    <Modal visible={visible} transparent={false} animationType="slide" onRequestClose={handleComplete}>
       <LinearGradient 
         colors={slides[currentSlide].bgColors} 
         style={styles.container}
       >
         {/* Top Header Row */}
         <View style={styles.header}>
-          <Text style={styles.logoText}>Gastos</Text>
+          <Text style={[styles.logoText, { color: colors.gray[900] }]}>Gastos</Text>
           {currentSlide < slides.length - 1 && (
             <TouchableOpacity 
-              style={styles.skipBtn} 
+              style={[styles.skipBtn, { backgroundColor: isDark ? 'rgba(255,255,255,0.12)' : 'rgba(255, 255, 255, 0.4)' }]} 
               onPress={handleComplete}
               hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
             >
-              <Text style={styles.skipText}>Skip</Text>
+              <Text style={[styles.skipText, { color: colors.gray[600] }]}>Skip</Text>
             </TouchableOpacity>
           )}
         </View>
@@ -123,9 +125,9 @@ export const OnboardingTour: React.FC<OnboardingTourProps> = ({ visible, onClose
           </View>
 
           {/* Texts */}
-          <Text style={styles.subtitle}>{slides[currentSlide].subtitle}</Text>
-          <Text style={styles.title}>{slides[currentSlide].title}</Text>
-          <Text style={styles.description}>{slides[currentSlide].description}</Text>
+          <Text style={[styles.subtitle, { color: colors.primary[600] }]}>{slides[currentSlide].subtitle}</Text>
+          <Text style={[styles.title, { color: colors.gray[900] }]}>{slides[currentSlide].title}</Text>
+          <Text style={[styles.description, { color: colors.gray[600] }]}>{slides[currentSlide].description}</Text>
         </Animated.View>
 
         {/* Footer Row */}
@@ -137,8 +139,9 @@ export const OnboardingTour: React.FC<OnboardingTourProps> = ({ visible, onClose
                 key={index}
                 style={[
                   styles.dot,
+                  { backgroundColor: colors.gray[300] },
                   currentSlide === index && styles.activeDot,
-                  currentSlide === index && { backgroundColor: Colors.primary[600] }
+                  currentSlide === index && { backgroundColor: colors.primary[600] }
                 ]}
               />
             ))}
@@ -146,7 +149,11 @@ export const OnboardingTour: React.FC<OnboardingTourProps> = ({ visible, onClose
 
           {/* Action Buttons */}
           <TouchableOpacity 
-            style={[styles.nextBtn, currentSlide === slides.length - 1 && styles.getStartedBtn]} 
+            style={[
+              styles.nextBtn,
+              { backgroundColor: isDark ? colors.primary[600] : colors.gray[900] },
+              currentSlide === slides.length - 1 && { backgroundColor: colors.primary[600], paddingHorizontal: 24 },
+            ]} 
             onPress={handleNext}
           >
             <Text style={styles.nextBtnText}>
@@ -179,7 +186,6 @@ const styles = StyleSheet.create({
   logoText: {
     fontSize: 22,
     fontFamily: Typography.family.bold,
-    color: Colors.gray[900],
     letterSpacing: -0.5,
   },
   skipBtn: {
@@ -191,7 +197,6 @@ const styles = StyleSheet.create({
   skipText: {
     fontSize: Typography.size.sm,
     fontFamily: Typography.family.bold,
-    color: Colors.gray[600],
   },
   body: {
     flex: 1,
@@ -213,7 +218,6 @@ const styles = StyleSheet.create({
   subtitle: {
     fontSize: Typography.size.sm,
     fontFamily: Typography.family.bold,
-    color: Colors.primary[600],
     textTransform: 'uppercase',
     letterSpacing: 1.5,
     marginBottom: 8,
@@ -221,14 +225,12 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 28,
     fontFamily: Typography.family.bold,
-    color: Colors.gray[900],
     textAlign: 'center',
     marginBottom: 16,
   },
   description: {
     fontSize: Typography.size.md,
     fontFamily: Typography.family.regular,
-    color: Colors.gray[600],
     textAlign: 'center',
     lineHeight: 24,
     paddingHorizontal: 8,
@@ -247,7 +249,6 @@ const styles = StyleSheet.create({
     width: 8,
     height: 8,
     borderRadius: 4,
-    backgroundColor: Colors.gray[300],
   },
   activeDot: {
     width: 20,
@@ -255,7 +256,6 @@ const styles = StyleSheet.create({
   nextBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: Colors.gray[900],
     paddingHorizontal: 20,
     paddingVertical: 14,
     borderRadius: Layout.radius.xl,
@@ -263,7 +263,6 @@ const styles = StyleSheet.create({
     elevation: 3,
   },
   getStartedBtn: {
-    backgroundColor: Colors.primary[600],
     paddingHorizontal: 24,
   },
   nextBtnText: {

@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { Colors, Layout } from '../constants/Theme';
+import { useTheme } from '../context/ThemeContext';
 import { BudgetStatus } from '../services/budgets';
 import { Trash2, Edit2 } from 'lucide-react-native';
 import { formatCurrency } from '../utils/currency';
@@ -12,33 +13,34 @@ interface BudgetCardProps {
 }
 
 export const BudgetCard: React.FC<BudgetCardProps> = ({ data, onEdit, onDelete }) => {
+    const { colors, radius } = useTheme();
     // Color logic
-    let progressColor = Colors.success[500];
-    if (data.percentage >= 100) progressColor = Colors.danger[500];
-    else if (data.percentage >= 70) progressColor = Colors.warning[500];
+    let progressColor = colors.success[500];
+    if (data.percentage >= 100) progressColor = colors.danger[500];
+    else if (data.percentage >= 70) progressColor = colors.warning[500];
 
     const width = Math.min(data.percentage, 100);
 
     return (
-        <View style={styles.container}>
+        <View style={[styles.container, { backgroundColor: colors.white, borderRadius: radius.lg }]}>
             <View style={styles.header}>
-                <Text style={styles.category}>{data.category}</Text>
+                <Text style={[styles.category, { color: colors.gray[900] }]}>{data.category}</Text>
                 <View style={styles.actions}>
                     <TouchableOpacity onPress={() => onEdit(data.category, data.budget)} style={styles.actionBtn}>
-                        <Edit2 size={16} color={Colors.gray[500]} />
+                        <Edit2 size={16} color={colors.gray[500]} />
                     </TouchableOpacity>
                     <TouchableOpacity onPress={onDelete} style={styles.actionBtn}>
-                        <Trash2 size={16} color={Colors.danger[500]} />
+                        <Trash2 size={16} color={colors.danger[500]} />
                     </TouchableOpacity>
                 </View>
             </View>
 
             <View style={styles.numbers}>
-                <Text style={styles.spent}>{formatCurrency(data.spent)}</Text>
-                <Text style={styles.total}> / {formatCurrency(data.budget)}</Text>
+                <Text style={[styles.spent, { color: colors.gray[900] }]}>{formatCurrency(data.spent)}</Text>
+                <Text style={[styles.total, { color: colors.gray[500] }]}> / {formatCurrency(data.budget)}</Text>
             </View>
 
-            <View style={styles.progressContainer}>
+            <View style={[styles.progressContainer, { backgroundColor: colors.gray[100] }]}>
                 <View style={[styles.progressBar, { width: `${width}%`, backgroundColor: progressColor }]} />
             </View>
 
@@ -48,7 +50,7 @@ export const BudgetCard: React.FC<BudgetCardProps> = ({ data, onEdit, onDelete }
                         ? `${formatCurrency(data.remaining)} remaining`
                         : `${formatCurrency(Math.abs(data.remaining))} over budget`}
                 </Text>
-                <Text style={styles.percentage}>{Math.round(data.percentage)}%</Text>
+                <Text style={[styles.percentage, { color: colors.gray[500] }]}>{Math.round(data.percentage)}%</Text>
             </View>
         </View>
     );

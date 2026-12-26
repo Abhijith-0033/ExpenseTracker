@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet, ViewStyle } from 'react-native';
-import { Typography, Colors, Layout } from '../../constants/Theme';
+import { Typography, Layout } from '../../constants/Theme';
+import { useTheme } from '../../context/ThemeContext';
 
 interface FormSectionProps {
     title: string;
@@ -9,10 +10,21 @@ interface FormSectionProps {
 }
 
 export const FormSection: React.FC<FormSectionProps> = ({ title, children, style }) => {
+    const { colors, radius } = useTheme();
     return (
         <View style={[styles.container, style]}>
-            <Text style={styles.title}>{title}</Text>
-            <View style={styles.content}>
+            <Text style={[styles.title, { color: colors.gray[600] }]}>{title}</Text>
+            <View
+                style={[
+                    styles.content,
+                    {
+                        backgroundColor: colors.white,
+                        borderRadius: radius.lg,
+                        borderWidth: 1,
+                        borderColor: colors.gray[200],
+                    },
+                ]}
+            >
                 {children}
             </View>
         </View>
@@ -24,16 +36,13 @@ const styles = StyleSheet.create({
         marginBottom: Layout.spacing.xl,
     },
     title: {
-        fontSize: Typography.size.md,
-        fontFamily: Typography.family.medium,
-        color: Colors.gray[600],
-        marginBottom: Layout.spacing.md,
+        fontSize: Typography.size.sm,
+        fontFamily: Typography.family.bold,
+        marginBottom: Layout.spacing.sm + 2,
         textTransform: 'uppercase',
-        letterSpacing: 0.5,
+        letterSpacing: 0.6,
     },
     content: {
-        backgroundColor: Colors.white,
-        borderRadius: Layout.radius.lg,
         ...Layout.shadows.sm,
         overflow: 'hidden',
     }

@@ -3,7 +3,8 @@ import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { format } from 'date-fns';
 import { BillExpenseDetails, BillGroupMember, MultiPayerEntry } from '../../services/billSplitter';
 import { getCategoryById, formatPaise, toPaise } from '../../services/billSplitterEngine';
-import { Colors, Layout, Typography } from '../../constants/Theme';
+import { Layout, Typography } from '../../constants/Theme';
+import { useTheme } from '../../context/ThemeContext';
 
 interface ExpenseListItemProps {
   expense: BillExpenseDetails;
@@ -23,6 +24,7 @@ export const ExpenseListItem: React.FC<ExpenseListItemProps> = ({
   members,
   onPress,
 }) => {
+  const { colors } = useTheme();
   const category = getCategoryById(expense.category || 'other');
 
   // Compute payer display name(s)
@@ -73,49 +75,49 @@ export const ExpenseListItem: React.FC<ExpenseListItemProps> = ({
     const wasInvolved = myPaidPaise > 0 || mySplit !== undefined;
 
     if (!wasInvolved) {
-      return { label: 'not involved', color: Colors.gray[400], isNeutral: true };
+      return { label: 'not involved', color: colors.gray[400], isNeutral: true };
     }
 
     if (diffPaise > 50) { // more than 50 paise
       return {
         label: `you lent ${formatPaise(diffPaise)}`,
-        color: Colors.success[600],
+        color: colors.success[600],
         isPositive: true,
       };
     } else if (diffPaise < -50) {
       return {
         label: `you owe ${formatPaise(Math.abs(diffPaise))}`,
-        color: Colors.danger[600],
+        color: colors.danger[600],
         isNegative: true,
       };
     } else {
-      return { label: 'no balance', color: Colors.gray[500], isNeutral: true };
+      return { label: 'no balance', color: colors.gray[500], isNeutral: true };
     }
-  }, [expense, myMemberId]);
+  }, [expense, myMemberId, colors]);
 
   const dateText = format(new Date(expense.date), 'MMM d');
 
   return (
     <TouchableOpacity
-      style={styles.card}
+      style={[styles.card, { backgroundColor: colors.white, borderColor: colors.gray[200] }]}
       onPress={onPress}
       activeOpacity={0.7}
     >
-      <View style={styles.iconContainer}>
+      <View style={[styles.iconContainer, { backgroundColor: colors.gray[100] }]}>
         <Text style={styles.iconText}>{category.emoji}</Text>
       </View>
 
       <View style={styles.detailsContainer}>
-        <Text style={styles.title} numberOfLines={1}>
+        <Text style={[styles.title, { color: colors.gray[900] }]} numberOfLines={1}>
           {expense.title}
         </Text>
-        <Text style={styles.subtitle} numberOfLines={1}>
+        <Text style={[styles.subtitle, { color: colors.gray[500] }]} numberOfLines={1}>
           {payerDisplay} • {dateText}
         </Text>
       </View>
 
       <View style={styles.amountContainer}>
-        <Text style={styles.amountText}>
+        <Text style={[styles.amountText, { color: colors.gray[900] }]}>
           ₹{expense.amount.toLocaleString('en-IN', { maximumFractionDigits: 2 })}
         </Text>
         {perspective && (
@@ -135,12 +137,10 @@ const styles = StyleSheet.create({
   card: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: Colors.white,
     paddingVertical: Layout.spacing.md,
     paddingHorizontal: Layout.spacing.md,
     borderRadius: Layout.radius.lg,
     borderWidth: 1,
-    borderColor: Colors.gray[200],
     marginBottom: Layout.spacing.sm,
     ...Layout.shadows.sm,
   },
@@ -148,7 +148,6 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: Layout.radius.md,
-    backgroundColor: Colors.gray[100],
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: Layout.spacing.md,
@@ -163,12 +162,10 @@ const styles = StyleSheet.create({
   title: {
     fontSize: Typography.size.md,
     fontWeight: '700',
-    color: Colors.gray[900],
     marginBottom: 2,
   },
   subtitle: {
     fontSize: Typography.size.xs,
-    color: Colors.gray[500],
   },
   amountContainer: {
     alignItems: 'flex-end',
@@ -178,7 +175,6 @@ const styles = StyleSheet.create({
   amountText: {
     fontSize: Typography.size.md,
     fontWeight: '700',
-    color: Colors.gray[900],
     marginBottom: 2,
   },
   perspectiveText: {

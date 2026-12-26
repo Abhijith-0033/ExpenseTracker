@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, Modal, ScrollView, TextInput, Pressable } from 'react-native';
 import { Colors, Layout, Typography } from '../constants/Theme';
+import { useTheme } from '../context/ThemeContext';
 import { Keypad } from './ui/Keypad';
 import { X, ChevronDown } from 'lucide-react-native';
 import { getDatabase, initDatabase } from '../services/database';
@@ -21,6 +22,7 @@ interface AddEntrySheetProps {
 }
 
 export function AddEntrySheet({ visible, bookId, bookColor, existingSections, editingItem, onSave, onClose }: AddEntrySheetProps) {
+  const { colors, isDark } = useTheme();
   const [sectionName, setSectionName] = useState('');
   const [description, setDescription] = useState('');
   const [amountDisplay, setAmountDisplay] = useState('0');
@@ -51,7 +53,10 @@ export function AddEntrySheet({ visible, bookId, bookColor, existingSections, ed
   const loadAccounts = async () => {
     await initDatabase();
     const db = getDatabase();
-    const accs = await db.getAllAsync<any>('SELECT * FROM accounts WHERE type != ? ORDER BY balance DESC', ['meta_categories']);
+    const accs = await db.getAllAsync<any>(
+      'SELECT * FROM accounts WHERE type != ? AND COALESCE(is_system, 0) = 0 ORDER BY balance DESC',
+      ['meta_categories']
+    );
     setAccounts(accs);
     if (accs.length > 0 && !selectedAccountId) {
       setSelectedAccountId(accs[0].id);
@@ -117,76 +122,76 @@ export function AddEntrySheet({ visible, bookId, bookColor, existingSections, ed
   const handleClear = () => setAmountDisplay('0');
 
   return (
-    <Modal visible={visible} transparent animationType="slide" statusBarTranslucent>
+    <Modal visible={visible} transparent animationType="slide" statusBarTranslucent onRequestClose={onClose}>
       <View style={styles.overlay}>
-        <View style={styles.sheet}>
+        <View style={[styles.sheet, { backgroundColor: colors.white }]}>
           {/* Header */}
-          <View style={styles.sheetHeader}>
-            <Text style={styles.sheetTitle}>{editingItem ? 'Edit Entry' : 'Add Entry'}</Text>
-            <Pressable onPress={onClose} hitSlop={10}><X size={24} color={Colors.gray[500]} /></Pressable>
+          <View style={[styles.sheetHeader, { borderBottomColor: colors.gray[100] }]}>
+            <Text style={[styles.sheetTitle, { color: colors.gray[900] }]}>{editingItem ? 'Edit Entry' : 'Add Entry'}</Text>
+            <Pressable onPress={onClose} hitSlop={10}><X size={24} color={colors.gray[500]} /></Pressable>
           </View>
 
           {errorMsg ? (
-            <View style={styles.errorBanner}>
-              <Text style={styles.errorBannerText}>⚠️ {errorMsg}</Text>
+            <View style={[styles.errorBanner, { backgroundColor: isDark ? `${colors.danger[500]}22` : colors.danger[50], borderColor: colors.danger[200] }]}>
+              <Text style={[styles.errorBannerText, { color: colors.danger[700] }]}>⚠️ {errorMsg}</Text>
             </View>
           ) : null}
 
           <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={{ maxHeight: 380 }}>
             {/* Section Name with autocomplete */}
-            <Text style={styles.label}>Section</Text>
+            <Text style={[styles.label, { color: colors.gray[700] }]}>Section</Text>
             <TextInput
-              style={styles.input}
+              style={[styles.input, { backgroundColor: colors.gray[50], borderColor: colors.gray[200], color: colors.gray[900] }]}
               placeholder="e.g. Travel, Hotel, Food..."
               value={sectionName}
               onChangeText={setSectionName}
-              placeholderTextColor={Colors.gray[400]}
+              placeholderTextColor={colors.gray[400]}
             />
             {/* Section suggestion chips */}
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 16, paddingHorizontal: 20 }}>
               {sectionSuggestions.map(s => (
-                <Pressable key={s} style={[styles.suggestionChip, sectionName === s && { backgroundColor: bookColor }]} onPress={() => setSectionName(s)}>
-                  <Text style={[styles.suggestionChipText, sectionName === s && { color: 'white' }]}>{s}</Text>
+                <Pressable key={s} style={[styles.suggestionChip, { backgroundColor: colors.gray[100] }, sectionName === s && { backgroundColor: bookColor }]} onPress={() => setSectionName(s)}>
+                  <Text style={[styles.suggestionChipText, { color: colors.gray[600] }, sectionName === s && { color: 'white' }]}>{s}</Text>
                 </Pressable>
               ))}
             </ScrollView>
 
             {/* Description */}
-            <Text style={styles.label}>Description *</Text>
+            <Text style={[styles.label, { color: colors.gray[700] }]}>Description *</Text>
             <TextInput
-              style={styles.input}
+              style={[styles.input, { backgroundColor: colors.gray[50], borderColor: colors.gray[200], color: colors.gray[900] }]}
               placeholder="e.g. Cab to airport, Hotel night 1..."
               value={description}
               onChangeText={setDescription}
-              placeholderTextColor={Colors.gray[400]}
+              placeholderTextColor={colors.gray[400]}
             />
 
             {/* Amount Display */}
-            <Text style={styles.label}>Amount *</Text>
-            <View style={styles.amountDisplay}>
-              <Text style={styles.amountCurrency}>₹</Text>
-              <Text style={styles.amountValue}>{amountDisplay}</Text>
+            <Text style={[styles.label, { color: colors.gray[700] }]}>Amount *</Text>
+            <View style={[styles.amountDisplay, { backgroundColor: colors.gray[50], borderColor: colors.gray[200] }]}>
+              <Text style={[styles.amountCurrency, { color: colors.gray[400] }]}>₹</Text>
+              <Text style={[styles.amountValue, { color: colors.gray[900] }]}>{amountDisplay}</Text>
             </View>
 
             {/* Account Picker */}
-            <Text style={styles.label}>Account</Text>
-            <Pressable style={styles.pickerBtn} onPress={() => setShowAccountPicker(!showAccountPicker)}>
-              <Text style={styles.pickerText}>
+            <Text style={[styles.label, { color: colors.gray[700] }]}>Account</Text>
+            <Pressable style={[styles.pickerBtn, { backgroundColor: colors.gray[50], borderColor: colors.gray[200] }]} onPress={() => setShowAccountPicker(!showAccountPicker)}>
+              <Text style={[styles.pickerText, { color: colors.gray[800] }]}>
                 {accounts.find(a => a.id === selectedAccountId)?.name ?? 'Select Account'}
               </Text>
-              <ChevronDown size={16} color={Colors.gray[400]} />
+              <ChevronDown size={16} color={colors.gray[400]} />
             </Pressable>
             {showAccountPicker && accounts.map(acc => (
-              <Pressable key={acc.id} style={styles.pickerOption}
+              <Pressable key={acc.id} style={[styles.pickerOption, { backgroundColor: colors.white, borderBottomColor: colors.gray[100] }]}
                 onPress={() => { setSelectedAccountId(acc.id); setShowAccountPicker(false); }}>
-                <Text style={styles.pickerOptionText}>{acc.name} — ₹{acc.balance.toLocaleString()}</Text>
+                <Text style={[styles.pickerOptionText, { color: colors.gray[700] }]}>{acc.name} — ₹{acc.balance.toLocaleString()}</Text>
               </Pressable>
             ))}
 
             {/* Date */}
-            <Text style={styles.label}>Date</Text>
-            <Pressable style={styles.pickerBtn} onPress={() => setShowDatePicker(true)}>
-              <Text style={styles.pickerText}>{format(date, 'dd MMM yyyy')}</Text>
+            <Text style={[styles.label, { color: colors.gray[700] }]}>Date</Text>
+            <Pressable style={[styles.pickerBtn, { backgroundColor: colors.gray[50], borderColor: colors.gray[200] }]} onPress={() => setShowDatePicker(true)}>
+              <Text style={[styles.pickerText, { color: colors.gray[800] }]}>{format(date, 'dd MMM yyyy')}</Text>
             </Pressable>
             {showDatePicker && (
               <DateTimePicker value={date} mode="date" display="default"
@@ -194,14 +199,14 @@ export function AddEntrySheet({ visible, bookId, bookColor, existingSections, ed
             )}
 
             {/* Notes */}
-            <Text style={styles.label}>Notes (optional)</Text>
+            <Text style={[styles.label, { color: colors.gray[700] }]}>Notes (optional)</Text>
             <TextInput
-              style={[styles.input, { height: 60 }]}
+              style={[styles.input, { backgroundColor: colors.gray[50], borderColor: colors.gray[200], color: colors.gray[900], height: 60 }]}
               placeholder="Any additional details..."
               value={notes}
               onChangeText={setNotes}
               multiline
-              placeholderTextColor={Colors.gray[400]}
+              placeholderTextColor={colors.gray[400]}
             />
           </ScrollView>
 
@@ -212,7 +217,7 @@ export function AddEntrySheet({ visible, bookId, bookColor, existingSections, ed
             onClear={handleClear}
             onSubmit={handleSave}
             disabled={saving}
-            submitColor={bookColor || Colors.primary[600]}
+            submitColor={bookColor || colors.primary[600]}
           />
         </View>
       </View>

@@ -7,7 +7,8 @@
 
 import { getDatabase, initDatabase } from './database';
 import { safeDivide } from '../utils/mathUtils';
-import { subMonths } from 'date-fns';
+import { parseDate } from '../utils/dateUtils';
+import { addDays, endOfMonth, format, startOfMonth, startOfWeek, subMonths } from 'date-fns';
 
 // ── TYPES ──────────────────────────────────────────────────────────
 
@@ -119,14 +120,15 @@ export async function fetchPeriodData(
 ): Promise<PeriodData> {
   const db = await ensureDb();
 
-  // Calculate previous period
-  const prevEnd = new Date(startDate);
+  // Calculate previous period in local calendar time
+  const parsedStart = parseDate(startDate) ?? new Date();
+  const prevEnd = new Date(parsedStart);
   prevEnd.setDate(prevEnd.getDate() - 1);
   const prevStart = new Date(prevEnd);
   prevStart.setDate(prevStart.getDate() - (daysInPeriod - 1));
 
-  const prevStartDate = prevStart.toISOString().split('T')[0];
-  const prevEndDate = prevEnd.toISOString().split('T')[0];
+  const prevStartDate = format(prevStart, 'yyyy-MM-dd');
+  const prevEndDate = format(prevEnd, 'yyyy-MM-dd');
 
   // QUERY 1: All transactions in period (expense + income, no transfers)
   const transactions = await db.getAllAsync<RawTransaction>(
@@ -227,32 +229,26 @@ export async function fetchPeriodData(
 // ── DATE RANGE HELPERS ─────────────────────────────────────────────
 
 export function getDailyRange(date: Date): { startDate: string; endDate: string; daysInPeriod: number } {
-  const d = date.toISOString().split('T')[0];
+  const d = format(date, 'yyyy-MM-dd');
   return { startDate: d, endDate: d, daysInPeriod: 1 };
 }
 
 export function getWeeklyRange(date: Date): { startDate: string; endDate: string; daysInPeriod: number } {
-  const day = date.getDay();
-  const diff = date.getDate() - day + (day === 0 ? -6 : 1); // Monday
-  const monday = new Date(date);
-  monday.setDate(diff);
-  const sunday = new Date(monday);
-  sunday.setDate(monday.getDate() + 6);
+  const monday = startOfWeek(date, { weekStartsOn: 1 });
+  const sunday = addDays(monday, 6);
   return {
-    startDate: monday.toISOString().split('T')[0],
-    endDate: sunday.toISOString().split('T')[0],
+    startDate: format(monday, 'yyyy-MM-dd'),
+    endDate: format(sunday, 'yyyy-MM-dd'),
     daysInPeriod: 7,
   };
 }
 
 export function getMonthlyRange(date: Date): { startDate: string; endDate: string; daysInPeriod: number } {
-  const year = date.getFullYear();
-  const month = date.getMonth();
-  const start = new Date(year, month, 1);
-  const end = new Date(year, month + 1, 0);
+  const start = startOfMonth(date);
+  const end = endOfMonth(date);
   return {
-    startDate: start.toISOString().split('T')[0],
-    endDate: end.toISOString().split('T')[0],
+    startDate: format(start, 'yyyy-MM-dd'),
+    endDate: format(end, 'yyyy-MM-dd'),
     daysInPeriod: end.getDate(),
   };
 }

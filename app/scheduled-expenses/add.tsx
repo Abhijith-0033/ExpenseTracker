@@ -3,7 +3,8 @@ import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, Switch
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { ArrowLeft, Clock, ChevronDown, Check, Tag } from 'lucide-react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Colors, Typography, Layout } from '../../constants/Theme';
+import { Typography, Layout } from '../../constants/Theme';
+import { useTheme } from '../../context/ThemeContext';
 import { getDatabase, getScheduledExpenseById, insertScheduledExpense, updateScheduledExpense } from '../../services/database';
 import { scheduleNotificationsForExpense, cancelNotificationsForExpense } from '../../src/scheduled/ScheduledExpenseEngine';
 import DateTimePicker from '@react-native-community/datetimepicker';
@@ -20,8 +21,14 @@ const DAYS_OF_WEEK = [
 
 export default function AddEditScheduledExpense() {
   const router = useRouter();
+  const { colors, isDark } = useTheme();
+  const styles = createStyles(colors, isDark);
   const params = useLocalSearchParams();
   const editId = params.id ? parseInt(params.id as string) : null;
+  const prefillAmount = Array.isArray(params.prefill_amount) ? params.prefill_amount[0] : params.prefill_amount;
+  const prefillCategory = Array.isArray(params.prefill_category) ? params.prefill_category[0] : params.prefill_category;
+  const prefillAccountId = Array.isArray(params.prefill_account_id) ? params.prefill_account_id[0] : params.prefill_account_id;
+  const prefillDescription = Array.isArray(params.prefill_description) ? params.prefill_description[0] : params.prefill_description;
 
   // Form State
   const [name, setName] = useState('');
@@ -54,7 +61,9 @@ export default function AddEditScheduledExpense() {
   const loadMeta = async () => {
     try {
       const db = getDatabase();
-      const accs = await db.getAllAsync<any>('SELECT * FROM accounts');
+      const accs = await db.getAllAsync<any>(
+        "SELECT * FROM accounts WHERE type != 'meta_categories' AND COALESCE(is_system, 0) = 0"
+      );
       setAccounts(accs);
       
       const cats = await db.getAllAsync<any>("SELECT * FROM categories WHERE name NOT IN ('Transfer')");
@@ -84,15 +93,37 @@ export default function AddEditScheduledExpense() {
             setSelectedDays([]);
           }
 
-          const [h, m] = item.scheduled_time.split(':').map(Number);
-          const tDate = new Date();
-          tDate.setHours(h);
-          tDate.setMinutes(m);
-          setTime(tDate);
+          if (typeof item.scheduled_time === 'string' && item.scheduled_time.includes(':')) {
+            const [hRaw, mRaw] = item.scheduled_time.split(':');
+            const h = Number(hRaw);
+            const m = Number(mRaw);
+            if (!Number.isNaN(h) && !Number.isNaN(m) && h >= 0 && h <= 23 && m >= 0 && m <= 59) {
+              const tDate = new Date();
+              tDate.setHours(h, m, 0, 0);
+              setTime(tDate);
+            }
+          }
         }
       } else {
-        // Defaults
-        if (accs.length > 0) {
+        // Apply prefill params (e.g. from "Repeat" action) or defaults
+        if (prefillAmount) {
+          setAmount(String(prefillAmount));
+        }
+        if (prefillDescription) {
+          setDescription(String(prefillDescription));
+        }
+        if (prefillCategory) {
+          const matchedCat = cats.find(
+            c => c.name.toLowerCase() === String(prefillCategory).toLowerCase() || String(c.id) === String(prefillCategory)
+          );
+          if (matchedCat) {
+            setSelectedCategoryId(matchedCat.id);
+          }
+        }
+        const parsedPrefillAccId = prefillAccountId ? parseInt(String(prefillAccountId), 10) : NaN;
+        if (Number.isFinite(parsedPrefillAccId) && accs.some(a => a.id === parsedPrefillAccId)) {
+          setSelectedAccountId(parsedPrefillAccId);
+        } else if (accs.length > 0) {
           setSelectedAccountId(accs[0].id); // Free user default cash / first account
         }
       }
@@ -185,91 +216,95 @@ export default function AddEditScheduledExpense() {
 
   if (loading) {
     return (
-      <SafeAreaView style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color={Colors.primary[500]} />
+      <SafeAreaView style={[styles.loadingContainer, { backgroundColor: colors.gray[50] }]}>
+        <ActivityIndicator size="large" color={colors.primary[500]} />
       </SafeAreaView>
     );
   }
 
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
+    <SafeAreaView style={[styles.container, { backgroundColor: colors.gray[50] }]} edges={['top']}>
       {/* Header */}
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
-          <ArrowLeft size={22} color={Colors.gray[800]} />
+      <View style={[styles.header, { backgroundColor: colors.white }]}>
+        <TouchableOpacity onPress={() => router.back()} style={[styles.backBtn, { backgroundColor: colors.white }]}>
+          <ArrowLeft size={22} color={colors.gray[800]} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>{editId ? 'Edit Schedule' : 'New Schedule'}</Text>
+        <Text style={[styles.headerTitle, { color: colors.gray[900] }]}>{editId ? 'Edit Schedule' : 'New Schedule'}</Text>
         <View style={{ width: 44 }} />
       </View>
 
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         {/* Name input */}
         <View style={styles.formGroup}>
-          <Text style={styles.label}>Name *</Text>
+          <Text style={[styles.label, { color: colors.gray[700] }]}>Name *</Text>
           <TextInput
-            style={styles.input}
+            style={[styles.input, { backgroundColor: colors.white, borderColor: colors.gray[200], color: colors.gray[900] }]}
             placeholder="e.g. Broadband Bill"
             value={name}
             onChangeText={setName}
-            placeholderTextColor={Colors.gray[400]}
+            placeholderTextColor={colors.gray[400]}
           />
         </View>
 
         {/* Amount input */}
         <View style={styles.formGroup}>
-          <Text style={styles.label}>Amount (₹) *</Text>
+          <Text style={[styles.label, { color: colors.gray[700] }]}>Amount (₹) *</Text>
           <TextInput
-            style={styles.input}
+            style={[styles.input, { backgroundColor: colors.white, borderColor: colors.gray[200], color: colors.gray[900] }]}
             placeholder="0.00"
             keyboardType="numeric"
             value={amount}
             onChangeText={setAmount}
-            placeholderTextColor={Colors.gray[400]}
+            placeholderTextColor={colors.gray[400]}
           />
         </View>
 
         {/* Category Picker */}
         <View style={styles.formGroup}>
-          <Text style={styles.label}>Category & Subcategory *</Text>
-          <TouchableOpacity style={styles.pickerTrigger} onPress={() => setShowCategoryModal(true)}>
-            <Tag size={18} color={Colors.gray[400]} style={{ marginRight: 12 }} />
-            <Text style={[styles.pickerText, !selectedCategory && { color: Colors.gray[400] }]}>
+          <Text style={[styles.label, { color: colors.gray[700] }]}>Category & Subcategory *</Text>
+          <TouchableOpacity style={[styles.pickerTrigger, { backgroundColor: colors.white, borderColor: colors.gray[200] }]} onPress={() => setShowCategoryModal(true)}>
+            <Tag size={18} color={colors.gray[400]} style={{ marginRight: 12 }} />
+            <Text style={[styles.pickerText, { color: colors.gray[900] }, !selectedCategory && { color: colors.gray[400] }]}>
               {selectedCategory ? `${selectedCategory.name}${selectedSubcategory ? ` / ${selectedSubcategory.name}` : ''}` : 'Select Category'}
             </Text>
-            <ChevronDown size={18} color={Colors.gray[400]} />
+            <ChevronDown size={18} color={colors.gray[400]} />
           </TouchableOpacity>
         </View>
 
         {/* Account Picker */}
         <View style={styles.formGroup}>
-          <Text style={styles.label}>Account *</Text>
+          <Text style={[styles.label, { color: colors.gray[700] }]}>Account *</Text>
           <TouchableOpacity 
-            style={styles.pickerTrigger} 
+            style={[styles.pickerTrigger, { backgroundColor: colors.white, borderColor: colors.gray[200] }]} 
             onPress={() => setShowAccountModal(true)}
           >
-            <View style={styles.pickerIconContainer}>
-              <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: Colors.primary[500] }} />
+            <View style={[styles.pickerIconContainer, { backgroundColor: colors.primary[50] }]}>
+              <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: colors.primary[500] }} />
             </View>
-            <Text style={styles.pickerText}>
+            <Text style={[styles.pickerText, { color: colors.gray[900] }]}>
               {selectedAccount ? selectedAccount.name : 'Select Account'}
             </Text>
-            <ChevronDown size={18} color={Colors.gray[400]} />
+            <ChevronDown size={18} color={colors.gray[400]} />
           </TouchableOpacity>
         </View>
 
         {/* Schedule Days */}
         <View style={styles.formGroup}>
-          <Text style={styles.label}>Repeats On (Days of Week) *</Text>
+          <Text style={[styles.label, { color: colors.gray[700] }]}>Repeats On (Days of Week) *</Text>
           <View style={styles.daysContainer}>
             {DAYS_OF_WEEK.map(day => {
               const active = selectedDays.includes(day.value);
               return (
                 <TouchableOpacity
                   key={day.value}
-                  style={[styles.dayChip, active && styles.dayChipActive]}
+                  style={[
+                    styles.dayChip,
+                    { backgroundColor: colors.white, borderColor: colors.gray[200] },
+                    active && { backgroundColor: colors.primary[500], borderColor: colors.primary[500] },
+                  ]}
                   onPress={() => toggleDay(day.value)}
                 >
-                  <Text style={[styles.dayChipText, active && styles.dayChipTextActive]}>{day.label}</Text>
+                  <Text style={[styles.dayChipText, { color: colors.gray[600] }, active && styles.dayChipTextActive]}>{day.label}</Text>
                 </TouchableOpacity>
               );
             })}
@@ -278,49 +313,49 @@ export default function AddEditScheduledExpense() {
 
         {/* Time Picker */}
         <View style={styles.formGroup}>
-          <Text style={styles.label}>Scheduled Time *</Text>
-          <TouchableOpacity style={styles.pickerTrigger} onPress={() => setShowTimePicker(true)}>
-            <Clock size={18} color={Colors.gray[400]} style={{ marginRight: 12 }} />
-            <Text style={styles.pickerText}>
+          <Text style={[styles.label, { color: colors.gray[700] }]}>Scheduled Time *</Text>
+          <TouchableOpacity style={[styles.pickerTrigger, { backgroundColor: colors.white, borderColor: colors.gray[200] }]} onPress={() => setShowTimePicker(true)}>
+            <Clock size={18} color={colors.gray[400]} style={{ marginRight: 12 }} />
+            <Text style={[styles.pickerText, { color: colors.gray[900] }]}>
               {time.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
             </Text>
-            <ChevronDown size={18} color={Colors.gray[400]} />
+            <ChevronDown size={18} color={colors.gray[400]} />
           </TouchableOpacity>
         </View>
 
         {/* Description */}
         <View style={styles.formGroup}>
-          <Text style={styles.label}>Description (Optional)</Text>
+          <Text style={[styles.label, { color: colors.gray[700] }]}>Description (Optional)</Text>
           <TextInput
-            style={[styles.input, { height: 80, textAlignVertical: 'top' }]}
+            style={[styles.input, { backgroundColor: colors.white, borderColor: colors.gray[200], color: colors.gray[900], height: 80, textAlignVertical: 'top' }]}
             placeholder="Add notes..."
             multiline
             value={description}
             onChangeText={setDescription}
-            placeholderTextColor={Colors.gray[400]}
+            placeholderTextColor={colors.gray[400]}
           />
         </View>
 
         {/* Auto Create toggle */}
-        <View style={styles.toggleRow}>
+        <View style={[styles.toggleRow, { borderColor: colors.gray[200] }]}>
           <View style={{ flex: 1, paddingRight: 16 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-              <Text style={styles.toggleTitle}>Auto-Create Transaction</Text>
+              <Text style={[styles.toggleTitle, { color: colors.gray[900] }]}>Auto-Create Transaction</Text>
             </View>
-            <Text style={styles.toggleDesc}>{"If enabled, transactions are created automatically. If disabled, you'll receive a push notification to approve/reject."}</Text>
+            <Text style={[styles.toggleDesc, { color: colors.gray[400] }]}>{"If enabled, transactions are created automatically. If disabled, you'll receive a push notification to approve/reject."}</Text>
           </View>
           <Switch
             value={autoCreate}
             onValueChange={setAutoCreate}
-            trackColor={{ false: Colors.gray[200], true: Colors.primary[500] }}
-            thumbColor={Colors.white}
+            trackColor={{ false: colors.gray[200], true: colors.primary[500] }}
+            thumbColor="#FFFFFF"
           />
         </View>
 
         {/* Save button */}
-        <TouchableOpacity style={styles.saveBtn} onPress={handleSave} disabled={saving}>
+        <TouchableOpacity style={[styles.saveBtn, { backgroundColor: colors.primary[500] }]} onPress={handleSave} disabled={saving}>
           {saving ? (
-            <ActivityIndicator size="small" color={Colors.white} />
+            <ActivityIndicator size="small" color="#FFFFFF" />
           ) : (
             <Text style={styles.saveBtnText}>{editId ? 'Save Changes' : 'Create Schedule'}</Text>
           )}
@@ -341,29 +376,29 @@ export default function AddEditScheduledExpense() {
       )}
 
       {/* Account Modal */}
-      <Modal visible={showAccountModal} transparent animationType="slide">
+      <Modal visible={showAccountModal} transparent animationType="slide" onRequestClose={() => setShowAccountModal(false)}>
         <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
+          <View style={[styles.modalContent, { backgroundColor: colors.white }]}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Select Account</Text>
+              <Text style={[styles.modalTitle, { color: colors.gray[900] }]}>Select Account</Text>
               <TouchableOpacity onPress={() => setShowAccountModal(false)}>
-                <Text style={styles.modalCloseText}>✕</Text>
+                <Text style={[styles.modalCloseText, { color: colors.gray[400] }]}>✕</Text>
               </TouchableOpacity>
             </View>
             <ScrollView style={{ maxHeight: 300 }}>
               {accounts.map(acc => (
                 <TouchableOpacity
                   key={acc.id}
-                  style={styles.modalItem}
+                  style={[styles.modalItem, { borderBottomColor: colors.gray[100] }]}
                   onPress={() => {
                     setSelectedAccountId(acc.id);
                     setShowAccountModal(false);
                   }}
                 >
-                  <Text style={[styles.modalItemText, selectedAccountId === acc.id && { fontFamily: Typography.family.bold, color: Colors.primary[600] }]}>
+                  <Text style={[styles.modalItemText, { color: colors.gray[800] }, selectedAccountId === acc.id && { fontFamily: Typography.family.bold, color: colors.primary[600] }]}>
                     {acc.name} ({acc.type})
                   </Text>
-                  {selectedAccountId === acc.id && <Check size={18} color={Colors.primary[600]} />}
+                  {selectedAccountId === acc.id && <Check size={18} color={colors.primary[600]} />}
                 </TouchableOpacity>
               ))}
             </ScrollView>
@@ -372,13 +407,13 @@ export default function AddEditScheduledExpense() {
       </Modal>
 
       {/* Category Picker Modal */}
-      <Modal visible={showCategoryModal} transparent animationType="slide">
+      <Modal visible={showCategoryModal} transparent animationType="slide" onRequestClose={() => setShowCategoryModal(false)}>
         <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
+          <View style={[styles.modalContent, { backgroundColor: colors.white }]}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Select Category</Text>
+              <Text style={[styles.modalTitle, { color: colors.gray[900] }]}>Select Category</Text>
               <TouchableOpacity onPress={() => setShowCategoryModal(false)}>
-                <Text style={styles.modalCloseText}>✕</Text>
+                <Text style={[styles.modalCloseText, { color: colors.gray[400] }]}>✕</Text>
               </TouchableOpacity>
             </View>
             <ScrollView style={{ maxHeight: 400 }}>
@@ -395,7 +430,7 @@ export default function AddEditScheduledExpense() {
                       }}
                     >
                       <Text style={[styles.categoryHeaderPrefix]}>📦</Text>
-                      <Text style={[styles.categoryHeaderText, selectedCategoryId === cat.id && { fontFamily: Typography.family.bold, color: Colors.primary[600] }]}>
+                      <Text style={[styles.categoryHeaderText, { color: colors.gray[800] }, selectedCategoryId === cat.id && { fontFamily: Typography.family.bold, color: colors.primary[600] }]}>
                         {cat.name}
                       </Text>
                     </TouchableOpacity>
@@ -403,17 +438,17 @@ export default function AddEditScheduledExpense() {
                       {subCats.map(sub => (
                         <TouchableOpacity
                           key={sub.id}
-                          style={styles.subcategoryItem}
+                          style={[styles.subcategoryItem, { borderBottomColor: colors.gray[50] }]}
                           onPress={() => {
                             setSelectedCategoryId(cat.id);
                             setSelectedSubcategoryId(sub.id);
                             setShowCategoryModal(false);
                           }}
                         >
-                          <Text style={[styles.subcategoryItemText, selectedSubcategoryId === sub.id && { fontFamily: Typography.family.bold, color: Colors.primary[600] }]}>
+                          <Text style={[styles.subcategoryItemText, { color: colors.gray[600] }, selectedSubcategoryId === sub.id && { fontFamily: Typography.family.bold, color: colors.primary[600] }]}>
                             {sub.name}
                           </Text>
-                          {selectedSubcategoryId === sub.id && <Check size={14} color={Colors.primary[600]} />}
+                          {selectedSubcategoryId === sub.id && <Check size={14} color={colors.primary[600]} />}
                         </TouchableOpacity>
                       ))}
                     </View>
@@ -428,62 +463,62 @@ export default function AddEditScheduledExpense() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: Colors.gray[50] },
-  loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: Colors.gray[50] },
+const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
+  container: { flex: 1, backgroundColor: colors.gray[50] },
+  loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: colors.gray[50] },
   header: { 
     flexDirection: 'row', 
     alignItems: 'center', 
     paddingHorizontal: 20, 
     paddingVertical: 12, 
     justifyContent: 'space-between',
-    backgroundColor: Colors.white,
+    backgroundColor: colors.white,
     ...Layout.shadows.sm
   },
   backBtn: { 
     padding: 10, 
-    backgroundColor: Colors.white, 
+    backgroundColor: colors.white, 
     borderRadius: 12,
     ...Layout.shadows.sm
   },
-  headerTitle: { fontSize: 20, fontFamily: Typography.family.bold, color: Colors.gray[900] },
+  headerTitle: { fontSize: 20, fontFamily: Typography.family.bold, color: colors.gray[900] },
   scrollContent: { padding: 20, paddingBottom: 100 },
   formGroup: { marginBottom: 20 },
-  label: { fontSize: 14, fontFamily: Typography.family.bold, color: Colors.gray[700], marginBottom: 8 },
+  label: { fontSize: 14, fontFamily: Typography.family.bold, color: colors.gray[700], marginBottom: 8 },
   input: { 
-    backgroundColor: Colors.white, 
+    backgroundColor: colors.white, 
     borderRadius: 16, 
     paddingHorizontal: 16, 
     height: 56,
     fontSize: 16, 
     fontFamily: Typography.family.medium, 
-    color: Colors.gray[900],
+    color: colors.gray[900],
     borderWidth: 1,
-    borderColor: Colors.gray[200],
+    borderColor: colors.gray[200],
     ...Layout.shadows.sm
   },
   pickerTrigger: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: Colors.white,
+    backgroundColor: colors.white,
     borderRadius: 16,
     paddingHorizontal: 16,
     height: 56,
     borderWidth: 1,
-    borderColor: Colors.gray[200],
+    borderColor: colors.gray[200],
     ...Layout.shadows.sm
   },
   pickerText: {
     flex: 1,
     fontSize: 16,
     fontFamily: Typography.family.medium,
-    color: Colors.gray[900]
+    color: colors.gray[900]
   },
   pickerIconContainer: {
     width: 20,
     height: 20,
     borderRadius: 10,
-    backgroundColor: Colors.primary[50],
+    backgroundColor: isDark ? `${colors.primary[500]}22` : colors.primary[50],
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 12
@@ -498,24 +533,24 @@ const styles = StyleSheet.create({
     flex: 1,
     aspectRatio: 1,
     borderRadius: 12,
-    backgroundColor: Colors.white,
+    backgroundColor: colors.white,
     borderWidth: 1,
-    borderColor: Colors.gray[200],
+    borderColor: colors.gray[200],
     justifyContent: 'center',
     alignItems: 'center',
     ...Layout.shadows.sm
   },
   dayChipActive: {
-    backgroundColor: Colors.primary[500],
-    borderColor: Colors.primary[500]
+    backgroundColor: colors.primary[500],
+    borderColor: colors.primary[500]
   },
   dayChipText: {
     fontSize: 14,
     fontFamily: Typography.family.bold,
-    color: Colors.gray[600]
+    color: colors.gray[600]
   },
   dayChipTextActive: {
-    color: Colors.white
+    color: '#FFFFFF'
   },
   toggleRow: {
     flexDirection: 'row',
@@ -524,23 +559,23 @@ const styles = StyleSheet.create({
     paddingVertical: 16,
     borderTopWidth: 1,
     borderBottomWidth: 1,
-    borderColor: Colors.gray[200],
+    borderColor: colors.gray[200],
     marginBottom: 32
   },
   toggleTitle: {
     fontSize: 15,
     fontFamily: Typography.family.bold,
-    color: Colors.gray[900],
+    color: colors.gray[900],
     marginBottom: 4
   },
   toggleDesc: {
     fontSize: 12,
-    color: Colors.gray[400],
+    color: colors.gray[400],
     lineHeight: 18,
     fontFamily: Typography.family.regular
   },
   saveBtn: {
-    backgroundColor: Colors.primary[500],
+    backgroundColor: colors.primary[500],
     height: 60,
     borderRadius: 20,
     justifyContent: 'center',
@@ -548,7 +583,7 @@ const styles = StyleSheet.create({
     ...Layout.shadows.md
   },
   saveBtnText: {
-    color: Colors.white,
+    color: '#FFFFFF',
     fontSize: 16,
     fontFamily: Typography.family.bold
   },
@@ -558,7 +593,7 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end'
   },
   modalContent: {
-    backgroundColor: Colors.white,
+    backgroundColor: colors.white,
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
     padding: 24,
@@ -573,11 +608,11 @@ const styles = StyleSheet.create({
   modalTitle: {
     fontSize: 18,
     fontFamily: Typography.family.bold,
-    color: Colors.gray[900]
+    color: colors.gray[900]
   },
   modalCloseText: {
     fontSize: 20,
-    color: Colors.gray[400],
+    color: colors.gray[400],
     padding: 4
   },
   modalItem: {
@@ -586,12 +621,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: 14,
     borderBottomWidth: 1,
-    borderBottomColor: Colors.gray[100]
+    borderBottomColor: colors.gray[100]
   },
   modalItemText: {
     fontSize: 16,
     fontFamily: Typography.family.medium,
-    color: Colors.gray[800]
+    color: colors.gray[800]
   },
   categoryGroup: {
     marginBottom: 16
@@ -608,7 +643,7 @@ const styles = StyleSheet.create({
   categoryHeaderText: {
     fontSize: 16,
     fontFamily: Typography.family.bold,
-    color: Colors.gray[800]
+    color: colors.gray[800]
   },
   subCategoryList: {
     paddingLeft: 28,
@@ -620,11 +655,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: 10,
     borderBottomWidth: 1,
-    borderBottomColor: Colors.gray[50]
+    borderBottomColor: colors.gray[50]
   },
   subcategoryItemText: {
     fontSize: 14,
     fontFamily: Typography.family.medium,
-    color: Colors.gray[600]
+    color: colors.gray[600]
   }
 });

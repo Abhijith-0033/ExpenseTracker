@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Animated, Dimensions } from 'react-native';
-import { Colors, Typography, Layout } from '../../constants/Theme';
+import { Typography } from '../../constants/Theme';
+import { useTheme } from '../../context/ThemeContext';
 
 interface HeatMapCell {
   day: string;       // Mon, Tue, etc.
@@ -20,16 +21,17 @@ const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const CELL_WIDTH = (SCREEN_WIDTH - 80 - 70) / 7;
 const CELL_HEIGHT = 40;
 
-function getCellColor(amount: number, maxAmount: number): string {
-  if (amount === 0 || maxAmount === 0) return Colors.gray[100];
+function getCellColor(amount: number, maxAmount: number, colors: ReturnType<typeof useTheme>['colors']): string {
+  if (amount === 0 || maxAmount === 0) return colors.gray[100];
   const ratio = amount / maxAmount;
-  if (ratio < 0.25) return Colors.primary[500] + '33';
-  if (ratio < 0.5) return Colors.primary[500] + '66';
-  if (ratio < 0.75) return Colors.primary[500] + '99';
-  return Colors.primary[500];
+  if (ratio < 0.25) return colors.primary[500] + '33';
+  if (ratio < 0.5) return colors.primary[500] + '66';
+  if (ratio < 0.75) return colors.primary[500] + '99';
+  return colors.primary[500];
 }
 
 export function HeatMapGrid({ data, onCellPress }: HeatMapGridProps) {
+  const { colors } = useTheme();
   const anims = useRef(data.map(() => new Animated.Value(0))).current;
   const maxAmount = Math.max(...data.map(d => d.amount), 1);
 
@@ -52,7 +54,7 @@ export function HeatMapGrid({ data, onCellPress }: HeatMapGridProps) {
         <View style={{ width: 70 }} />
         {DAYS.map(day => (
           <View key={day} style={[styles.headerCell, { width: CELL_WIDTH }]}>
-            <Text style={styles.headerText}>{day[0]}</Text>
+            <Text style={[styles.headerText, { color: colors.gray[500] }]}>{day[0]}</Text>
           </View>
         ))}
       </View>
@@ -61,12 +63,12 @@ export function HeatMapGrid({ data, onCellPress }: HeatMapGridProps) {
       {PERIODS.map((period, pIdx) => (
         <View key={period} style={styles.row}>
           <View style={styles.rowLabel}>
-            <Text style={styles.rowLabelText}>{period}</Text>
+            <Text style={[styles.rowLabelText, { color: colors.gray[500] }]}>{period}</Text>
           </View>
           {DAYS.map((day, dIdx) => {
             const cellIdx = pIdx * 7 + dIdx;
             const cell = data[cellIdx] ?? { day, period, amount: 0, txCount: 0 };
-            const cellColor = getCellColor(cell.amount, maxAmount);
+            const cellColor = getCellColor(cell.amount, maxAmount, colors);
             return (
               <Animated.View
                 key={day}
@@ -94,10 +96,10 @@ const styles = StyleSheet.create({
   container: { width: '100%' },
   headerRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 4 },
   headerCell: { alignItems: 'center' },
-  headerText: { fontSize: 10, fontFamily: Typography.family.bold, color: Colors.gray[500] },
+  headerText: { fontSize: 10, fontFamily: Typography.family.bold },
   row: { flexDirection: 'row', alignItems: 'center', marginBottom: 4 },
   rowLabel: { width: 70, justifyContent: 'center' },
-  rowLabelText: { fontSize: 10, fontFamily: Typography.family.medium, color: Colors.gray[500] },
+  rowLabelText: { fontSize: 10, fontFamily: Typography.family.medium },
   cell: { borderRadius: 6, marginHorizontal: 2 },
   cellTouch: { flex: 1 },
 });

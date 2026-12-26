@@ -3,13 +3,17 @@ import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert, ActivityIn
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { ArrowLeft, Save, Eye, EyeOff, TrendingUp, Trash2 } from 'lucide-react-native';
 import { Colors, Layout, Typography, SemanticColors } from '../../../constants/Theme';
+import { useTheme } from '../../../context/ThemeContext';
 import { getDebtRecordById, updateDebtRecord, deleteDebtRecord } from '../../../services/debttracker/debtService';
 import { calculateInterestPreview, DebtRecord } from '../../../services/debttracker/DebtEngine';
 import { Snackbar } from '../../../components/Snackbar';
 import { FormField } from '../../../components/FormField';
+import { formatCurrency } from '../../../utils/currency';
+import { safeBack } from '../../../utils/navigation';
 
 export default function EditDebtScreen() {
   const router = useRouter();
+  const { colors, radius, isDark } = useTheme();
   const { id } = useLocalSearchParams<{ id: string }>();
   const debtId = parseInt(id);
   
@@ -109,12 +113,7 @@ export default function EditDebtScreen() {
         direction: direction,
       });
 
-      setSnackbarMessage('Debt updated successfully');
-      setSnackbarVisible(true);
-      
-      setTimeout(() => {
-        router.push('/debt-tracker' as any);
-      }, 1500);
+      safeBack(router, '/debt-tracker');
       
     } catch (error) {
       console.error('Failed to update debt:', error);
@@ -136,12 +135,7 @@ export default function EditDebtScreen() {
           onPress: async () => {
             try {
               await deleteDebtRecord(debtId);
-              setSnackbarMessage('Debt deleted successfully');
-              setSnackbarVisible(true);
-              
-              setTimeout(() => {
-                router.push('/debt-tracker' as any);
-              }, 1500);
+              router.replace('/debt-tracker' as any);
             } catch (_error) {
               Alert.alert('Error', 'Failed to delete debt');
             }
@@ -153,8 +147,8 @@ export default function EditDebtScreen() {
 
   if (initialLoading) {
     return (
-      <View style={styles.container}>
-        <ActivityIndicator size="large" color={Colors.primary[500]} style={{ marginTop: 100 }} />
+      <View style={[styles.container, { backgroundColor: colors.gray[50] }]}>
+        <ActivityIndicator size="large" color={colors.primary[500]} style={{ marginTop: 100 }} />
       </View>
     );
   }
@@ -164,13 +158,15 @@ export default function EditDebtScreen() {
       key={type}
       style={[
         styles.optionButton,
-        interestType === type && styles.optionButtonSelected
+        { backgroundColor: colors.gray[50], borderColor: colors.gray[200], borderRadius: radius.md },
+        interestType === type && { backgroundColor: isDark ? `${colors.primary[500]}28` : Colors.primary[50], borderColor: colors.primary[600] }
       ]}
       onPress={() => setInterestType(type)}
     >
       <Text style={[
         styles.optionButtonText,
-        interestType === type && styles.optionButtonTextSelected
+        { color: colors.gray[600] },
+        interestType === type && { color: colors.primary[600], fontFamily: Typography.family.bold }
       ]}>
         {label}
       </Text>
@@ -182,13 +178,15 @@ export default function EditDebtScreen() {
       key={freq}
       style={[
         styles.optionButton,
-        repaymentFreq === freq && styles.optionButtonSelected
+        { backgroundColor: colors.gray[50], borderColor: colors.gray[200], borderRadius: radius.md },
+        repaymentFreq === freq && { backgroundColor: isDark ? `${colors.primary[500]}28` : Colors.primary[50], borderColor: colors.primary[600] }
       ]}
       onPress={() => setRepaymentFreq(freq)}
     >
       <Text style={[
         styles.optionButtonText,
-        repaymentFreq === freq && styles.optionButtonTextSelected
+        { color: colors.gray[600] },
+        repaymentFreq === freq && { color: colors.primary[600], fontFamily: Typography.family.bold }
       ]}>
         {label}
       </Text>
@@ -200,12 +198,14 @@ export default function EditDebtScreen() {
       key={dir}
       style={[
         styles.directionOption,
+        { borderColor: colors.gray[200], borderRadius: radius.lg },
         direction === dir && { backgroundColor: color, borderColor: color }
       ]}
       onPress={() => setDirection(dir)}
     >
       <Text style={[
         styles.directionOptionText,
+        { color: colors.gray[600] },
         direction === dir && { color: 'white' }
       ]}>
         {label}
@@ -214,20 +214,20 @@ export default function EditDebtScreen() {
   );
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { backgroundColor: colors.gray[50] }]}>
       {/* Header */}
-      <View style={styles.header}>
+      <View style={[styles.header, { backgroundColor: colors.white }]}>
         <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
-          <ArrowLeft size={24} color={Colors.gray[900]} />
+          <ArrowLeft size={24} color={colors.gray[900]} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Edit Debt</Text>
+        <Text style={[styles.headerTitle, { color: colors.gray[900] }]}>Edit Debt</Text>
         <View style={styles.headerActions}>
-          <TouchableOpacity onPress={handleDelete} style={styles.deleteBtn}>
-            <Trash2 size={20} color={Colors.danger[600]} />
+          <TouchableOpacity onPress={handleDelete} style={[styles.deleteBtn, { backgroundColor: isDark ? `${colors.danger[500]}22` : Colors.danger[50] }]}>
+            <Trash2 size={20} color={isDark ? colors.danger[400] : Colors.danger[600]} />
           </TouchableOpacity>
           <TouchableOpacity 
             onPress={handleSave} 
-            style={[styles.saveBtn, loading && styles.saveBtnDisabled]}
+            style={[styles.saveBtn, { backgroundColor: colors.primary[600] }, loading && styles.saveBtnDisabled]}
             disabled={loading}
           >
             {loading ? (
@@ -241,8 +241,8 @@ export default function EditDebtScreen() {
 
       <ScrollView style={styles.scrollView} showsVerticalScrollIndicator={false}>
         {/* Direction Selection */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Debt Direction</Text>
+        <View style={[styles.section, { backgroundColor: colors.white, borderRadius: radius.lg }]}>
+          <Text style={[styles.sectionTitle, { color: colors.gray[900] }]}>Debt Direction</Text>
           <View style={styles.directionOptions}>
             {renderDirectionOption('borrowed', 'I borrowed money', SemanticColors.expense)}
             {renderDirectionOption('lent', 'I lent money', SemanticColors.income)}
@@ -250,8 +250,8 @@ export default function EditDebtScreen() {
         </View>
 
         {/* Basic Information */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Basic Information</Text>
+        <View style={[styles.section, { backgroundColor: colors.white, borderRadius: radius.lg }]}>
+          <Text style={[styles.sectionTitle, { color: colors.gray[900] }]}>Basic Information</Text>
           
           <FormField
             label="Person/Entity Name *"
@@ -292,14 +292,14 @@ export default function EditDebtScreen() {
         </View>
 
         {/* Interest Settings */}
-        <View style={styles.section}>
+        <View style={[styles.section, { backgroundColor: colors.white, borderRadius: radius.lg }]}>
           <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>Interest Settings</Text>
+            <Text style={[styles.sectionTitle, { color: colors.gray[900] }]}>Interest Settings</Text>
             <TouchableOpacity 
               onPress={() => setShowPreview(!showPreview)}
               style={styles.previewToggle}
             >
-              {showPreview ? <EyeOff size={20} color={Colors.gray[500]} /> : <Eye size={20} color={Colors.gray[500]} />}
+              {showPreview ? <EyeOff size={20} color={colors.gray[500]} /> : <Eye size={20} color={colors.gray[500]} />}
             </TouchableOpacity>
           </View>
 
@@ -311,7 +311,7 @@ export default function EditDebtScreen() {
             keyboardType="numeric"
           />
 
-          <Text style={styles.fieldLabel}>Interest Type</Text>
+          <Text style={[styles.fieldLabel, { color: colors.gray[700] }]}>Interest Type</Text>
           <View style={styles.optionsContainer}>
             {renderInterestTypeOption('none', 'No Interest')}
             {renderInterestTypeOption('simple', 'Simple Interest')}
@@ -323,32 +323,32 @@ export default function EditDebtScreen() {
 
           {/* Interest Preview */}
           {showPreview && rate > 0 && (
-            <View style={styles.previewCard}>
+            <View style={[styles.previewCard, { backgroundColor: isDark ? `${colors.primary[500]}15` : colors.primary[50], borderColor: colors.primary[200] }]}>
               <View style={styles.previewHeader}>
-                <TrendingUp size={16} color={Colors.primary[600]} />
-                <Text style={styles.previewTitle}>1-Year Interest Preview</Text>
+                <TrendingUp size={16} color={colors.primary[600]} />
+                <Text style={[styles.previewTitle, { color: colors.primary[600] }]}>1-Year Interest Preview</Text>
               </View>
               <View style={styles.previewRow}>
-                <Text style={styles.previewLabel}>Principal:</Text>
-                <Text style={styles.previewValue}>{formatCurrency(principalAmount)}</Text>
+                <Text style={[styles.previewLabel, { color: colors.gray[600] }]}>Principal:</Text>
+                <Text style={[styles.previewValue, { color: colors.gray[900] }]}>{formatCurrency(principalAmount)}</Text>
               </View>
               <View style={styles.previewRow}>
-                <Text style={styles.previewLabel}>Interest (1 year):</Text>
-                <Text style={styles.previewValue}>{formatCurrency(interestPreview.interestAmount)}</Text>
+                <Text style={[styles.previewLabel, { color: colors.gray[600] }]}>Interest (1 year):</Text>
+                <Text style={[styles.previewValue, { color: colors.gray[900] }]}>{formatCurrency(interestPreview.interestAmount)}</Text>
               </View>
-              <View style={[styles.previewRow, styles.previewRowTotal]}>
-                <Text style={styles.previewLabel}>Total after 1 year:</Text>
-                <Text style={styles.previewValue}>{formatCurrency(interestPreview.totalAmount)}</Text>
+              <View style={[styles.previewRow, styles.previewRowTotal, { borderTopColor: colors.primary[200] }]}>
+                <Text style={[styles.previewLabel, { color: colors.gray[600] }]}>Total after 1 year:</Text>
+                <Text style={[styles.previewValue, { color: colors.gray[900] }]}>{formatCurrency(interestPreview.totalAmount)}</Text>
               </View>
             </View>
           )}
         </View>
 
         {/* Repayment Settings */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Repayment Settings</Text>
+        <View style={[styles.section, { backgroundColor: colors.white, borderRadius: radius.lg }]}>
+          <Text style={[styles.sectionTitle, { color: colors.gray[900] }]}>Repayment Settings</Text>
           
-          <Text style={styles.fieldLabel}>Repayment Frequency</Text>
+          <Text style={[styles.fieldLabel, { color: colors.gray[700] }]}>Repayment Frequency</Text>
           <View style={styles.optionsContainer}>
             {renderRepaymentFreqOption('daily', 'Daily')}
             {renderRepaymentFreqOption('weekly', 'Weekly')}
@@ -369,10 +369,10 @@ export default function EditDebtScreen() {
 
         {/* Status Info */}
         {debt && debt.status === 'completed' && (
-          <View style={styles.section}>
-            <View style={styles.statusInfo}>
-              <Text style={styles.statusTitle}>Status: Completed</Text>
-              <Text style={styles.statusDescription}>
+          <View style={[styles.section, { backgroundColor: colors.white, borderRadius: radius.lg }]}>
+            <View style={[styles.statusInfo, { backgroundColor: isDark ? `${colors.success[500]}1A` : Colors.success[50] }]}>
+              <Text style={[styles.statusTitle, { color: isDark ? colors.success[400] : Colors.success[700] }]}>Status: Completed</Text>
+              <Text style={[styles.statusDescription, { color: isDark ? colors.success[400] : Colors.success[600] }]}>
                 This debt has been marked as completed. You can still edit details but the status remains completed.
               </Text>
             </View>
@@ -574,11 +574,3 @@ const styles = StyleSheet.create({
     lineHeight: 20,
   },
 });
-
-// Helper function for currency formatting
-function formatCurrency(amount: number): string {
-  return new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency: 'USD',
-  }).format(amount);
-}

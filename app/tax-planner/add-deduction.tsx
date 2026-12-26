@@ -1,8 +1,11 @@
-import React, { useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, Alert } from 'react-native';
+import React, { useState, useRef, useEffect } from 'react';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, Alert, ActivityIndicator } from 'react-native';
 import { useRouter } from 'expo-router';
 import { ArrowLeft } from 'lucide-react-native';
+import { format } from 'date-fns';
 import { Colors, Typography, Layout } from '../../constants/Theme';
+import { useTheme } from '../../context/ThemeContext';
+import { parseDate } from '../../utils/dateUtils';
 import { addTaxDeduction, getCurrentFY } from '../../services/taxplanner/taxPlannerService';
 import { TaxDeduction } from '../../services/taxplanner/TaxEngine';
 import { Snackbar } from '../../components/Snackbar';
@@ -21,12 +24,22 @@ const INSTRUMENTS: Record<string, string[]> = {
 
 export default function AddDeductionScreen() {
   const router = useRouter();
+  const { colors, radius, isDark } = useTheme();
   const [section, setSection] = useState<Section>('80C');
   const [instrument, setInstrument] = useState(INSTRUMENTS['80C'][0]);
   const [amount, setAmount] = useState('');
-  const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
+  const [date, setDate] = useState(format(new Date(), 'yyyy-MM-dd'));
   const [notes, setNotes] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
   const [snackbarVisible, setSnackbarVisible] = useState(false);
+  const navTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (navTimerRef.current) clearTimeout(navTimerRef.current);
+    };
+  }, []);
 
   const handleSectionChange = (s: Section) => {
     setSection(s);
@@ -34,46 +47,65 @@ export default function AddDeductionScreen() {
   };
 
   const handleSave = async () => {
+    if (saving || submitted) return;
+
     const amt = parseFloat(amount);
-    if (!amt || amt <= 0) {
-      Alert.alert('Error', 'Please enter a valid amount');
+    if (!Number.isFinite(amt) || amt <= 0) {
+      Alert.alert('Validation Error', 'Please enter a valid positive amount.');
       return;
     }
+
+    const trimmedDate = date.trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(trimmedDate) || !parseDate(trimmedDate)) {
+      Alert.alert('Validation Error', 'Please enter a valid investment date in YYYY-MM-DD format.');
+      return;
+    }
+
     const deduction: Omit<TaxDeduction, 'id'> = {
       financial_year: getCurrentFY(),
       section: section === '80CCD1B' ? '80CCD1B' : section as any,
       instrument_type: instrument,
       amount: amt,
-      date_invested: date,
-      notes: notes || undefined,
+      date_invested: trimmedDate,
+      notes: notes.trim() || undefined,
     };
-    await addTaxDeduction(deduction);
-    setSnackbarVisible(true);
-    setTimeout(() => router.back(), 800);
+
+    try {
+      setSaving(true);
+      await addTaxDeduction(deduction);
+      setSubmitted(true);
+      setSnackbarVisible(true);
+      navTimerRef.current = setTimeout(() => router.back(), 800);
+    } catch (e: any) {
+      console.error('Failed to add tax deduction:', e);
+      Alert.alert('Error', e?.message || 'Failed to save investment.');
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
-    <View style={styles.container}>
-      <View style={styles.header}>
+    <View style={[styles.container, { backgroundColor: colors.gray[50] }]}>
+      <View style={[styles.header, { backgroundColor: colors.white }]}>
         <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
-          <ArrowLeft size={24} color={Colors.gray[900]} />
+          <ArrowLeft size={24} color={colors.gray[900]} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Add Investment</Text>
+        <Text style={[styles.headerTitle, { color: colors.gray[900] }]}>Add Investment</Text>
         <View style={{ width: 40 }} />
       </View>
 
       <ScrollView style={styles.scroll} showsVerticalScrollIndicator={false}>
-        <View style={styles.card}>
+        <View style={[styles.card, { backgroundColor: colors.white, borderRadius: radius.lg }]}>
           {/* Section picker */}
-          <Text style={styles.label}>Section</Text>
+          <Text style={[styles.label, { color: colors.gray[700] }]}>Section</Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 16 }}>
             {SECTION_OPTIONS.map(s => (
               <TouchableOpacity
                 key={s}
-                style={[styles.sectionChip, section === s && styles.sectionChipActive]}
+                style={[styles.sectionChip, { backgroundColor: colors.gray[100] }, section === s && { backgroundColor: colors.primary[600] }]}
                 onPress={() => handleSectionChange(s)}
               >
-                <Text style={[styles.sectionChipText, section === s && styles.sectionChipTextActive]}>
+                <Text style={[styles.sectionChipText, { color: colors.gray[600] }, section === s && styles.sectionChipTextActive]}>
                   {s === '80CCD1B' ? '80CCD(1B)' : s}
                 </Text>
               </TouchableOpacity>
@@ -81,33 +113,45 @@ export default function AddDeductionScreen() {
           </ScrollView>
 
           {/* Instrument picker */}
-          <Text style={styles.label}>Instrument Type</Text>
+          <Text style={[styles.label, { color: colors.gray[700] }]}>Instrument Type</Text>
           <View style={{ marginBottom: 16 }}>
             {INSTRUMENTS[section].map(inst => (
               <TouchableOpacity
                 key={inst}
-                style={[styles.instrumentOption, instrument === inst && styles.instrumentOptionActive]}
+                style={[
+                  styles.instrumentOption,
+                  { backgroundColor: colors.gray[50], borderColor: colors.gray[200], borderRadius: radius.md },
+                  instrument === inst && { backgroundColor: isDark ? `${colors.primary[500]}28` : Colors.primary[100], borderColor: colors.primary[500] },
+                ]}
                 onPress={() => setInstrument(inst)}
               >
-                <Text style={[styles.instrumentText, instrument === inst && styles.instrumentTextActive]}>{inst}</Text>
+                <Text style={[styles.instrumentText, { color: colors.gray[700] }, instrument === inst && { color: isDark ? colors.primary[300] : Colors.primary[700], fontFamily: Typography.family.bold }]}>{inst}</Text>
               </TouchableOpacity>
             ))}
           </View>
 
           {/* Amount */}
-          <Text style={styles.label}>Amount (₹) *</Text>
-          <TextInput style={styles.input} keyboardType="numeric" value={amount} onChangeText={setAmount} placeholder="0" />
+          <Text style={[styles.label, { color: colors.gray[700] }]}>Amount (₹) *</Text>
+          <TextInput style={[styles.input, { backgroundColor: colors.gray[50], borderColor: colors.gray[200], borderRadius: radius.lg, color: colors.gray[900] }]} keyboardType="numeric" value={amount} onChangeText={setAmount} placeholder="0" placeholderTextColor={colors.gray[400]} />
 
           {/* Date */}
-          <Text style={styles.label}>Date Invested</Text>
-          <TextInput style={styles.input} value={date} onChangeText={setDate} placeholder="YYYY-MM-DD" />
+          <Text style={[styles.label, { color: colors.gray[700] }]}>Date Invested</Text>
+          <TextInput style={[styles.input, { backgroundColor: colors.gray[50], borderColor: colors.gray[200], borderRadius: radius.lg, color: colors.gray[900] }]} value={date} onChangeText={setDate} placeholder="YYYY-MM-DD" placeholderTextColor={colors.gray[400]} />
 
           {/* Notes */}
-          <Text style={styles.label}>Notes (Optional)</Text>
-          <TextInput style={[styles.input, styles.textArea]} value={notes} onChangeText={setNotes} placeholder="e.g. PPF account number..." multiline />
+          <Text style={[styles.label, { color: colors.gray[700] }]}>Notes (Optional)</Text>
+          <TextInput style={[styles.input, styles.textArea, { backgroundColor: colors.gray[50], borderColor: colors.gray[200], borderRadius: radius.lg, color: colors.gray[900] }]} value={notes} onChangeText={setNotes} placeholder="e.g. PPF account number..." placeholderTextColor={colors.gray[400]} multiline />
 
-          <TouchableOpacity style={styles.saveBtn} onPress={handleSave}>
-            <Text style={styles.saveBtnText}>Save Investment</Text>
+          <TouchableOpacity
+            style={[styles.saveBtn, { backgroundColor: colors.primary[600], borderRadius: radius.lg }, (saving || submitted) && { opacity: 0.7 }]}
+            onPress={handleSave}
+            disabled={saving || submitted}
+          >
+            {saving ? (
+              <ActivityIndicator size="small" color="#FFFFFF" />
+            ) : (
+              <Text style={styles.saveBtnText}>Save Investment</Text>
+            )}
           </TouchableOpacity>
         </View>
         <View style={{ height: 60 }} />

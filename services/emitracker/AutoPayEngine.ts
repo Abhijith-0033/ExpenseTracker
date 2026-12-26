@@ -83,6 +83,17 @@ export const processAutoPayForPayment = async (
     };
   }
 
+  const paymentAmount = payment.amount_paid ?? emiRecord.emi_amount;
+  if (!paymentAmount || paymentAmount <= 0) {
+    return {
+      success: false,
+      paymentId: payment.id,
+      transactionId: null,
+      message: 'Invalid payment amount',
+      error: 'Invalid payment amount',
+    };
+  }
+
   // Check account balance
   const account = await db.getFirstAsync<{ id: number; balance: number; name: string }>(
     'SELECT id, balance, name FROM accounts WHERE id = ?',
@@ -99,7 +110,7 @@ export const processAutoPayForPayment = async (
     };
   }
 
-  if (account.balance < payment.amount_paid!) {
+  if (account.balance < paymentAmount) {
     return {
       success: false,
       paymentId: payment.id,
@@ -111,44 +122,89 @@ export const processAutoPayForPayment = async (
 
   // Begin transaction
   let transactionId: number | null = null;
+  let failureResult: AutoPayResult | null = null;
+
   try {
-    // Step 1: Create expense transaction
-    await db.execAsync('BEGIN TRANSACTION');
+    await db.withTransactionAsync(async () => {
+      // Re-verify inside transaction to prevent double payments or stale balance reads
+      const currentPayment = await db.getFirstAsync<{ payment_status: string; amount_paid: number | null }>(
+        'SELECT payment_status, amount_paid FROM emi_payments WHERE id = ?',
+        [payment.id]
+      );
+      if (!currentPayment || currentPayment.payment_status === 'paid') {
+        failureResult = {
+          success: false,
+          paymentId: payment.id,
+          transactionId: null,
+          message: 'Payment already processed',
+          error: 'Already paid',
+        };
+        return;
+      }
 
-    const transactionResult = await db.runAsync(
-      `INSERT INTO transactions (amount, category, subcategory, account_id, date, description, created_at, type)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-      [
-        payment.amount_paid,
-        emiRecord.category || 'EMI',
-        emiRecord.name,
-        emiRecord.autopay_account_id,
-        today,
-        `EMI Payment: ${emiRecord.name}${emiRecord.lender_name ? ` (${emiRecord.lender_name})` : ''}`,
-        Date.now(),
-        'expense'
-      ]
-    );
+      const effectiveAmount = currentPayment.amount_paid ?? paymentAmount;
+      const currentAccount = await db.getFirstAsync<{ balance: number }>(
+        'SELECT balance FROM accounts WHERE id = ?',
+        [emiRecord.autopay_account_id!]
+      );
+      if (!currentAccount) {
+        failureResult = {
+          success: false,
+          paymentId: payment.id,
+          transactionId: null,
+          message: 'AutoPay account not found',
+          error: 'Account not found',
+        };
+        return;
+      }
+      if (currentAccount.balance < effectiveAmount) {
+        failureResult = {
+          success: false,
+          paymentId: payment.id,
+          transactionId: null,
+          message: 'Insufficient balance in account',
+          error: 'Insufficient balance',
+        };
+        return;
+      }
 
-    transactionId = transactionResult.lastInsertRowId;
+      // Step 1: Create expense transaction
+      const transactionResult = await db.runAsync(
+        `INSERT INTO transactions (amount, category, subcategory, account_id, date, description, created_at, type)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          effectiveAmount,
+          emiRecord.category || 'EMI',
+          emiRecord.name,
+          emiRecord.autopay_account_id!,
+          today,
+          `EMI Payment: ${emiRecord.name}${emiRecord.lender_name ? ` (${emiRecord.lender_name})` : ''}`,
+          Date.now(),
+          'expense'
+        ]
+      );
 
-    // Step 2: Update account balance
-    await db.runAsync(
-      'UPDATE accounts SET balance = balance - ? WHERE id = ?',
-      [payment.amount_paid, emiRecord.autopay_account_id]
-    );
+      transactionId = transactionResult.lastInsertRowId;
 
-    // Step 3: Mark payment as paid
-    await db.runAsync(
-      `UPDATE emi_payments 
-       SET paid_date = ?, amount_paid = ?, payment_status = 'paid', 
-           payment_mode = 'autopay', account_id = ?, transaction_id = ?, created_at = datetime('now')
-       WHERE id = ?`,
-      [today, payment.amount_paid, emiRecord.autopay_account_id, transactionId, payment.id]
-    );
+      // Step 2: Update account balance
+      await db.runAsync(
+        'UPDATE accounts SET balance = balance - ? WHERE id = ?',
+        [effectiveAmount, emiRecord.autopay_account_id!]
+      );
 
-    // Commit transaction
-    await db.execAsync('COMMIT');
+      // Step 3: Mark payment as paid
+      await db.runAsync(
+        `UPDATE emi_payments 
+         SET paid_date = ?, amount_paid = ?, payment_status = 'paid', 
+             payment_mode = 'autopay', account_id = ?, transaction_id = ?, created_at = datetime('now')
+         WHERE id = ?`,
+        [today, effectiveAmount, emiRecord.autopay_account_id!, transactionId, payment.id]
+      );
+    });
+
+    if (failureResult) {
+      return failureResult;
+    }
 
     return {
       success: true,
@@ -157,8 +213,6 @@ export const processAutoPayForPayment = async (
       message: `AutoPay successful: ${emiRecord.name}`,
     };
   } catch (error) {
-    // Rollback on error
-    await db.execAsync('ROLLBACK');
     console.error('AutoPay transaction failed:', error);
     return {
       success: false,
@@ -243,43 +297,50 @@ export const rollbackAutoPay = async (
   const db = getDatabase();
   if (!db) return false;
 
+  let rolledBack = false;
   try {
-    await db.execAsync('BEGIN TRANSACTION');
+    await db.withTransactionAsync(async () => {
+      // Get payment details
+      const payment = await db.getFirstAsync<{
+        transaction_id: number | null;
+        account_id: number | null;
+        amount_paid: number | null;
+        payment_status: string;
+      }>(
+        'SELECT transaction_id, account_id, amount_paid, payment_status FROM emi_payments WHERE id = ?',
+        [paymentId]
+      );
 
-    // Get payment details
-    const payment = await db.getFirstAsync<{
-      transaction_id: number | null;
-      account_id: number | null;
-      amount_paid: number | null;
-    }>('SELECT transaction_id, account_id, amount_paid FROM emi_payments WHERE id = ?', [paymentId]);
+      if (!payment || payment.payment_status !== 'paid') {
+        return;
+      }
 
-    if (!payment || !payment.transaction_id || !payment.account_id || !payment.amount_paid) {
-      await db.execAsync('ROLLBACK');
-      return false;
-    }
+      // Reverse account balance if recorded
+      if (payment.account_id && payment.amount_paid) {
+        await db.runAsync(
+          'UPDATE accounts SET balance = balance + ? WHERE id = ?',
+          [payment.amount_paid, payment.account_id]
+        );
+      }
 
-    // Reverse account balance
-    await db.runAsync(
-      'UPDATE accounts SET balance = balance + ? WHERE id = ?',
-      [payment.amount_paid, payment.account_id]
-    );
+      // Delete linked transaction if recorded
+      if (payment.transaction_id) {
+        await db.runAsync('DELETE FROM transactions WHERE id = ?', [payment.transaction_id]);
+      }
 
-    // Delete transaction
-    await db.runAsync('DELETE FROM transactions WHERE id = ?', [payment.transaction_id]);
+      // Reset payment status
+      await db.runAsync(
+        `UPDATE emi_payments 
+         SET paid_date = NULL, amount_paid = NULL, payment_status = 'pending', 
+             payment_mode = NULL, account_id = NULL, transaction_id = NULL
+         WHERE id = ?`,
+        [paymentId]
+      );
 
-    // Reset payment status
-    await db.runAsync(
-      `UPDATE emi_payments 
-       SET paid_date = NULL, amount_paid = NULL, payment_status = 'pending', 
-           payment_mode = NULL, transaction_id = NULL
-       WHERE id = ?`,
-      [paymentId]
-    );
-
-    await db.execAsync('COMMIT');
-    return true;
+      rolledBack = true;
+    });
+    return rolledBack;
   } catch (error) {
-    await db.execAsync('ROLLBACK');
     console.error('AutoPay rollback failed:', error);
     return false;
   }
@@ -345,6 +406,7 @@ export const getAutoPayEligibility = async (
   const dueDate = nextPayment.due_date;
   const isDueToday = isToday(parseISO(dueDate));
   const isOverdue = isBefore(parseISO(dueDate), new Date());
+  const nextAmount = nextPayment.amount_paid ?? emiRecord.emi_amount;
 
   if (!isDueToday && !isOverdue) {
     return {
@@ -352,17 +414,17 @@ export const getAutoPayEligibility = async (
       reason: 'Next payment not due yet',
       accountBalance: account.balance,
       nextPaymentDate: dueDate,
-      nextPaymentAmount: nextPayment.amount_paid || undefined,
+      nextPaymentAmount: nextAmount,
     };
   }
 
-  if (account.balance < (nextPayment.amount_paid || 0)) {
+  if (account.balance < nextAmount) {
     return {
       eligible: false,
       reason: 'Insufficient balance',
       accountBalance: account.balance,
       nextPaymentDate: dueDate,
-      nextPaymentAmount: nextPayment.amount_paid || undefined,
+      nextPaymentAmount: nextAmount,
     };
   }
 
@@ -370,7 +432,7 @@ export const getAutoPayEligibility = async (
     eligible: true,
     accountBalance: account.balance,
     nextPaymentDate: dueDate,
-    nextPaymentAmount: nextPayment.amount_paid || undefined,
+    nextPaymentAmount: nextAmount,
   };
 };
 

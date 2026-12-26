@@ -1,25 +1,27 @@
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, ScrollView } from 'react-native';
 import { AlertTriangle, RotateCcw } from 'lucide-react-native';
-import { Colors, Layout, Typography } from '../constants/Theme';
+import { Layout, Typography } from '../constants/Theme';
+import { useTheme } from '../context/ThemeContext';
 import { FallbackProps } from 'react-error-boundary';
 
 export const TabErrorFallback: React.FC<FallbackProps> = ({
     error,
     resetErrorBoundary
 }) => {
+    const { colors, isDark } = useTheme();
     const err = error as any;
     return (
-        <View style={styles.tabContainer}>
-            <View style={styles.card}>
-                <AlertTriangle size={36} color={Colors.danger[500]} style={styles.icon} />
-                <Text style={styles.title}>Section Error</Text>
-                <Text style={styles.message}>
+        <View style={[styles.tabContainer, { backgroundColor: colors.gray[50] }]}>
+            <View style={[styles.card, { backgroundColor: colors.white }]}>
+                <AlertTriangle size={36} color={colors.danger[500]} style={styles.icon} />
+                <Text style={[styles.title, { color: colors.gray[800] }]}>Section Error</Text>
+                <Text style={[styles.message, { color: colors.gray[500] }]}>
                     Something went wrong while rendering this section.
                 </Text>
-                <Text style={styles.errorText}>{err?.message || String(error)}</Text>
-                <TouchableOpacity style={styles.button} onPress={resetErrorBoundary}>
-                    <RotateCcw size={16} color={Colors.white} style={styles.buttonIcon} />
+                <Text style={[styles.errorText, { color: colors.danger[700], backgroundColor: isDark ? `${colors.danger[500]}22` : colors.danger[50] }]}>{err?.message || String(error)}</Text>
+                <TouchableOpacity style={[styles.button, { backgroundColor: colors.primary[600] }]} onPress={resetErrorBoundary}>
+                    <RotateCcw size={16} color="#FFFFFF" style={styles.buttonIcon} />
                     <Text style={styles.buttonText}>Try Again</Text>
                 </TouchableOpacity>
             </View>
@@ -31,26 +33,27 @@ export const RootErrorFallback: React.FC<FallbackProps> = ({
     error,
     resetErrorBoundary
 }) => {
+    const { colors } = useTheme();
     const err = error as any;
     return (
-        <ScrollView contentContainerStyle={styles.rootContainer}>
+        <ScrollView contentContainerStyle={[styles.rootContainer, { backgroundColor: colors.gray[50] }]}>
             <View style={styles.rootContent}>
-                <AlertTriangle size={64} color={Colors.danger[500]} style={styles.rootIcon} />
-                <Text style={styles.rootTitle}>App Encountered an Error</Text>
-                <Text style={styles.rootMessage}>
+                <AlertTriangle size={64} color={colors.danger[500]} style={styles.rootIcon} />
+                <Text style={[styles.rootTitle, { color: colors.gray[900] }]}>App Encountered an Error</Text>
+                <Text style={[styles.rootMessage, { color: colors.gray[500] }]}>
                     ExpenseTracker has encountered a critical error and needs to restart.
                 </Text>
-                <View style={styles.errorDetailsContainer}>
-                    <Text style={styles.errorDetailsTitle}>Error Details:</Text>
-                    <Text style={styles.errorDetailsText}>{err?.message || String(error)}</Text>
+                <View style={[styles.errorDetailsContainer, { backgroundColor: colors.gray[100], borderColor: colors.gray[200] }]}>
+                    <Text style={[styles.errorDetailsTitle, { color: colors.gray[800] }]}>Error Details:</Text>
+                    <Text style={[styles.errorDetailsText, { color: colors.danger[700] }]}>{err?.message || String(error)}</Text>
                     {err?.stack && (
-                        <Text style={styles.stackText} numberOfLines={8}>
+                        <Text style={[styles.stackText, { color: colors.gray[400] }]} numberOfLines={8}>
                             {err.stack}
                         </Text>
                     )}
                 </View>
-                <TouchableOpacity style={styles.rootButton} onPress={resetErrorBoundary}>
-                    <RotateCcw size={20} color={Colors.white} style={styles.buttonIcon} />
+                <TouchableOpacity style={[styles.rootButton, { backgroundColor: colors.primary[600] }]} onPress={resetErrorBoundary}>
+                    <RotateCcw size={20} color="#FFFFFF" style={styles.buttonIcon} />
                     <Text style={styles.rootButtonText}>Restart Application</Text>
                 </TouchableOpacity>
             </View>
@@ -64,11 +67,9 @@ const styles = StyleSheet.create({
         justifyContent: 'center',
         alignItems: 'center',
         padding: Layout.spacing.lg,
-        backgroundColor: Colors.gray[50],
     },
     card: {
         width: '100%',
-        backgroundColor: Colors.white,
         borderRadius: Layout.radius.lg,
         padding: Layout.spacing.lg,
         alignItems: 'center',
@@ -80,21 +81,17 @@ const styles = StyleSheet.create({
     title: {
         fontSize: Typography.size.lg,
         fontFamily: Typography.family.bold,
-        color: Colors.gray[800],
         marginBottom: Layout.spacing.xs,
     },
     message: {
         fontSize: Typography.size.sm,
         fontFamily: Typography.family.regular,
-        color: Colors.gray[500],
         textAlign: 'center',
         marginBottom: Layout.spacing.md,
     },
     errorText: {
         fontSize: Typography.size.xs,
         fontFamily: Typography.family.regular,
-        color: Colors.danger[700],
-        backgroundColor: Colors.danger[50],
         padding: Layout.spacing.sm,
         borderRadius: Layout.radius.sm,
         width: '100%',
@@ -104,7 +101,6 @@ const styles = StyleSheet.create({
     button: {
         flexDirection: 'row',
         alignItems: 'center',
-        backgroundColor: Colors.primary[600],
         paddingHorizontal: Layout.spacing.md,
         paddingVertical: Layout.spacing.sm,
         borderRadius: Layout.radius.md,
@@ -115,11 +111,10 @@ const styles = StyleSheet.create({
     buttonText: {
         fontSize: Typography.size.sm,
         fontFamily: Typography.family.medium,
-        color: Colors.white,
+        color: '#FFFFFF',
     },
     rootContainer: {
         flexGrow: 1,
-        backgroundColor: Colors.gray[50],
         justifyContent: 'center',
         padding: Layout.spacing.xl,
     },
@@ -132,47 +127,39 @@ const styles = StyleSheet.create({
     rootTitle: {
         fontSize: Typography.size.xl,
         fontFamily: Typography.family.bold,
-        color: Colors.gray[900],
         textAlign: 'center',
         marginBottom: Layout.spacing.sm,
     },
     rootMessage: {
         fontSize: Typography.size.md,
         fontFamily: Typography.family.regular,
-        color: Colors.gray[500],
         textAlign: 'center',
         marginBottom: Layout.spacing.xl,
     },
     errorDetailsContainer: {
         width: '100%',
-        backgroundColor: Colors.gray[100],
         padding: Layout.spacing.md,
         borderRadius: Layout.radius.md,
         borderWidth: 1,
-        borderColor: Colors.gray[200],
         marginBottom: Layout.spacing.xl,
     },
     errorDetailsTitle: {
         fontSize: Typography.size.sm,
         fontFamily: Typography.family.bold,
-        color: Colors.gray[800],
         marginBottom: Layout.spacing.xs,
     },
     errorDetailsText: {
         fontSize: Typography.size.sm,
         fontFamily: Typography.family.regular,
-        color: Colors.danger[700],
         marginBottom: Layout.spacing.sm,
     },
     stackText: {
         fontSize: Typography.size.xs,
         fontFamily: Typography.family.regular,
-        color: Colors.gray[400],
     },
     rootButton: {
         flexDirection: 'row',
         alignItems: 'center',
-        backgroundColor: Colors.primary[600],
         paddingHorizontal: Layout.spacing.lg,
         paddingVertical: Layout.spacing.md,
         borderRadius: Layout.radius.lg,
@@ -181,6 +168,6 @@ const styles = StyleSheet.create({
     rootButtonText: {
         fontSize: Typography.size.md,
         fontFamily: Typography.family.bold,
-        color: Colors.white,
+        color: '#FFFFFF',
     },
 });

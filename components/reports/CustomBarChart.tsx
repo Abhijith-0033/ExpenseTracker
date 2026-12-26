@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { View, StyleSheet, Dimensions, LayoutChangeEvent } from 'react-native';
 import Svg, { Rect, Line, Text as SvgText, Path, G } from 'react-native-svg';
 import { Colors, Typography } from '../../constants/Theme';
+import { useTheme } from '../../context/ThemeContext';
 
 /** Compact label for Y-axis: ₹1.2K, ₹5K, ₹1.2L */
 function fmtAxis(val: number): string {
@@ -37,6 +38,7 @@ const X_AXIS_HEIGHT = 20;
  * Completely clips inside the SVG canvas — immune to Android flexbox overflow bugs.
  */
 export function CustomBarChart({ groups, height = 150, showValues = false }: CustomBarChartProps) {
+  const { colors } = useTheme();
   const [containerWidth, setContainerWidth] = useState<number>(0);
 
   const onLayout = (e: LayoutChangeEvent) => {
@@ -72,13 +74,13 @@ export function CustomBarChart({ groups, height = 150, showValues = false }: Cus
                 y1={gridY}
                 x2={width}
                 y2={gridY}
-                stroke={Colors.gray[200]}
+                stroke={colors.gray[200]}
                 strokeWidth={1}
               />
               <SvgText
                 x={Y_AXIS_WIDTH - 6}
                 y={gridY + 3}
-                fill={Colors.gray[400]}
+                fill={colors.gray[400]}
                 fontSize={9}
                 fontFamily={Typography.family.regular}
                 textAnchor="end"
@@ -121,7 +123,7 @@ export function CustomBarChart({ groups, height = 150, showValues = false }: Cus
                       <SvgText
                         x={barX + barW / 2}
                         y={Math.max(10, barY - 4)}
-                        fill={Colors.gray[600]}
+                        fill={colors.gray[600]}
                         fontSize={7}
                         textAnchor="middle"
                       >
@@ -136,7 +138,7 @@ export function CustomBarChart({ groups, height = 150, showValues = false }: Cus
               <SvgText
                 x={groupX + groupW / 2}
                 y={chartHeight + 14}
-                fill={Colors.gray[500]}
+                fill={colors.gray[500]}
                 fontSize={9}
                 fontFamily={Typography.family.regular}
                 textAnchor="middle"
@@ -166,6 +168,7 @@ export interface HourBarChartProps {
  * SVG-based 24-Hour Distribution Chart
  */
 export function HourBarChart({ data, height = 130 }: HourBarChartProps) {
+  const { colors } = useTheme();
   const [containerWidth, setContainerWidth] = useState<number>(0);
 
   const onLayout = (e: LayoutChangeEvent) => {
@@ -199,13 +202,13 @@ export function HourBarChart({ data, height = 130 }: HourBarChartProps) {
                 y1={gridY}
                 x2={width}
                 y2={gridY}
-                stroke={Colors.gray[200]}
+                stroke={colors.gray[200]}
                 strokeWidth={1}
               />
               <SvgText
                 x={Y_AXIS_WIDTH - 6}
                 y={gridY + 3}
-                fill={Colors.gray[400]}
+                fill={colors.gray[400]}
                 fontSize={9}
                 fontFamily={Typography.family.regular}
                 textAnchor="end"
@@ -240,7 +243,7 @@ export function HourBarChart({ data, height = 130 }: HourBarChartProps) {
                 <SvgText
                   x={barX + barW / 2}
                   y={chartHeight + 14}
-                  fill={Colors.gray[400]}
+                  fill={colors.gray[400]}
                   fontSize={8}
                   fontFamily={Typography.family.regular}
                   textAnchor="middle"
@@ -279,6 +282,7 @@ export function CustomLineChart({
   color2 = Colors.success[500],
   height = 140,
 }: CustomLineChartProps) {
+  const { colors } = useTheme();
   const [containerWidth, setContainerWidth] = useState<number>(0);
 
   const onLayout = (e: LayoutChangeEvent) => {
@@ -335,13 +339,13 @@ export function CustomLineChart({
                 y1={gridY}
                 x2={width}
                 y2={gridY}
-                stroke={Colors.gray[200]}
+                stroke={colors.gray[200]}
                 strokeWidth={1}
               />
               <SvgText
                 x={Y_AXIS_WIDTH - 6}
                 y={gridY + 3}
-                fill={Colors.gray[400]}
+                fill={colors.gray[400]}
                 fontSize={9}
                 fontFamily={Typography.family.regular}
                 textAnchor="end"
@@ -379,7 +383,7 @@ export function CustomLineChart({
               key={i}
               x={x}
               y={chartHeight + 14}
-              fill={Colors.gray[500]}
+              fill={colors.gray[500]}
               fontSize={8}
               fontFamily={Typography.family.regular}
               textAnchor={i === 0 ? 'start' : i === n - 1 ? 'end' : 'middle'}
