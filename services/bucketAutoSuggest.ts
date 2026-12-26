@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { BucketType } from '../constants/bucketTypes';
 import { getDatabase, initDatabase } from './database';
+import { getActiveRuleBucketsContext } from './salary/salaryEngine';
 
 const AUTOSUGGEST_DONE_KEY = '@gastos_bucket_autosuggest_done_v1';
 const SUGGESTED_IDS_KEY = '@gastos_bucket_suggested_ids_v1';
@@ -75,16 +76,18 @@ export async function runOneTimeBucketAutoSuggest(): Promise<number[]> {
 
     await initDatabase();
     const db = getDatabase();
+    const ruleCtx = await getActiveRuleBucketsContext();
+    const allowedSet = new Set(ruleCtx.allowedBuckets);
     const nullRows = await db.getAllAsync<{ id: number; name: string }>(
       'SELECT id, name FROM categories WHERE bucket_type IS NULL'
     );
 
     const suggestedIds: number[] = [];
-    if (nullRows.length > 0) {
+    if (nullRows.length > 0 && ruleCtx.hasActiveRule) {
       await db.withTransactionAsync(async () => {
         for (const row of nullRows) {
           const matched = matchCategoryNameToBucket(row.name);
-          if (matched) {
+          if (matched && allowedSet.has(matched)) {
             await db.runAsync(
               'UPDATE categories SET bucket_type = ? WHERE id = ? AND bucket_type IS NULL',
               [matched, row.id]
@@ -125,6 +128,7 @@ export interface BucketReviewBannerState {
   showBanner: boolean;
   suggestedCount: number;
   unassignedCount: number;
+  outOfRuleCount: number;
   suggestedIds: number[];
 }
 
@@ -132,22 +136,35 @@ export async function getBucketReviewBannerState(): Promise<BucketReviewBannerSt
   try {
     await initDatabase();
     const db = getDatabase();
-    const row = await db.getFirstAsync<{ count: number }>(
-      "SELECT COUNT(*) as count FROM categories WHERE bucket_type IS NULL OR bucket_type = 'unassigned'"
-    );
-    const unassignedCount = row?.count ?? 0;
+    const [cats, ruleCtx] = await Promise.all([
+      db.getAllAsync<{ id: number; bucket_type: string | null }>('SELECT id, bucket_type FROM categories'),
+      getActiveRuleBucketsContext(),
+    ]);
+
+    const allowedSet = new Set<string>(ruleCtx.allowedBuckets);
+    let unassignedCount = 0;
+    let outOfRuleCount = 0;
+
+    for (const c of cats) {
+      if (!c.bucket_type || c.bucket_type === 'unassigned') {
+        unassignedCount++;
+      } else if (ruleCtx.hasActiveRule && !allowedSet.has(c.bucket_type)) {
+        outOfRuleCount++;
+      }
+    }
 
     const confirmed = (await AsyncStorage.getItem(REVIEW_CONFIRMED_KEY)) === 'true';
     const suggestedIds = confirmed ? [] : await getSuggestedCategoryIds();
 
     return {
-      showBanner: unassignedCount > 0 || suggestedIds.length > 0,
+      showBanner: unassignedCount > 0 || outOfRuleCount > 0 || suggestedIds.length > 0,
       suggestedCount: suggestedIds.length,
       unassignedCount,
+      outOfRuleCount,
       suggestedIds,
     };
   } catch (error) {
     console.error('getBucketReviewBannerState:', error);
-    return { showBanner: false, suggestedCount: 0, unassignedCount: 0, suggestedIds: [] };
+    return { showBanner: false, suggestedCount: 0, unassignedCount: 0, outOfRuleCount: 0, suggestedIds: [] };
   }
 }

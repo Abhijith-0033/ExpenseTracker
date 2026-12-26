@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, ScrollView, TouchableOpacity, StatusBar, TextIn
 import { useRouter } from 'expo-router';
 import { ArrowLeft, Calculator, CalendarCheck, AlertTriangle } from 'lucide-react-native';
 import { Colors, Layout, Typography } from '../constants/Theme';
+import { useTheme } from '../context/ThemeContext';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { formatCurrency } from '../utils/currency';
@@ -15,6 +16,7 @@ const { width: SCREEN_WIDTH } = Dimensions.get('window');
 export default function DebtCalculatorScreen() {
     const router = useRouter();
     const insets = useSafeAreaInsets();
+    const { colors, typography, radius, isDark } = useTheme();
 
     const [debtAmount, setDebtAmount] = useState('');
     const [interestRate, setInterestRate] = useState('5.0');
@@ -42,7 +44,7 @@ export default function DebtCalculatorScreen() {
         
         // Check if payment covers interest
         if (r > 0 && a <= r * p) {
-            return { error: "Monthly payment must be greater than monthly interest." };
+            return { error: "Monthly payment must be greater than monthly interest." } as const;
         }
 
         let months = 0;
@@ -87,27 +89,28 @@ export default function DebtCalculatorScreen() {
         }
 
         return {
+            error: null,
             months,
             payoffDate,
             totalInterest,
             totalPaid: p + totalInterest,
             chartData
-        };
+        } as const;
     }, [debtAmount, interestRate, monthlyPayment]);
 
     return (
         <KeyboardAvoidingView 
-            style={[styles.container, { paddingTop: insets.top }]} 
+            style={[styles.container, { paddingTop: insets.top, backgroundColor: colors.gray[50] }]} 
             behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
-            <StatusBar barStyle="dark-content" backgroundColor="transparent" translucent />
+            <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} backgroundColor="transparent" translucent />
 
             {/* Header */}
             <View style={styles.header}>
-                <TouchableOpacity onPress={() => router.back()} style={styles.iconBtn}>
-                    <ArrowLeft size={24} color={Colors.gray[900]} />
+                <TouchableOpacity onPress={() => router.back()} style={[styles.iconBtn, { backgroundColor: colors.white, borderRadius: radius.md }]}>
+                    <ArrowLeft size={24} color={colors.gray[900]} />
                 </TouchableOpacity>
-                <Text style={styles.headerTitle}>Debt Calculator</Text>
+                <Text style={[styles.headerTitle, { color: colors.gray[900], fontSize: typography.size.lg }]}>Debt Calculator</Text>
                 <View style={{ width: 40 }} />
             </View>
 
@@ -117,27 +120,27 @@ export default function DebtCalculatorScreen() {
                 {calcResult && !calcResult.error ? (
                     <LinearGradient
                         colors={['#8B5CF6', '#6D28D9']} // Purple gradient
-                        style={styles.resultCard}
+                        style={[styles.resultCard, { borderRadius: radius.xl }]}
                         start={{ x: 0, y: 0 }}
                         end={{ x: 1, y: 1 }}
                     >
                         <View style={styles.resultTop}>
                             <View style={styles.resultIconBox}>
-                                <CalendarCheck size={24} color={Colors.white} />
+                                <CalendarCheck size={24} color="#FFFFFF" />
                             </View>
                             <Text style={styles.resultBadge}>DEBT FREE BY</Text>
                         </View>
-                        <Text style={styles.resultDate}>{format(calcResult.payoffDate, 'MMMM yyyy')}</Text>
+                        <Text style={[styles.resultDate, { color: '#FFFFFF' }]}>{format(calcResult.payoffDate, 'MMMM yyyy')}</Text>
                         
                         <View style={styles.resultStats}>
                             <View style={styles.resultStat}>
                                 <Text style={styles.resultStatLabel}>Time Remaining</Text>
-                                <Text style={styles.resultStatValue}>{calcResult.months} months</Text>
+                                <Text style={[styles.resultStatValue, { color: '#FFFFFF' }]}>{calcResult.months} months</Text>
                             </View>
                             <View style={styles.resultStatDivider} />
                             <View style={styles.resultStat}>
                                 <Text style={styles.resultStatLabel}>Total Interest</Text>
-                                <Text style={styles.resultStatValue}>{formatCurrency(calcResult.totalInterest ?? 0)}</Text>
+                                <Text style={[styles.resultStatValue, { color: '#FFFFFF' }]}>{formatCurrency(calcResult.totalInterest ?? 0)}</Text>
                             </View>
                         </View>
 
@@ -160,68 +163,77 @@ export default function DebtCalculatorScreen() {
                         </View>
                     </LinearGradient>
                 ) : (
-                    <View style={styles.emptyCard}>
-                        <Calculator size={48} color={Colors.primary[200]} />
-                        <Text style={styles.emptyTitle}>Calculate Payoff Date</Text>
-                        <Text style={styles.emptySub}>Enter your debt details below to see when you will be completely debt free.</Text>
+                    <View
+                        style={[
+                            styles.emptyCard,
+                            {
+                                backgroundColor: isDark ? `${colors.primary[500]}18` : colors.primary[50],
+                                borderColor: isDark ? `${colors.primary[500]}33` : colors.primary[100],
+                                borderRadius: radius.xl,
+                            },
+                        ]}
+                    >
+                        <Calculator size={48} color={isDark ? colors.primary[400] : colors.primary[200]} />
+                        <Text style={[styles.emptyTitle, { color: isDark ? colors.primary[300] : colors.primary[800] }]}>Calculate Payoff Date</Text>
+                        <Text style={[styles.emptySub, { color: isDark ? colors.primary[400] : colors.primary[600] }]}>Enter your debt details below to see when you will be completely debt free.</Text>
                     </View>
                 )}
 
                 {calcResult?.error && (
-                    <View style={styles.errorBox}>
-                        <AlertTriangle size={20} color={Colors.danger[600]} />
-                        <Text style={styles.errorText}>{calcResult.error}</Text>
+                    <View style={[styles.errorBox, { backgroundColor: isDark ? 'rgba(212, 77, 77, 0.16)' : colors.danger[50], borderRadius: radius.lg }]}>
+                        <AlertTriangle size={20} color={isDark ? colors.danger[400] : colors.danger[600]} />
+                        <Text style={[styles.errorText, { color: isDark ? colors.danger[300] : colors.danger[700] }]}>{calcResult.error}</Text>
                     </View>
                 )}
 
                 {/* Input Section */}
-                <View style={styles.inputSection}>
-                    <Text style={styles.sectionTitle}>Debt Details</Text>
+                <View style={[styles.inputSection, { backgroundColor: colors.white, borderRadius: radius.xl }]}>
+                    <Text style={[styles.sectionTitle, { color: colors.gray[900], fontSize: typography.size.lg }]}>Debt Details</Text>
                     
                     <View style={styles.inputGroup}>
-                        <Text style={styles.inputLabel}>Total Debt Amount</Text>
-                        <View style={styles.inputWrapper}>
-                            <Text style={styles.currencyPrefix}>₹</Text>
+                        <Text style={[styles.inputLabel, { color: colors.gray[700] }]}>Total Debt Amount</Text>
+                        <View style={[styles.inputWrapper, { backgroundColor: colors.gray[50], borderColor: colors.gray[200], borderRadius: radius.lg }]}>
+                            <Text style={[styles.currencyPrefix, { color: colors.gray[400] }]}>₹</Text>
                             <TextInput
-                                style={styles.input}
+                                style={[styles.input, { color: colors.gray[900] }]}
                                 value={debtAmount}
                                 onChangeText={setDebtAmount}
                                 keyboardType="numeric"
                                 placeholder="0.00"
-                                placeholderTextColor={Colors.gray[400]}
+                                placeholderTextColor={colors.gray[400]}
                             />
                         </View>
                     </View>
 
                     <View style={styles.inputGroup}>
-                        <Text style={styles.inputLabel}>Annual Interest Rate (%)</Text>
-                        <View style={styles.inputWrapper}>
+                        <Text style={[styles.inputLabel, { color: colors.gray[700] }]}>Annual Interest Rate (%)</Text>
+                        <View style={[styles.inputWrapper, { backgroundColor: colors.gray[50], borderColor: colors.gray[200], borderRadius: radius.lg }]}>
                             <TextInput
-                                style={styles.input}
+                                style={[styles.input, { color: colors.gray[900] }]}
                                 value={interestRate}
                                 onChangeText={setInterestRate}
                                 keyboardType="numeric"
                                 placeholder="5.0"
-                                placeholderTextColor={Colors.gray[400]}
+                                placeholderTextColor={colors.gray[400]}
                             />
-                            <Text style={styles.percentSuffix}>%</Text>
+                            <Text style={[styles.percentSuffix, { color: colors.gray[400] }]}>%</Text>
                         </View>
                     </View>
 
                     <View style={styles.inputGroup}>
-                        <Text style={styles.inputLabel}>Monthly Payment</Text>
-                        <View style={styles.inputWrapper}>
-                            <Text style={styles.currencyPrefix}>₹</Text>
+                        <Text style={[styles.inputLabel, { color: colors.gray[700] }]}>Monthly Payment</Text>
+                        <View style={[styles.inputWrapper, { backgroundColor: colors.gray[50], borderColor: colors.gray[200], borderRadius: radius.lg }]}>
+                            <Text style={[styles.currencyPrefix, { color: colors.gray[400] }]}>₹</Text>
                             <TextInput
-                                style={styles.input}
+                                style={[styles.input, { color: colors.gray[900] }]}
                                 value={monthlyPayment}
                                 onChangeText={setMonthlyPayment}
                                 keyboardType="numeric"
                                 placeholder="0.00"
-                                placeholderTextColor={Colors.gray[400]}
+                                placeholderTextColor={colors.gray[400]}
                             />
                         </View>
-                        <Text style={styles.inputHint}>How much can you afford to pay each month?</Text>
+                        <Text style={[styles.inputHint, { color: colors.gray[400] }]}>How much can you afford to pay each month?</Text>
                     </View>
                 </View>
 

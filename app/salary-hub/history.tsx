@@ -48,6 +48,10 @@ export default function SalaryHistoryScreen() {
         data={cycles}
         keyExtractor={(item) => String(item.id)}
         contentContainerStyle={{ padding: Layout.spacing.md, gap: 10 }}
+        initialNumToRender={10}
+        maxToRenderPerBatch={10}
+        windowSize={5}
+        removeClippedSubviews={true}
         ListEmptyComponent={
           <EmptyState
             icon={<Calendar size={26} color={colors.primary[600]} />}

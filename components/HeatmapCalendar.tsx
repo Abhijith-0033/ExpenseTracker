@@ -2,7 +2,9 @@ import React, { useMemo } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { format, startOfMonth, endOfMonth, eachDayOfInterval, isSameDay, getDay } from 'date-fns';
 import { Colors } from '../constants/Theme';
+import { useTheme } from '../context/ThemeContext';
 import { Transaction } from '../services/database';
+import { parseDate } from '../utils/dateUtils';
 
 interface HeatmapCalendarProps {
     month: Date;
@@ -21,6 +23,7 @@ export const HeatmapCalendar: React.FC<HeatmapCalendarProps> = ({
     selectedDate,
     upcomingBills = [],
 }) => {
+    const { colors } = useTheme();
 
     // 1. Calculate Daily Totals & Max Spend
     const { dailyMap, maxSpend } = useMemo(() => {
@@ -31,7 +34,9 @@ export const HeatmapCalendar: React.FC<HeatmapCalendarProps> = ({
             const isExpense = t.type === 'expense'
                 || (!t.type && t.category !== 'Income' && t.category !== 'Transfer' && t.category !== 'Debt/Credit');
             if (!isExpense) return;
-            const key = format(new Date(t.date), 'yyyy-MM-dd');
+            const parsed = parseDate(t.date);
+            if (!parsed) return;
+            const key = format(parsed, 'yyyy-MM-dd');
             const newTotal = (map.get(key) || 0) + t.amount;
             map.set(key, newTotal);
             if (newTotal > max) max = newTotal;
@@ -86,17 +91,17 @@ export const HeatmapCalendar: React.FC<HeatmapCalendarProps> = ({
         const key = format(date, 'yyyy-MM-dd');
         const amount = dailyMap.get(key) || 0;
 
-        if (amount === 0) return Colors.gray[100]; // No spend
+        if (amount === 0) return colors.gray[100]; // No spend
 
         const intensity = maxSpend > 0 ? amount / maxSpend : 0;
 
         // Interpolate between light and dark brand color
         // Simple distinct levels for better readability on small screens
-        if (intensity > 0.8) return Colors.primary[900];
-        if (intensity > 0.6) return Colors.primary[700];
-        if (intensity > 0.4) return Colors.primary[500];
-        if (intensity > 0.2) return Colors.primary[300];
-        return Colors.primary[100];
+        if (intensity > 0.8) return colors.primary[900];
+        if (intensity > 0.6) return colors.primary[700];
+        if (intensity > 0.4) return colors.primary[500];
+        if (intensity > 0.2) return colors.primary[300];
+        return colors.primary[100];
     };
 
     const isSelected = (date: Date) => isSameDay(date, selectedDate);
@@ -107,7 +112,7 @@ export const HeatmapCalendar: React.FC<HeatmapCalendarProps> = ({
             <View style={styles.weekdayRow}>
                 {WEEKDAYS.map((d, i) => (
                     <View key={i} style={styles.colContainer}>
-                        <Text style={styles.dayLabel}>{d}</Text>
+                        <Text style={[styles.dayLabel, { color: colors.gray[500] }]}>{d}</Text>
                     </View>
                 ))}
             </View>
@@ -122,7 +127,8 @@ export const HeatmapCalendar: React.FC<HeatmapCalendarProps> = ({
 
                         const dayKey = format(day, 'yyyy-MM-dd');
                         const hasUpcoming = (upcomingMap.get(dayKey) || 0) > 0;
-                        const isDarkCell = ((dailyMap.get(dayKey) || 0) / (maxSpend || 1)) > 0.4;
+                        const daySpend = dailyMap.get(dayKey) || 0;
+                        const isDarkCell = (daySpend / (maxSpend || 1)) > 0.4;
                         const isDaySelected = isSelected(day);
 
                         return (
@@ -131,7 +137,7 @@ export const HeatmapCalendar: React.FC<HeatmapCalendarProps> = ({
                                     style={[
                                         styles.cell,
                                         { backgroundColor: getIntensityColor(day) },
-                                        isDaySelected && styles.selectedCell,
+                                        isDaySelected && [styles.selectedCell, { borderColor: colors.warning[500] }],
                                     ]}
                                     onPress={() => onDayPress(day)}
                                     activeOpacity={0.7}
@@ -140,7 +146,7 @@ export const HeatmapCalendar: React.FC<HeatmapCalendarProps> = ({
                                         style={[
                                             styles.dayText,
                                             isDaySelected && styles.selectedDayText,
-                                            dailyMap.get(dayKey) ? { color: Colors.gray[900] } : { color: Colors.gray[400] },
+                                            daySpend > 0 ? { color: '#1A1A2E' } : { color: colors.gray[400] },
                                             isDarkCell && { color: 'white' },
                                         ]}
                                     >
@@ -151,6 +157,7 @@ export const HeatmapCalendar: React.FC<HeatmapCalendarProps> = ({
                                         <View
                                             style={[
                                                 styles.upcomingDot,
+                                                { backgroundColor: colors.primary[600] },
                                                 isDarkCell && { backgroundColor: '#38BDF8' },
                                             ]}
                                         />
@@ -164,17 +171,17 @@ export const HeatmapCalendar: React.FC<HeatmapCalendarProps> = ({
 
             <View style={styles.legend}>
                 <View style={styles.upcomingLegendItem}>
-                    <View style={styles.upcomingDotSample} />
-                    <Text style={styles.legendLabel}>Upcoming</Text>
+                    <View style={[styles.upcomingDotSample, { backgroundColor: colors.primary[600] }]} />
+                    <Text style={[styles.legendLabel, { color: colors.gray[500] }]}>Upcoming</Text>
                 </View>
 
-                <Text style={styles.legendLabel}>Less</Text>
-                <View style={[styles.legendDot, { backgroundColor: Colors.primary[100] }]} />
-                <View style={[styles.legendDot, { backgroundColor: Colors.primary[300] }]} />
-                <View style={[styles.legendDot, { backgroundColor: Colors.primary[500] }]} />
-                <View style={[styles.legendDot, { backgroundColor: Colors.primary[700] }]} />
-                <View style={[styles.legendDot, { backgroundColor: Colors.primary[900] }]} />
-                <Text style={styles.legendLabel}>More</Text>
+                <Text style={[styles.legendLabel, { color: colors.gray[500] }]}>Less</Text>
+                <View style={[styles.legendDot, { backgroundColor: colors.primary[100] }]} />
+                <View style={[styles.legendDot, { backgroundColor: colors.primary[300] }]} />
+                <View style={[styles.legendDot, { backgroundColor: colors.primary[500] }]} />
+                <View style={[styles.legendDot, { backgroundColor: colors.primary[700] }]} />
+                <View style={[styles.legendDot, { backgroundColor: colors.primary[900] }]} />
+                <Text style={[styles.legendLabel, { color: colors.gray[500] }]}>More</Text>
             </View>
         </View>
     );

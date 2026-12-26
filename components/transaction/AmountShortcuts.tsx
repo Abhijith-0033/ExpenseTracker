@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
-import { Colors, Typography } from '../../constants/Theme';
+import { Typography } from '../../constants/Theme';
+import { useTheme } from '../../context/ThemeContext';
 
 export interface AmountShortcutsProps {
   visible: boolean;
@@ -19,6 +20,7 @@ export const AmountShortcuts: React.FC<AmountShortcutsProps> = ({
   visible,
   onSelect,
 }) => {
+  const { colors } = useTheme();
   if (!visible) return null;
 
   return (
@@ -29,10 +31,11 @@ export const AmountShortcuts: React.FC<AmountShortcutsProps> = ({
           onPress={() => onSelect(item.value)}
           style={({ pressed }) => [
             styles.chip,
-            pressed && styles.pressed,
+            { backgroundColor: colors.gray[100], borderColor: colors.gray[200] },
+            pressed && [styles.pressed, { backgroundColor: colors.gray[200] }],
           ]}
         >
-          <Text style={styles.chipText}>{item.label}</Text>
+          <Text style={[styles.chipText, { color: colors.gray[600] }]}>{item.label}</Text>
         </Pressable>
       ))}
     </View>
@@ -51,17 +54,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 14,
-    backgroundColor: Colors.gray[100],
     borderWidth: 1,
-    borderColor: Colors.gray[200],
   },
   pressed: {
     opacity: 0.7,
-    backgroundColor: Colors.gray[200],
   },
   chipText: {
     fontSize: Typography.size.xs,
     fontFamily: Typography.family.bold,
-    color: Colors.gray[600],
   },
 });

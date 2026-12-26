@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
-import { Colors, Typography } from '../../constants/Theme';
+import { Typography } from '../../constants/Theme';
+import { useTheme } from '../../context/ThemeContext';
 
 export type TransactionType = 'expense' | 'income' | 'transfer';
 
@@ -21,8 +22,9 @@ export const TypeSelector: React.FC<TypeSelectorProps> = ({
   onTypeChange,
   typeColor,
 }) => {
+  const { colors, isDark } = useTheme();
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { backgroundColor: isDark ? colors.gray[100] : 'rgba(0, 0, 0, 0.05)' }]}>
       {TYPES.map((t) => {
         const isActive = t.type === activeType;
         return (
@@ -39,7 +41,7 @@ export const TypeSelector: React.FC<TypeSelectorProps> = ({
             <Text
               style={[
                 styles.label,
-                isActive ? styles.activeLabel : styles.inactiveLabel,
+                isActive ? styles.activeLabel : { color: colors.gray[500] },
               ]}
             >
               {t.label}
@@ -54,7 +56,6 @@ export const TypeSelector: React.FC<TypeSelectorProps> = ({
 const styles = StyleSheet.create({
   container: {
     flexDirection: 'row',
-    backgroundColor: 'rgba(0, 0, 0, 0.05)',
     borderRadius: 16,
     padding: 3,
     alignSelf: 'center',
@@ -81,9 +82,6 @@ const styles = StyleSheet.create({
     fontFamily: Typography.family.bold,
   },
   activeLabel: {
-    color: Colors.white,
-  },
-  inactiveLabel: {
-    color: Colors.gray[500],
+    color: '#FFFFFF',
   },
 });

@@ -1,7 +1,8 @@
 
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { Colors, Layout, Typography } from '../constants/Theme';
+import { Layout, Typography } from '../constants/Theme';
+import { useTheme } from '../context/ThemeContext';
 
 interface MemberBalanceCardProps {
     name: string;
@@ -11,20 +12,21 @@ interface MemberBalanceCardProps {
 }
 
 export const MemberBalanceCard = ({ name, amount, totalSpent = 0 }: MemberBalanceCardProps) => {
+    const { colors, isDark } = useTheme();
     const isPositive = amount > 0;
     const isZero = Math.abs(amount) < 0.01;
 
     const color = isZero
-        ? Colors.gray[500]
+        ? colors.gray[500]
         : isPositive
-            ? Colors.success[600]
-            : Colors.danger[600];
+            ? colors.success[600]
+            : colors.danger[600];
 
     const bgColor = isZero
-        ? Colors.gray[50]
+        ? colors.gray[50]
         : isPositive
-            ? Colors.success[50]
-            : Colors.danger[50];
+            ? (isDark ? `${colors.success[500]}22` : colors.success[50])
+            : (isDark ? `${colors.danger[500]}22` : colors.danger[50]);
 
     const label = isZero
         ? 'Settled'
@@ -33,16 +35,16 @@ export const MemberBalanceCard = ({ name, amount, totalSpent = 0 }: MemberBalanc
             : 'Owes';
 
     return (
-        <View style={[styles.container, { backgroundColor: bgColor, borderColor: isZero ? Colors.gray[200] : 'transparent' }]}>
+        <View style={[styles.container, { backgroundColor: bgColor, borderColor: isZero ? colors.gray[200] : 'transparent' }]}>
             <View style={styles.topRow}>
-                <Text style={styles.name} numberOfLines={1}>{name}</Text>
+                <Text style={[styles.name, { color: colors.gray[900] }]} numberOfLines={1}>{name}</Text>
                 <Text style={[styles.label, { color }]}>{label}</Text>
             </View>
             <Text style={[styles.amount, { color }]}>
                 ₹{Math.abs(amount).toLocaleString('en-IN')}
             </Text>
             {totalSpent > 0 && (
-                <Text style={styles.spentSub}>Spent ₹{totalSpent.toLocaleString('en-IN')}</Text>
+                <Text style={[styles.spentSub, { color: colors.gray[500] }]}>Spent ₹{totalSpent.toLocaleString('en-IN')}</Text>
             )}
         </View>
     );
@@ -64,7 +66,6 @@ const styles = StyleSheet.create({
     name: {
         fontSize: 14,
         fontFamily: Typography.family.bold,
-        color: Colors.gray[900],
         marginBottom: 2,
     },
     label: {
@@ -80,7 +81,6 @@ const styles = StyleSheet.create({
     spentSub: {
         fontSize: 10,
         fontFamily: Typography.family.medium,
-        color: Colors.gray[500],
         marginTop: 4,
     },
 });

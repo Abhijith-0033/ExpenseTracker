@@ -12,8 +12,10 @@ import {
 } from 'react-native';
 import { LineChart, BarChart, PieChart } from 'react-native-gifted-charts';
 import { Colors, Typography, Layout } from '../constants/Theme';
+import { useTheme } from '../context/ThemeContext';
 import { formatCurrency } from '../utils/currency';
 import { format } from 'date-fns';
+import { parseDate } from '../utils/dateUtils';
 import { X } from 'lucide-react-native';
 
 const screenWidth = Dimensions.get('window').width;
@@ -21,40 +23,97 @@ const CHART_WIDTH = screenWidth - 96;
 
 // ─── Sub-components ───────────────────────────────────────────────────────────
 
-const Row: React.FC<{ label: string; value: string; highlight?: boolean }> = ({ label, value, highlight }) => (
-    <View style={styles.dataRow}>
-        <Text style={styles.dataLabel}>{label}</Text>
-        <Text style={[styles.dataValue, highlight && styles.dataValueHighlight]}>{value}</Text>
-    </View>
-);
+const Row: React.FC<{ label: string; value: string; highlight?: boolean }> = ({ label, value, highlight }) => {
+    const { colors, isDark } = useTheme();
+    return (
+        <View style={[styles.dataRow, { borderBottomColor: colors.gray[100] }]}>
+            <Text style={[styles.dataLabel, { color: colors.gray[600] }]}>{label}</Text>
+            <Text style={[styles.dataValue, { color: colors.gray[900] }, highlight && [styles.dataValueHighlight, { color: isDark ? colors.primary[400] : colors.primary[700] }]]}>{value}</Text>
+        </View>
+    );
+};
 
-const Divider = () => <View style={styles.divider} />;
+const Divider = () => {
+    const { colors } = useTheme();
+    return <View style={[styles.divider, { backgroundColor: colors.gray[200] }]} />;
+};
 
-const SectionTitle: React.FC<{ title: string }> = ({ title }) => (
-    <Text style={styles.sectionTitle}>{title}</Text>
-);
+const SectionTitle: React.FC<{ title: string }> = ({ title }) => {
+    const { colors } = useTheme();
+    return <Text style={[styles.sectionTitle, { color: colors.gray[700] }]}>{title}</Text>;
+};
 
 const ProgressBar: React.FC<{ progress: number; color?: string; height?: number }> = ({
-    progress, color = Colors.primary[500], height = 8
-}) => (
-    <View style={[styles.progressTrack, { height }]}>
-        <View style={[styles.progressFill, {
-            width: `${Math.round(Math.min(progress, 1) * 100)}%`,
-            backgroundColor: color,
-            height,
-        }]} />
-    </View>
-);
+    progress, color, height = 8
+}) => {
+    const { colors } = useTheme();
+    return (
+        <View style={[styles.progressTrack, { height, backgroundColor: colors.gray[100] }]}>
+            <View style={[styles.progressFill, {
+                width: `${Math.round(Math.min(progress, 1) * 100)}%`,
+                backgroundColor: color || colors.primary[500],
+                height,
+            }]} />
+        </View>
+    );
+};
+
+const InfoBox: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+    const { colors, radius } = useTheme();
+    return (
+        <View style={[styles.infoBox, { backgroundColor: colors.gray[50], borderColor: colors.gray[200], borderRadius: radius.md }]}>
+            <Text style={[styles.infoText, { color: colors.gray[600] }]}>{children}</Text>
+        </View>
+    );
+};
+
+const InfoBold: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+    const { colors } = useTheme();
+    return <Text style={[styles.infoBold, { color: colors.gray[800] }]}>{children}</Text>;
+};
+
+const ProgressLabel: React.FC<{ text: string }> = ({ text }) => {
+    const { colors } = useTheme();
+    return <Text style={[styles.progressLabel, { color: colors.gray[500] }]}>{text}</Text>;
+};
+
+const GoalItemCard: React.FC<{ g: any }> = ({ g }) => {
+    const { colors, radius, isDark } = useTheme();
+    return (
+        <View style={[styles.goalItem, { backgroundColor: colors.gray[50], borderColor: colors.gray[200], borderRadius: radius.md }]}>
+            <View style={styles.goalHeader}>
+                <Text style={styles.goalIcon}>{g.icon}</Text>
+                <View style={{ flex: 1 }}>
+                    <Text style={[styles.goalName, { color: colors.gray[900] }]}>{g.name}</Text>
+                    <Text style={[styles.goalDeadline, { color: colors.gray[500] }]}>
+                        {g.isOverdue ? '⚠️ Overdue' : `${g.daysLeft} days left`}
+                    </Text>
+                </View>
+                <Text style={[styles.goalAmount, { color: isDark ? colors.primary[400] : colors.primary[700] }]}>{Math.round(g.progress * 100)}%</Text>
+            </View>
+            <ProgressBar progress={g.progress} color={g.color || colors.primary[500]} />
+            <View style={styles.goalFooter}>
+                <Text style={[styles.goalFooterText, { color: colors.gray[500] }]}>{formatCurrency(g.current_amount)} saved</Text>
+                <Text style={[styles.goalFooterText, { color: colors.gray[500] }]}>Target: {formatCurrency(g.target_amount)}</Text>
+            </View>
+        </View>
+    );
+};
 
 /** Mini bar chart using react-native-gifted-charts BarChart */
-const MiniBarChart: React.FC<{ data: { month: string; value: number }[]; color?: string }> = ({ data, color = Colors.primary[500] }) => {
+const MiniBarChart: React.FC<{ data: { month: string; value: number }[]; color?: string }> = ({ data, color }) => {
+    const { colors } = useTheme();
     if (!data || data.length === 0) return null;
+    const barColor = color || colors.primary[500];
 
-    const chartData = data.map(d => ({
-        value: d.value,
-        label: d.month.length === 7 ? format(new Date(d.month + '-01'), 'MMM') : d.month,
-        frontColor: color,
-    }));
+    const chartData = data.map(d => {
+        const parsed = d.month.length === 7 ? parseDate(d.month + '-01') : null;
+        return {
+            value: d.value,
+            label: parsed ? format(parsed, 'MMM') : d.month,
+            frontColor: barColor,
+        };
+    });
 
     const maxVal = Math.max(...chartData.map(d => d.value), 1);
 
@@ -71,10 +130,10 @@ const MiniBarChart: React.FC<{ data: { month: string; value: number }[]; color?:
                 barBorderRadius={4}
                 yAxisThickness={0}
                 xAxisThickness={0}
-                rulesColor={Colors.gray[200]}
+                rulesColor={colors.gray[200]}
                 rulesType="solid"
-                yAxisTextStyle={{ color: Colors.gray[500], fontSize: 10 }}
-                xAxisLabelTextStyle={{ color: Colors.gray[500], fontSize: 10 }}
+                yAxisTextStyle={{ color: colors.gray[500], fontSize: 10 }}
+                xAxisLabelTextStyle={{ color: colors.gray[500], fontSize: 10 }}
                 isAnimated
             />
         </View>
@@ -82,13 +141,18 @@ const MiniBarChart: React.FC<{ data: { month: string; value: number }[]; color?:
 };
 
 /** Mini line chart for trend data */
-const MiniLineChart: React.FC<{ data: { month: string; value: number }[]; color?: string }> = ({ data, color = Colors.primary[500] }) => {
+const MiniLineChart: React.FC<{ data: { month: string; value: number }[]; color?: string }> = ({ data, color }) => {
+    const { colors } = useTheme();
     if (!data || data.length < 2) return null;
+    const lineColor = color || colors.primary[500];
 
-    const chartData = data.map(d => ({
-        value: d.value,
-        label: d.month.length === 7 ? format(new Date(d.month + '-01'), 'MMM') : d.month,
-    }));
+    const chartData = data.map(d => {
+        const parsed = d.month.length === 7 ? parseDate(d.month + '-01') : null;
+        return {
+            value: d.value,
+            label: parsed ? format(parsed, 'MMM') : d.month,
+        };
+    });
 
     return (
         <View style={{ marginVertical: 12, alignItems: 'center' }}>
@@ -96,20 +160,20 @@ const MiniLineChart: React.FC<{ data: { month: string; value: number }[]; color?
                 data={chartData}
                 width={CHART_WIDTH}
                 height={140}
-                color={color}
+                color={lineColor}
                 thickness={3}
-                dataPointsColor={color}
-                startFillColor={color + '44'}
-                endFillColor={color + '11'}
+                dataPointsColor={lineColor}
+                startFillColor={lineColor + '44'}
+                endFillColor={lineColor + '11'}
                 startOpacity={0.6}
                 endOpacity={0.1}
                 initialSpacing={20}
                 noOfSections={3}
                 yAxisThickness={0}
                 rulesType="solid"
-                rulesColor={Colors.gray[200]}
-                yAxisTextStyle={{ color: Colors.gray[500], fontSize: 10 }}
-                xAxisLabelTextStyle={{ color: Colors.gray[500], fontSize: 10 }}
+                rulesColor={colors.gray[200]}
+                yAxisTextStyle={{ color: colors.gray[500], fontSize: 10 }}
+                xAxisLabelTextStyle={{ color: colors.gray[500], fontSize: 10 }}
                 isAnimated
                 curved
             />
@@ -121,6 +185,7 @@ const MiniLineChart: React.FC<{ data: { month: string; value: number }[]; color?
 const MiniDonut: React.FC<{
     segments: { value: number; color: string; label: string }[];
 }> = ({ segments }) => {
+    const { colors } = useTheme();
     if (!segments || segments.length === 0) return null;
     const total = segments.reduce((s, seg) => s + seg.value, 0);
     if (total === 0) return null;
@@ -138,7 +203,7 @@ const MiniDonut: React.FC<{
                 radius={80}
                 innerRadius={50}
                 showText
-                textColor={Colors.gray[700]}
+                textColor={colors.gray[700]}
                 textSize={11}
                 isAnimated
             />
@@ -146,7 +211,7 @@ const MiniDonut: React.FC<{
                 {segments.map((seg, i) => (
                     <View key={i} style={styles.donutLegendItem}>
                         <View style={[styles.donutDot, { backgroundColor: seg.color }]} />
-                        <Text style={styles.donutLegendText}>{seg.label}</Text>
+                        <Text style={[styles.donutLegendText, { color: colors.gray[700] }]}>{seg.label}</Text>
                     </View>
                 ))}
             </View>
@@ -166,11 +231,9 @@ const renderSavingsRate = (data: any) => (
         <Row label="Benchmark" value={data.benchmark} />
         <SectionTitle title="3-Month Trend (Savings Rate %)" />
         <MiniBarChart data={data.trendRates || []} color={Colors.success[500]} />
-        <View style={styles.infoBox}>
-            <Text style={styles.infoText}>
-                💡 <Text style={styles.infoBold}>Target:</Text> Save at least 20% of income each month. Even 10% consistently can build long-term wealth.
-            </Text>
-        </View>
+        <InfoBox>
+            💡 <InfoBold>Target:</InfoBold> Save at least 20% of income each month. Even 10% consistently can build long-term wealth.
+        </InfoBox>
     </>
 );
 
@@ -182,11 +245,9 @@ const renderBurnRate = (data: any) => (
         <Divider />
         <SectionTitle title="Monthly Expense Trend" />
         <MiniBarChart data={data.monthlyExpenses || []} color={Colors.warning[500]} />
-        <View style={styles.infoBox}>
-            <Text style={styles.infoText}>
-                💡 <Text style={styles.infoBold}>Runway</Text> tells you how many months you can sustain your lifestyle if income stops. Aim for 3–6 months minimum.
-            </Text>
-        </View>
+        <InfoBox>
+            💡 <InfoBold>Runway</InfoBold> tells you how many months you can sustain your lifestyle if income stops. Aim for 3–6 months minimum.
+        </InfoBox>
     </>
 );
 
@@ -218,11 +279,9 @@ const render503020 = (data: any) => (
                 ))}
             </>
         )}
-        <View style={styles.infoBox}>
-            <Text style={styles.infoText}>
-                💡 The <Text style={styles.infoBold}>50/30/20 Rule</Text> is a budgeting guideline: 50% on essentials, 30% on lifestyle, 20% on savings/debt.
-            </Text>
-        </View>
+        <InfoBox>
+            💡 The <InfoBold>50/30/20 Rule</InfoBold> is a budgeting guideline: 50% on essentials, 30% on lifestyle, 20% on savings/debt.
+        </InfoBox>
     </>
 );
 
@@ -236,11 +295,9 @@ const renderDTI = (data: any) => (
         <Row label="Debt-to-Income Ratio" value={`${data.dti}%`} highlight />
         <SectionTitle title="DTI Trend (last 3 months)" />
         <MiniBarChart data={data.dtiTrend || []} color={Colors.danger[500]} />
-        <View style={styles.infoBox}>
-            <Text style={styles.infoText}>
-                💡 <Text style={styles.infoBold}>DTI</Text> below 20% is healthy. Above 36% puts you at financial risk. Reduce EMIs or increase income to improve.
-            </Text>
-        </View>
+        <InfoBox>
+            💡 <InfoBold>DTI</InfoBold> below 20% is healthy. Above 36% puts you at financial risk. Reduce EMIs or increase income to improve.
+        </InfoBox>
     </>
 );
 
@@ -253,11 +310,9 @@ const renderNetWorth = (data: any) => (
         <Divider />
         <Row label="NET WORTH" value={formatCurrency(data.netWorth)} highlight />
         <Row label="Savings Goals Saved" value={formatCurrency(data.savingsGoalsSaved)} />
-        <View style={styles.infoBox}>
-            <Text style={styles.infoText}>
-                💡 <Text style={styles.infoBold}>Net Worth</Text> = Assets − Liabilities. Growing this number over time is the core of wealth-building.
-            </Text>
-        </View>
+        <InfoBox>
+            💡 <InfoBold>Net Worth</InfoBold> = Assets − Liabilities. Growing this number over time is the core of wealth-building.
+        </InfoBox>
     </>
 );
 
@@ -273,11 +328,9 @@ const renderEmergencyFund = (data: any) => (
         <SectionTitle title="Progress to 6-Month Target" />
         <ProgressBar progress={data.progressTo6} color={Colors.success[500]} />
         <Row label="6-Month Target" value={formatCurrency(data.target6Month)} />
-        <View style={styles.infoBox}>
-            <Text style={styles.infoText}>
-                💡 An <Text style={styles.infoBold}>Emergency Fund</Text> of 3–6 months of expenses protects you from job loss, medical emergencies, or unexpected bills.
-            </Text>
-        </View>
+        <InfoBox>
+            💡 An <InfoBold>Emergency Fund</InfoBold> of 3–6 months of expenses protects you from job loss, medical emergencies, or unexpected bills.
+        </InfoBox>
     </>
 );
 
@@ -291,12 +344,10 @@ const renderFreedomNumber = (data: any) => (
         <Row label="Current Wealth" value={formatCurrency(data.currentWealth)} />
         <SectionTitle title="Progress to Financial Freedom" />
         <ProgressBar progress={data.progressToFreedom} color={Colors.primary[500]} height={12} />
-        <Text style={styles.progressLabel}>{Math.round(data.progressToFreedom * 100)}% achieved</Text>
-        <View style={styles.infoBox}>
-            <Text style={styles.infoText}>
-                💡 The <Text style={styles.infoBold}>4% Rule</Text>: if you invest enough to withdraw 4% annually and cover all expenses, you're financially free. The Freedom Number is that corpus.
-            </Text>
-        </View>
+        <ProgressLabel text={`${Math.round(data.progressToFreedom * 100)}% achieved`} />
+        <InfoBox>
+            💡 The <InfoBold>4% Rule</InfoBold>: if you invest enough to withdraw 4% annually and cover all expenses, you're financially free. The Freedom Number is that corpus.
+        </InfoBox>
     </>
 );
 
@@ -309,11 +360,9 @@ const renderLifestyleInflation = (data: any) => (
         <Divider />
         <SectionTitle title="6-Month Monthly Expense Trend" />
         <MiniLineChart data={data.monthlyData || []} color={data.drift > 0 ? Colors.danger[500] : Colors.success[500]} />
-        <View style={styles.infoBox}>
-            <Text style={styles.infoText}>
-                💡 <Text style={styles.infoBold}>Lifestyle Inflation</Text> happens when spending rises as income grows. Keep it in check to build wealth faster.
-            </Text>
-        </View>
+        <InfoBox>
+            💡 <InfoBold>Lifestyle Inflation</InfoBold> happens when spending rises as income grows. Keep it in check to build wealth faster.
+        </InfoBox>
     </>
 );
 
@@ -330,11 +379,9 @@ const renderCashFlow = (data: any) => (
             data={(data.months || []).map((m: any) => ({ month: m.month, value: Math.max(m.net, 0) }))}
             color={Colors.success[500]}
         />
-        <View style={styles.infoBox}>
-            <Text style={styles.infoText}>
-                💡 Consistently positive <Text style={styles.infoBold}>cash flow</Text> means you're living within your means and building a buffer.
-            </Text>
-        </View>
+        <InfoBox>
+            💡 Consistently positive <InfoBold>cash flow</InfoBold> means you're living within your means and building a buffer.
+        </InfoBox>
     </>
 );
 
@@ -344,26 +391,10 @@ const renderSavingsGoals = (data: any) => (
         <Row label="Total Target" value={formatCurrency(data.total_target)} />
         <SectionTitle title="Overall Progress" />
         <ProgressBar progress={data.overallProgress} color={Colors.primary[500]} height={12} />
-        <Text style={styles.progressLabel}>{Math.round(data.overallProgress * 100)}% of all goals funded</Text>
+        <ProgressLabel text={`${Math.round(data.overallProgress * 100)}% of all goals funded`} />
         <Divider />
-        {(data.goals || []).map((g: any, i: number) => (
-            <View key={g.id} style={styles.goalItem}>
-                <View style={styles.goalHeader}>
-                    <Text style={styles.goalIcon}>{g.icon}</Text>
-                    <View style={{ flex: 1 }}>
-                        <Text style={styles.goalName}>{g.name}</Text>
-                        <Text style={styles.goalDeadline}>
-                            {g.isOverdue ? '⚠️ Overdue' : `${g.daysLeft} days left`}
-                        </Text>
-                    </View>
-                    <Text style={styles.goalAmount}>{Math.round(g.progress * 100)}%</Text>
-                </View>
-                <ProgressBar progress={g.progress} color={g.color || Colors.primary[500]} />
-                <View style={styles.goalFooter}>
-                    <Text style={styles.goalFooterText}>{formatCurrency(g.current_amount)} saved</Text>
-                    <Text style={styles.goalFooterText}>Target: {formatCurrency(g.target_amount)}</Text>
-                </View>
-            </View>
+        {(data.goals || []).map((g: any) => (
+            <GoalItemCard key={g.id} g={g} />
         ))}
     </>
 );
@@ -377,11 +408,9 @@ const renderIncomeStability = (data: any) => (
         <Divider />
         <SectionTitle title="6-Month Income Trend" />
         <MiniLineChart data={data.monthlyData || []} color={Colors.success[500]} />
-        <View style={styles.infoBox}>
-            <Text style={styles.infoText}>
-                💡 High <Text style={styles.infoBold}>income stability</Text> (low CV) means predictable cash flow — great for planning. Consider diversifying income sources if CV is high.
-            </Text>
-        </View>
+        <InfoBox>
+            💡 High <InfoBold>income stability</InfoBold> (low CV) means predictable cash flow — great for planning. Consider diversifying income sources if CV is high.
+        </InfoBox>
     </>
 );
 
@@ -420,23 +449,24 @@ export const MetricDetailModal: React.FC<MetricDetailModalProps> = ({
     icon,
     statusColor = Colors.primary[500],
 }) => {
+    const { colors, isDark } = useTheme();
     const renderer = metricKey ? RENDERERS[metricKey] : null;
 
     return (
         <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
             <View style={styles.overlay}>
-                <View style={styles.sheet}>
+                <View style={[styles.sheet, { backgroundColor: colors.white }]}>
                     {/* Handle */}
-                    <View style={styles.handle} />
+                    <View style={[styles.handle, { backgroundColor: colors.gray[300] }]} />
 
                     {/* Header */}
                     <View style={styles.header}>
                         <View style={styles.headerLeft}>
                             <Text style={styles.headerIcon}>{icon}</Text>
-                            <Text style={styles.headerTitle}>{title}</Text>
+                            <Text style={[styles.headerTitle, { color: colors.gray[900] }]}>{title}</Text>
                         </View>
                         <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
-                            <X size={22} color={Colors.gray[500]} />
+                            <X size={22} color={colors.gray[500]} />
                         </TouchableOpacity>
                     </View>
 
@@ -448,15 +478,15 @@ export const MetricDetailModal: React.FC<MetricDetailModalProps> = ({
                         showsVerticalScrollIndicator={false}
                     >
                         {data?.error ? (
-                            <View style={styles.errorBox}>
-                                <Text style={styles.errorText}>
+                            <View style={[styles.errorBox, { backgroundColor: isDark ? `${colors.danger[500]}22` : colors.danger.bg, borderColor: isDark ? `${colors.danger[500]}44` : colors.danger[200] }]}>
+                                <Text style={[styles.errorText, { color: isDark ? colors.danger[400] : colors.danger.text }]}>
                                     ⚠️ Could not compute this metric. Ensure you have some transactions recorded.
                                 </Text>
                             </View>
                         ) : renderer && data ? (
                             renderer(data)
                         ) : (
-                            <Text style={styles.emptyText}>No data available</Text>
+                            <Text style={[styles.emptyText, { color: colors.gray[400] }]}>No data available</Text>
                         )}
                         <View style={{ height: 40 }} />
                     </ScrollView>

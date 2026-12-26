@@ -1,16 +1,30 @@
 import * as Notifications from 'expo-notifications';
-import { setHours, setMinutes, startOfDay, endOfDay, format } from 'date-fns';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { setHours, setMinutes, startOfDay, endOfDay, startOfMonth, format } from 'date-fns';
 import { getDatabase } from './database';
+import { SETTINGS_KEYS } from './notifications/NotificationManager';
 
 const CACHE_TABLE = 'daily_report_cache';
 
 export const scheduleOrUpdateDailyReport = async (): Promise<void> => {
   try {
+    const masterEnabled = await AsyncStorage.getItem(SETTINGS_KEYS.NOTIF_MASTER_ENABLED);
+    const reportEnabled = await AsyncStorage.getItem(SETTINGS_KEYS.NOTIF_DAILY_REPORT);
+    if (masterEnabled === 'false' || reportEnabled === 'false') {
+      await cancelTonightReport();
+      return;
+    }
+
+    const reportTimeStr = (await AsyncStorage.getItem(SETTINGS_KEYS.NOTIF_DAILY_REPORT_TIME)) || '22:00';
+    const [rawHour, rawMinute] = reportTimeStr.split(':').map(Number);
+    const hour = Number.isFinite(rawHour) ? rawHour : 22;
+    const minute = Number.isFinite(rawMinute) ? rawMinute : 0;
+
     const db = getDatabase();
     if (!db) return;
 
     const today = new Date();
-    const dateStr = today.toISOString().split('T')[0];
+    const dateStr = format(today, 'yyyy-MM-dd');
     const start = startOfDay(today).toISOString();
     const end = endOfDay(today).toISOString();
 
@@ -54,7 +68,7 @@ export const scheduleOrUpdateDailyReport = async (): Promise<void> => {
     const currentBalance = accounts.reduce((sum, acc) => sum + acc.balance, 0);
 
     // Month expense to date
-    const monthStart = format(today, 'yyyy-MM') + '-01T00:00:00.000Z';
+    const monthStart = startOfMonth(today).toISOString();
     const monthExpense = await db.getFirstAsync<{ total: number }>(
       "SELECT SUM(amount) as total FROM transactions WHERE date >= ? AND date <= ? AND category != 'Income' AND category != 'Transfer' AND category != 'Debt/Credit'",
       [monthStart, end]
@@ -88,7 +102,7 @@ export const scheduleOrUpdateDailyReport = async (): Promise<void> => {
     const notificationId = `daily-report-${dateStr}`;
     await Notifications.cancelScheduledNotificationAsync(notificationId);
 
-    const triggerTime = setMinutes(setHours(today, 22), 0);
+    const triggerTime = setMinutes(setHours(today, hour), minute);
     if (triggerTime > today) {
       const amountStr = (val: number) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(val);
       
@@ -114,7 +128,7 @@ export const scheduleOrUpdateDailyReport = async (): Promise<void> => {
 
 export const cancelTonightReport = async (): Promise<void> => {
   try {
-    const today = new Date().toISOString().split('T')[0];
+    const today = format(new Date(), 'yyyy-MM-dd');
     await Notifications.cancelScheduledNotificationAsync(`daily-report-${today}`);
   } catch (e) {
     console.error("Error in cancelTonightReport", e);

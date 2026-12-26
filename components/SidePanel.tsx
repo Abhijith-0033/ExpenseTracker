@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Dimensions, ScrollView } from 'react-native';
 import Animated, {
     useSharedValue,
@@ -40,10 +40,21 @@ export const SidePanel: React.FC<SidePanelProps> = ({ visible, onClose, onNaviga
     const insets = useSafeAreaInsets();
     const translateX = useSharedValue(SCREEN_WIDTH);
     const [render, setRender] = React.useState(false);
+    const navTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
     const [pendingApprovalCount, setPendingApprovalCount] = React.useState(0);
 
+    useEffect(() => {
+        return () => {
+            if (navTimerRef.current) {
+                clearTimeout(navTimerRef.current);
+                navTimerRef.current = null;
+            }
+        };
+    }, []);
+
     React.useEffect(() => {
+        let cancelled = false;
         const load = async () => {
             try {
                 const { getDatabase, initDatabase } = await import('../services/database');
@@ -52,12 +63,17 @@ export const SidePanel: React.FC<SidePanelProps> = ({ visible, onClose, onNaviga
                 const result: any = await db.getFirstAsync(
                     `SELECT COUNT(*) as cnt FROM scheduled_expense_log WHERE action = 'pending'`
                 );
-                setPendingApprovalCount(result?.cnt ?? 0);
+                if (!cancelled) {
+                    setPendingApprovalCount(result?.cnt ?? 0);
+                }
             } catch (_e) {
                 // silently fail
             }
         };
         if (visible) load();
+        return () => {
+            cancelled = true;
+        };
     }, [visible]);
 
     useEffect(() => {
@@ -237,7 +253,13 @@ export const SidePanel: React.FC<SidePanelProps> = ({ visible, onClose, onNaviga
                                 disabled={item.disabled}
                                 onPress={() => {
                                     onClose();
-                                    setTimeout(() => onNavigate(item.id), 300);
+                                    if (navTimerRef.current) {
+                                        clearTimeout(navTimerRef.current);
+                                    }
+                                    navTimerRef.current = setTimeout(() => {
+                                        navTimerRef.current = null;
+                                        onNavigate(item.id);
+                                    }, 300);
                                 }}
                             >
                                 <View style={[styles.iconBox, { backgroundColor: item.bgColor }]}>

@@ -1,3 +1,4 @@
+import { format } from 'date-fns';
 import { getDatabase, initDatabase, getCategories, getAccounts, addTransactionDirect } from '../services/database';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { TELEGRAM_KEYS } from './TelegramService';
@@ -18,9 +19,6 @@ export async function processPendingTransaction(transaction: any): Promise<{
     const db = getDatabase();
 
     // ── STEP 1 — Resolve category ────────────────────────────────────────────
-    // Categories live in a JSON blob inside the accounts table (CategoryNode[]).
-    // getCategories() returns CategoryNode[] where each node has:
-    //   { id, name, subcategories: string[] }
     const categories = await getCategories();
     const expenseCategories = categories.filter(c => c.name !== 'Income');
 
@@ -34,8 +32,6 @@ export async function processPendingTransaction(transaction: any): Promise<{
     }
 
     // ── STEP 1B — Resolve subcategory ────────────────────────────────────────
-    // Subcategories are a plain string[] inside each CategoryNode.
-    // We do a case-insensitive match.
     let resolvedSubcategory = '';
     if (transaction.subcategory && matchedNode) {
       const subLower = transaction.subcategory.toLowerCase();
@@ -43,9 +39,9 @@ export async function processPendingTransaction(transaction: any): Promise<{
         (s: string) => s.toLowerCase() === subLower
       );
       if (found) {
-        resolvedSubcategory = found;                          // matched — use exact DB spelling
+        resolvedSubcategory = found;
       } else {
-        resolvedSubcategory = transaction.subcategory;        // not in list — save as-is anyway
+        resolvedSubcategory = transaction.subcategory;
         console.warn(
           `[Telegram] Subcategory '${transaction.subcategory}' not in ` +
           `'${resolvedCategory}' list. Saving as-is.`
@@ -84,7 +80,7 @@ export async function processPendingTransaction(transaction: any): Promise<{
     // ── STEP 3 — Duplicate check ──────────────────────────────────────────────
     // Reject identical (amount + category + date) within the last 5 minutes
     const fiveMinsAgo = Date.now() - 5 * 60 * 1000;
-    const datePrefix = transaction.date.substring(0, 10);
+    const datePrefix = String(transaction.date || '').substring(0, 10);
 
     const duplicate = await db.getFirstAsync<{ id: number }>(
       `SELECT id FROM transactions
@@ -105,7 +101,7 @@ export async function processPendingTransaction(transaction: any): Promise<{
     const txId = await addTransactionDirect({
       amount:      transaction.amount,
       category:    resolvedCategory,
-      subcategory: resolvedSubcategory,       // '' if none, non-empty if matched
+      subcategory: resolvedSubcategory,
       account_id:  account.id,
       date:        transaction.date,
       description: transaction.note || 'Added via Telegram',
@@ -157,7 +153,8 @@ export async function processCommand(command: any): Promise<string | null> {
   try {
     await initDatabase();
     const db = getDatabase();
-    const today = new Date().toISOString().substring(0, 10);
+    const nowLocal = new Date();
+    const today = format(nowLocal, 'yyyy-MM-dd');
 
     switch (command.command) {
       case 'query_today': {
@@ -208,10 +205,14 @@ export async function processCommand(command: any): Promise<string | null> {
       }
 
       case 'query_week': {
-        const monday = new Date();
-        monday.setDate(monday.getDate() - monday.getDay() + 1);
-        monday.setHours(0, 0, 0, 0);
-        const mondayStr = monday.toISOString().substring(0, 10);
+        const dow = nowLocal.getDay();
+        const diffToMonday = dow === 0 ? -6 : 1 - dow;
+        const monday = new Date(
+          nowLocal.getFullYear(),
+          nowLocal.getMonth(),
+          nowLocal.getDate() + diffToMonday
+        );
+        const mondayStr = format(monday, 'yyyy-MM-dd');
 
         const rows = await db.getAllAsync<{ amount: number; category: string }>(
           `SELECT amount, category FROM transactions
@@ -243,7 +244,7 @@ export async function processCommand(command: any): Promise<string | null> {
       }
 
       case 'query_month': {
-        const monthPrefix = today.substring(0, 7); // e.g. "2026-06"
+        const monthPrefix = format(nowLocal, 'yyyy-MM');
 
         const rows = await db.getAllAsync<{ amount: number; category: string }>(
           `SELECT amount, category FROM transactions
@@ -263,7 +264,7 @@ export async function processCommand(command: any): Promise<string | null> {
           .slice(0, 5)
           .map(([cat, amt]) => `• ${cat}: ₹${amt.toLocaleString('en-IN')}`);
 
-        const monthName = new Date().toLocaleString('en-IN', { month: 'long', year: 'numeric' });
+        const monthName = nowLocal.toLocaleString('en-IN', { month: 'long', year: 'numeric' });
         const lines = [
           `📆 *${monthName} Summary*\n`,
           `💸 Expenses: ₹${expenses.reduce((s, r) => s + r.amount, 0).toLocaleString('en-IN')}`,
@@ -274,7 +275,7 @@ export async function processCommand(command: any): Promise<string | null> {
       }
 
       case 'query_summary': {
-        const monthPrefix = today.substring(0, 7);
+        const monthPrefix = format(nowLocal, 'yyyy-MM');
 
         const rows = await db.getAllAsync<{ amount: number; category: string }>(
           `SELECT amount, category FROM transactions
@@ -296,14 +297,13 @@ export async function processCommand(command: any): Promise<string | null> {
           .slice(0, 5)
           .map(([cat, amt]) => `• ${cat}: ₹${amt.toLocaleString('en-IN')}`);
 
-        const todayDate = new Date();
-        const daysElapsed = todayDate.getDate();
-        const daysInMonth = new Date(todayDate.getFullYear(), todayDate.getMonth() + 1, 0).getDate();
+        const daysElapsed = nowLocal.getDate();
+        const daysInMonth = new Date(nowLocal.getFullYear(), nowLocal.getMonth() + 1, 0).getDate();
         const daysLeft = daysInMonth - daysElapsed;
         const avgDaily = totalExpense / daysElapsed;
         const projected = avgDaily * daysInMonth;
 
-        const monthName = todayDate.toLocaleString('en-IN', { month: 'long', year: 'numeric' });
+        const monthName = nowLocal.toLocaleString('en-IN', { month: 'long', year: 'numeric' });
         const lines = [
           `📊 *${monthName} Summary Report*\n`,
           `💸 *Total Expenses:* ₹${totalExpense.toLocaleString('en-IN')}`,
@@ -321,8 +321,7 @@ export async function processCommand(command: any): Promise<string | null> {
 
       case 'query_budget': {
         const { getBudgetStatus } = await import('../services/budgets');
-        const todayDate = new Date();
-        const statuses = await getBudgetStatus(todayDate);
+        const statuses = await getBudgetStatus(nowLocal);
 
         if (statuses.length === 0) {
           return '📊 *Monthly Budgets*\n\nNo budgets set for this month.';
@@ -356,50 +355,64 @@ export async function processCommand(command: any): Promise<string | null> {
 // ── UNDO PROCESSOR ───────────────────────────────────────────────────────────
 
 /**
- * Process an undo request.
- * Finds the matching transaction by amount + category + date and deletes it.
+ * Process an undo request atomically.
+ * Finds the matching Telegram transaction by amount + date (preferring exact category)
+ * and deletes it, refunding account balance only when deletion actually removed a row.
  */
 export async function processUndo(undoRecord: any): Promise<{ success: boolean; error?: string }> {
   try {
     await initDatabase();
     const db = getDatabase();
 
-    const datePrefix = undoRecord.date.substring(0, 10);
+    const datePrefix = typeof undoRecord.date === 'string'
+      ? undoRecord.date.substring(0, 10)
+      : format(new Date(), 'yyyy-MM-dd');
 
-    // Find the local transaction
-    const found = await db.getFirstAsync<{
-      id: number; amount: number; category: string; account_id: number;
-    }>(
-      `SELECT id, amount, category, account_id FROM transactions
-       WHERE amount = ? AND category = ? AND substr(date, 1, 10) = ?
-       AND source = 'telegram'
-       ORDER BY created_at DESC LIMIT 1`,
-      [undoRecord.amount, undoRecord.category, datePrefix]
-    );
+    let outcome: { success: boolean; error?: string } = {
+      success: false,
+      error: 'Transaction not found locally',
+    };
 
-    if (!found) {
-      return { success: false, error: 'Transaction not found locally' };
-    }
-
-    // Delete transaction and reverse account balance
     await db.withTransactionAsync(async () => {
-      // Reverse the balance change
-      // For expenses: balance was decreased, so we add it back
-      // For income: balance was increased, so we subtract it
+      const found = await db.getFirstAsync<{
+        id: number; amount: number; category: string; account_id: number;
+      }>(
+        `SELECT id, amount, category, account_id FROM transactions
+         WHERE amount = ? AND substr(date, 1, 10) = ?
+           AND source = 'telegram'
+         ORDER BY CASE WHEN lower(category) = lower(?) THEN 0 ELSE 1 END,
+                  created_at DESC
+         LIMIT 1`,
+        [undoRecord.amount, datePrefix, undoRecord.category || '']
+      );
+
+      if (!found) {
+        outcome = { success: false, error: 'Transaction not found locally' };
+        return;
+      }
+
+      const delRes = await db.runAsync(
+        'DELETE FROM transactions WHERE id = ?',
+        [found.id]
+      );
+
+      if (!delRes || delRes.changes <= 0) {
+        outcome = { success: false, error: 'Transaction already removed' };
+        return;
+      }
+
       const isIncome = found.category === 'Income';
       const balanceDelta = isIncome ? -found.amount : found.amount;
 
       await db.runAsync(
-        'DELETE FROM transactions WHERE id = ?',
-        [found.id]
-      );
-      await db.runAsync(
         'UPDATE accounts SET balance = balance + ? WHERE id = ?',
         [balanceDelta, found.account_id]
       );
+
+      outcome = { success: true };
     });
 
-    return { success: true };
+    return outcome;
   } catch (err) {
     console.error('[Telegram] processUndo error:', err);
     return { success: false, error: (err as Error).message };

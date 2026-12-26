@@ -18,6 +18,7 @@ import Animated, { FadeInDown } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
 import { FlaskConical, RefreshCcw } from 'lucide-react-native';
 import { Colors, Typography, Layout } from '../constants/Theme';
+import { useTheme } from '../context/ThemeContext';
 import { formatCurrency } from '../utils/currency';
 import { MetricCard } from './MetricCard';
 import { MetricDetailModal } from './MetricDetailModal';
@@ -167,6 +168,7 @@ const METRIC_CONFIGS: MetricConfig[] = [
 // ─── FinanceLabSection ────────────────────────────────────────────────────────
 
 export const FinanceLabSection: React.FC = () => {
+    const { colors, radius, isDark } = useTheme();
     const [metrics, setMetrics] = useState<Record<string, any> | null>(null);
     const [loading, setLoading] = useState(false);
     const [loaded, setLoaded] = useState(false);
@@ -247,22 +249,31 @@ export const FinanceLabSection: React.FC = () => {
 
                 {/* Content */}
                 {expanded && (
-                    <View style={styles.content}>
+                    <View style={[styles.content, { backgroundColor: colors.gray[50], borderColor: colors.gray[200], borderRadius: radius.lg }]}>
                         {/* Loading state */}
                         {loading && (
                             <View style={styles.loadingContainer}>
-                                <ActivityIndicator size="large" color={Colors.primary[500]} />
-                                <Text style={styles.loadingText}>Computing financial metrics…</Text>
+                                <ActivityIndicator size="large" color={colors.primary[500]} />
+                                <Text style={[styles.loadingText, { color: colors.gray[500] }]}>Computing financial metrics…</Text>
                             </View>
                         )}
 
                         {/* Error state */}
                         {error && !loading && (
                             <View style={styles.errorContainer}>
-                                <Text style={styles.errorText}>⚠️ {error}</Text>
-                                <TouchableOpacity onPress={loadMetrics} style={styles.retryBtn}>
-                                    <RefreshCcw size={14} color={Colors.primary[600]} />
-                                    <Text style={styles.retryBtnText}>Retry</Text>
+                                <Text style={[styles.errorText, { color: isDark ? colors.danger[400] : Colors.danger.text }]}>⚠️ {error}</Text>
+                                <TouchableOpacity
+                                    onPress={loadMetrics}
+                                    style={[
+                                        styles.retryBtn,
+                                        {
+                                            backgroundColor: isDark ? `${colors.primary[500]}22` : colors.primary[50],
+                                            borderColor: isDark ? `${colors.primary[500]}44` : colors.primary[200],
+                                        },
+                                    ]}
+                                >
+                                    <RefreshCcw size={14} color={colors.primary[600]} />
+                                    <Text style={[styles.retryBtnText, { color: colors.primary[600] }]}>Retry</Text>
                                 </TouchableOpacity>
                             </View>
                         )}
@@ -271,10 +282,10 @@ export const FinanceLabSection: React.FC = () => {
                         {metrics && !loading && (
                             <>
                                 <View style={styles.refreshRow}>
-                                    <Text style={styles.lastUpdatedText}>Computed from all your data</Text>
+                                    <Text style={[styles.lastUpdatedText, { color: colors.gray[400] }]}>Computed from all your data</Text>
                                     <TouchableOpacity onPress={loadMetrics} style={styles.refreshBtn}>
-                                        <RefreshCcw size={12} color={Colors.gray[500]} />
-                                        <Text style={styles.refreshBtnText}>Refresh</Text>
+                                        <RefreshCcw size={12} color={colors.gray[500]} />
+                                        <Text style={[styles.refreshBtnText, { color: colors.gray[500] }]}>Refresh</Text>
                                     </TouchableOpacity>
                                 </View>
 
@@ -285,11 +296,15 @@ export const FinanceLabSection: React.FC = () => {
                                             return (
                                                 <View
                                                     key={config.key}
-                                                    style={[styles.errorCard, config.fullWidth && styles.fullWidthErrorCard]}
+                                                    style={[
+                                                        styles.errorCard,
+                                                        { backgroundColor: colors.gray[100], borderColor: colors.gray[200], borderRadius: radius.md },
+                                                        config.fullWidth && styles.fullWidthErrorCard,
+                                                    ]}
                                                 >
                                                     <Text style={styles.errorCardIcon}>{config.icon}</Text>
-                                                    <Text style={styles.errorCardTitle}>{config.title}</Text>
-                                                    <Text style={styles.errorCardMsg}>
+                                                    <Text style={[styles.errorCardTitle, { color: colors.gray[400] }]}>{config.title}</Text>
+                                                    <Text style={[styles.errorCardMsg, { color: colors.gray[400] }]}>
                                                         {data?.error ? 'Insufficient data' : 'Not computed'}
                                                     </Text>
                                                 </View>
@@ -315,8 +330,8 @@ export const FinanceLabSection: React.FC = () => {
                                 </View>
 
                                 {/* Disclaimer */}
-                                <View style={styles.disclaimer}>
-                                    <Text style={styles.disclaimerText}>
+                                <View style={[styles.disclaimer, { backgroundColor: colors.gray[100], borderRadius: radius.sm }]}>
+                                    <Text style={[styles.disclaimerText, { color: colors.gray[500] }]}>
                                         🔒 All calculations are performed locally on-device using your own data. Nothing is sent to any server.
                                     </Text>
                                 </View>

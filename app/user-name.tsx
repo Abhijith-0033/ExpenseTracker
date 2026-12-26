@@ -38,6 +38,7 @@ import { useRouter } from 'expo-router';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Colors, Typography, Layout } from '../constants/Theme';
+import { useTheme } from '../context/ThemeContext';
 import {
   saveUserName,
   generateAndSaveCertificateNumber,
@@ -50,6 +51,7 @@ const { height: SCREEN_HEIGHT } = Dimensions.get('window');
 export default function UserNameScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { colors, typography, radius } = useTheme();
 
   const [name, setName] = useState('');
   const [error, setError] = useState('');
@@ -94,7 +96,7 @@ export default function UserNameScreen() {
 
   const borderColor = borderColorAnim.interpolate({
     inputRange: [0, 1, 2],
-    outputRange: [Colors.gray[200], Colors.primary[600], '#F04438'],
+    outputRange: [colors.gray[200], colors.primary[600], '#F04438'],
   });
 
   const borderWidth = borderAnim.interpolate({
@@ -132,7 +134,8 @@ export default function UserNameScreen() {
       });
     } catch (err) {
       console.error('UserNameScreen handleContinue error:', err);
-      setError('Something went wrong. Please try again.');
+      const detail = err instanceof Error ? err.message : '';
+      setError(detail || 'Something went wrong. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -160,7 +163,7 @@ export default function UserNameScreen() {
   // ─── Render ────────────────────────────────────────────────────────────────
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
+    <SafeAreaView style={[styles.safeArea, { backgroundColor: colors.primary[600] }]} edges={['top', 'bottom']}>
       <KeyboardAvoidingView
         style={styles.flex}
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
@@ -173,7 +176,7 @@ export default function UserNameScreen() {
         >
           {/* ── TOP HERO (40% of screen) ── */}
           <LinearGradient
-            colors={[Colors.primary[600], Colors.primary[700]]}
+            colors={[colors.primary[600], colors.primary[700]]}
             style={[styles.topHero, { paddingTop: insets.top + 16 }]}
           >
             <Text style={styles.heroEmoji}>🏆</Text>
@@ -181,9 +184,9 @@ export default function UserNameScreen() {
           </LinearGradient>
 
           {/* ── BOTTOM CARD (60% of screen) ── */}
-          <View style={styles.bottomCard}>
-            <Text style={styles.questionTitle}>What should we call you?</Text>
-            <Text style={styles.questionSubtitle}>
+          <View style={[styles.bottomCard, { backgroundColor: colors.gray[50] }]}>
+            <Text style={[styles.questionTitle, { color: colors.gray[900], fontSize: typography.size.xl }]}>What should we call you?</Text>
+            <Text style={[styles.questionSubtitle, { color: colors.gray[400], fontSize: typography.size.sm }]}>
               We&apos;ll add your name to your personal{'\n'}Financial Commitment Certificate
             </Text>
 
@@ -192,13 +195,18 @@ export default function UserNameScreen() {
               <Animated.View
                 style={[
                   styles.inputContainer,
-                  { borderBottomColor: borderColor, borderBottomWidth: borderWidth },
+                  {
+                    backgroundColor: colors.gray[100],
+                    borderRadius: radius.md,
+                    borderBottomColor: borderColor,
+                    borderBottomWidth: borderWidth,
+                  },
                 ]}
               >
                 <TextInput
-                  style={styles.textInput}
+                  style={[styles.textInput, { color: colors.gray[900], fontSize: typography.size.md }]}
                   placeholder="Enter your full name"
-                  placeholderTextColor={Colors.gray[300]}
+                  placeholderTextColor={colors.gray[300]}
                   value={name}
                   onChangeText={(text) => {
                     setName(text);
@@ -222,7 +230,7 @@ export default function UserNameScreen() {
 
               {/* Character count */}
               {showCharCount && (
-                <Text style={styles.charCount}>{name.length}/50</Text>
+                <Text style={[styles.charCount, { color: colors.gray[300] }]}>{name.length}/50</Text>
               )}
             </View>
 
@@ -232,7 +240,8 @@ export default function UserNameScreen() {
               disabled={name.trim().length === 0 || loading}
               style={({ pressed }) => [
                 styles.continueBtn,
-                name.trim().length === 0 && styles.continueBtnDisabled,
+                { backgroundColor: colors.primary[600], borderRadius: radius.full },
+                name.trim().length === 0 && { backgroundColor: colors.gray[200] },
                 pressed && name.trim().length > 0 && styles.continueBtnPressed,
               ]}
             >
@@ -247,7 +256,7 @@ export default function UserNameScreen() {
               disabled={loading}
               style={styles.skipBtn}
             >
-              <Text style={styles.skipBtnText}>Skip for now</Text>
+              <Text style={[styles.skipBtnText, { color: colors.gray[300] }]}>Skip for now</Text>
             </Pressable>
           </View>
         </ScrollView>

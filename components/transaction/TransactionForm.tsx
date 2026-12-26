@@ -1,9 +1,9 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { View, Text, StyleSheet, Pressable, ScrollView, BackHandler, TextInput } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { X, Sparkles, Repeat, Check, SlidersHorizontal, Clock } from 'lucide-react-native';
 import { format, addDays, addMonths, addYears } from 'date-fns';
-import { useRouter } from 'expo-router';
+import { useRouter, useFocusEffect } from 'expo-router';
 
 // Subcomponents
 import { TypeSelector, TransactionType } from './TypeSelector';
@@ -27,6 +27,7 @@ import { ConfirmActionSheet } from '../ConfirmActionSheet';
 import { ConfirmSheet } from '../shared/ConfirmSheet';
 
 import { Colors, Typography, Layout } from '../../constants/Theme';
+import { useTheme } from '../../context/ThemeContext';
 import { BucketType, getBucketMeta } from '../../constants/bucketTypes';
 import { getInheritedBucketForCategoryName } from '../../services/bucketQueries';
 import { BucketIcon } from '../buckets/BucketIcon';
@@ -118,6 +119,18 @@ const SCREEN_TINT: Record<TransactionType, string> = {
   transfer: 'rgba(28, 126, 214, 0.03)',
 };
 
+const evaluateMathExpression = (val: string): number => {
+  try {
+    const sanitized = val.replace(/×/g, '*').replace(/÷/g, '/').replace(/[^0-9+\-*/.]/g, '');
+    if (!sanitized) return 0;
+    const result = Function(`'use strict'; return (${sanitized})`)();
+    if (typeof result === 'number' && !isNaN(result) && isFinite(result)) {
+      return Math.max(0, Math.round(result * 100) / 100);
+    }
+  } catch (_e) {}
+  return 0;
+};
+
 export const TransactionForm: React.FC<TransactionFormProps> = ({
   initialType,
   allowTypeSwitch = true,
@@ -169,6 +182,7 @@ export const TransactionForm: React.FC<TransactionFormProps> = ({
   setCustomRecurrenceUnit,
 }) => {
   const router = useRouter();
+  const { colors, radius, isDark } = useTheme();
   const activeType = initialType;
   const typeColor = TYPE_COLORS[activeType];
 
@@ -229,34 +243,83 @@ export const TransactionForm: React.FC<TransactionFormProps> = ({
 
   // Unsaved changes dirty state & standard ConfirmSheet modal guard
   const [showDiscardSheet, setShowDiscardSheet] = useState(false);
+  const showDiscardSheetRef = useRef(showDiscardSheet);
+  showDiscardSheetRef.current = showDiscardSheet;
+
+  const hasAmount = useMemo(() => {
+    if (!display || display.trim() === '') return false;
+    if (evaluateMathExpression(display) > 0) return true;
+    return /[1-9]/.test(display);
+  }, [display]);
 
   const isDirty = useMemo(() => {
-    const hasAmount = display && display !== '0' && display.trim() !== '';
-    const hasDesc = description && description.trim() !== '';
-    const hasCategory = Boolean(category && category.trim() !== '' && category !== 'Other');
-    return Boolean(hasAmount || hasDesc || hasCategory);
-  }, [display, description, category]);
+    const hasDesc = Boolean(description && description.trim().length > 0);
+    // On Income screens, `category` is structurally fixed to 'Income' — do not count it as dirty input
+    const hasCategory =
+      activeType === 'expense' &&
+      Boolean(category && category.trim() !== '' && category !== 'Other');
+    const hasIncomeSub =
+      activeType === 'income' &&
+      Boolean(incomeSubcategory && incomeSubcategory.trim().length > 0);
+    const hasRecurrence = activeType === 'expense' && Boolean(recurringActive);
+    return Boolean(hasAmount || hasDesc || hasCategory || hasIncomeSub || hasRecurrence);
+  }, [hasAmount, description, activeType, category, incomeSubcategory, recurringActive]);
+
+  const isDirtyRef = useRef(isDirty);
+  isDirtyRef.current = isDirty;
 
   const handleClose = useCallback(() => {
-    if (isDirty) {
+    if (isDirtyRef.current) {
       setShowDiscardSheet(true);
     } else {
       onClose();
     }
-  }, [isDirty, onClose]);
+  }, [onClose]);
 
-  useEffect(() => {
-    const backAction = () => {
-      if (isDirty) {
-        setShowDiscardSheet(true);
-        return true;
+  useFocusEffect(
+    useCallback(() => {
+      setShowDiscardSheet(false);
+      const backAction = () => {
+        if (showDiscardSheetRef.current) {
+          setShowDiscardSheet(false);
+          return true;
+        }
+        if (isDirtyRef.current) {
+          setShowDiscardSheet(true);
+          return true;
+        }
+        return false;
+      };
+
+      const backHandler = BackHandler.addEventListener('hardwareBackPress', backAction);
+      return () => {
+        backHandler.remove();
+        setShowDiscardSheet(false);
+      };
+    }, [])
+  );
+
+  const handleApplySuggestion = useCallback(
+    (sug: any) => {
+      if (sug?.amount !== undefined && sug?.amount !== null) {
+        setDisplay(String(sug.amount));
       }
-      return false;
-    };
-
-    const backHandler = BackHandler.addEventListener('hardwareBackPress', backAction);
-    return () => backHandler.remove();
-  }, [isDirty]);
+      if (onSelectSuggestion) {
+        onSelectSuggestion(sug);
+        return;
+      }
+      if (setCategory) setCategory(sug?.category || '');
+      if (setSubcategory) setSubcategory(sug?.subcategory || '');
+      if (sug?.accountId && accounts.length > 0 && setSelectedAccount) {
+        const matchedAcc = accounts.find((a) => a.id === sug.accountId);
+        if (matchedAcc) setSelectedAccount(matchedAcc);
+      }
+      if (sug?.description !== undefined) {
+        setDescription(sug.description || '');
+      }
+    },
+    [onSelectSuggestion, setDisplay, setCategory, setSubcategory, accounts, setSelectedAccount, setDescription]
+  );
 
   // Sheet Visibilities
   const [showDatePicker, setShowDatePicker] = useState(false);
@@ -275,17 +338,6 @@ export const TransactionForm: React.FC<TransactionFormProps> = ({
   // -------------------------------------------------------------
   // Keypad Handlers
   // -------------------------------------------------------------
-  const evaluateExpression = (val: string): number => {
-    try {
-      const sanitized = val.replace(/×/g, '*').replace(/÷/g, '/');
-      const result = Function(`'use strict'; return (${sanitized})`)();
-      if (typeof result === 'number' && !isNaN(result) && isFinite(result)) {
-        return Math.max(0, Math.round(result * 100) / 100);
-      }
-    } catch (_e) {}
-    return 0;
-  };
-
   const handleKeyPress = (val: string) => {
     if (['+', '-', '*', '/'].includes(val)) {
       setActiveOperator(val);
@@ -330,7 +382,7 @@ export const TransactionForm: React.FC<TransactionFormProps> = ({
 
   const handleEvaluate = () => {
     if (['+', '-', '*', '/'].some((op) => display.includes(op))) {
-      const evaluated = evaluateExpression(display);
+      const evaluated = evaluateMathExpression(display);
       setDisplay(evaluated.toString());
       setActiveOperator(null);
       setExpressionText('');
@@ -387,19 +439,19 @@ export const TransactionForm: React.FC<TransactionFormProps> = ({
   };
 
   return (
-    <SafeAreaView style={[styles.safeArea, { backgroundColor: SCREEN_TINT[activeType] }]}>
+    <SafeAreaView style={[styles.safeArea, { backgroundColor: isDark ? colors.gray[50] : SCREEN_TINT[activeType] }]}>
       <View style={styles.container}>
         {/* Header Row */}
         <View style={styles.header}>
-          <Pressable onPress={handleClose} style={styles.closeBtn} hitSlop={10}>
-            <X size={22} color={Colors.gray[700]} />
+          <Pressable onPress={handleClose} style={[styles.closeBtn, { backgroundColor: colors.white }]} hitSlop={10}>
+            <X size={22} color={colors.gray[700]} />
           </Pressable>
-          <Text style={styles.headerTitle}>
+          <Text style={[styles.headerTitle, { color: colors.gray[900] }]}>
             {activeType === 'expense' ? 'Add Expense' : activeType === 'income' ? 'Add Income' : 'Transfer Money'}
           </Text>
           <Pressable
             onPress={() => setShowSmartSuggestions(true)}
-            style={styles.sparkleBtn}
+            style={[styles.sparkleBtn, { backgroundColor: colors.white }]}
             hitSlop={10}
           >
             <Sparkles size={20} color={typeColor} />
@@ -434,8 +486,8 @@ export const TransactionForm: React.FC<TransactionFormProps> = ({
             onSelect={(val) => setDisplay(val)}
           />
 
-          {/* Smart Suggestions Bar (exact amount match) */}
-          {suggestions && suggestions.length > 0 && (
+          {/* Smart Suggestions Bar (exact amount match - Expense only) */}
+          {activeType === 'expense' && suggestions && suggestions.length > 0 && (
             <View style={styles.smartSuggestionsContainer}>
               <View style={styles.smartSuggestionsHeader}>
                 <Sparkles size={13} color={typeColor} />
@@ -451,14 +503,14 @@ export const TransactionForm: React.FC<TransactionFormProps> = ({
                 {suggestions.map((sug, idx) => (
                   <Pressable
                     key={idx}
-                    style={styles.smartSuggestionChip}
-                    onPress={() => onSelectSuggestion && onSelectSuggestion(sug)}
+                    style={[styles.smartSuggestionChip, { backgroundColor: colors.white, borderColor: colors.gray[200] }]}
+                    onPress={() => handleApplySuggestion(sug)}
                   >
-                    <Text style={styles.smartSuggestionChipText}>
+                    <Text style={[styles.smartSuggestionChipText, { color: colors.gray[800] }]}>
                       {sug.category}{sug.subcategory ? ` · ${sug.subcategory}` : ''}
                     </Text>
                     {sug.accountName ? (
-                      <Text style={styles.smartSuggestionChipAccount}>({sug.accountName})</Text>
+                      <Text style={[styles.smartSuggestionChipAccount, { color: colors.gray[500] }]}>({sug.accountName})</Text>
                     ) : null}
                   </Pressable>
                 ))}
@@ -466,21 +518,14 @@ export const TransactionForm: React.FC<TransactionFormProps> = ({
             </View>
           )}
 
-          {/* Inline Amount Suggestions (visible when user enters amount) */}
-          <InlineAmountSuggestions
-            display={display}
-            typeColor={typeColor}
-            onApplySuggestion={(sug) => {
-              setDisplay(sug.amount.toString());
-              if (sug.category && setCategory) setCategory(sug.category);
-              if (sug.subcategory && setSubcategory) setSubcategory(sug.subcategory);
-              if (sug.accountId && accounts.length > 0) {
-                const matchedAcc = accounts.find((a) => a.id === sug.accountId);
-                if (matchedAcc && setSelectedAccount) setSelectedAccount(matchedAcc);
-              }
-              if (sug.description) setDescription(sug.description);
-            }}
-          />
+          {/* Inline Amount Suggestions (Expense only) */}
+          {activeType === 'expense' && (
+            <InlineAmountSuggestions
+              display={display}
+              typeColor={typeColor}
+              onApplySuggestion={handleApplySuggestion}
+            />
+          )}
 
           {/* Running Total */}
           <RunningTotal
@@ -524,7 +569,7 @@ export const TransactionForm: React.FC<TransactionFormProps> = ({
 
           {/* Recurring Expense Checkbox & Period Selector (Expense Only) */}
           {activeType === 'expense' && (
-            <View style={styles.recurringContainer}>
+            <View style={[styles.recurringContainer, { backgroundColor: colors.white, borderColor: colors.gray[200], borderRadius: radius.lg }]}>
               <Pressable
                 style={styles.recurringCheckboxRow}
                 onPress={() => setRecurringActive(!recurringActive)}
@@ -533,23 +578,24 @@ export const TransactionForm: React.FC<TransactionFormProps> = ({
                 <View
                   style={[
                     styles.checkboxBox,
+                    { borderColor: colors.gray[400], backgroundColor: colors.white },
                     recurringActive && { backgroundColor: typeColor, borderColor: typeColor },
                   ]}
                 >
-                  {recurringActive && <Check size={13} color={Colors.white} strokeWidth={3} />}
+                  {recurringActive && <Check size={13} color="#FFFFFF" strokeWidth={3} />}
                 </View>
                 <View style={{ flex: 1, marginLeft: 10 }}>
-                  <Text style={styles.recurringTitle}>Recurring Expense</Text>
-                  <Text style={styles.recurringSubtitle}>
+                  <Text style={[styles.recurringTitle, { color: colors.gray[900] }]}>Recurring Expense</Text>
+                  <Text style={[styles.recurringSubtitle, { color: colors.gray[500] }]}>
                     Auto-schedule in Upcoming Bills & Calendar
                   </Text>
                 </View>
-                <Repeat size={16} color={recurringActive ? typeColor : Colors.gray[400]} />
+                <Repeat size={16} color={recurringActive ? typeColor : colors.gray[400]} />
               </Pressable>
 
               {recurringActive && (
-                <View style={styles.recurrencePeriodSection}>
-                  <Text style={styles.recurrencePeriodLabel}>RECURRENCE FREQUENCY</Text>
+                <View style={[styles.recurrencePeriodSection, { borderTopColor: colors.gray[100] }]}>
+                  <Text style={[styles.recurrencePeriodLabel, { color: colors.gray[400] }]}>RECURRENCE FREQUENCY</Text>
                   <View style={styles.recurrencePillRow}>
                     {(['weekly', 'monthly', 'yearly', 'custom'] as const).map((period) => {
                       const isSelected = activePeriod === period;
@@ -566,6 +612,7 @@ export const TransactionForm: React.FC<TransactionFormProps> = ({
                           key={period}
                           style={[
                             styles.recurrencePill,
+                            { backgroundColor: colors.gray[100], borderColor: colors.gray[200] },
                             isSelected && { backgroundColor: typeColor, borderColor: typeColor },
                           ]}
                           onPress={() => setActivePeriod(period)}
@@ -573,7 +620,8 @@ export const TransactionForm: React.FC<TransactionFormProps> = ({
                           <Text
                             style={[
                               styles.recurrencePillText,
-                              isSelected && { color: Colors.white, fontFamily: Typography.family.bold },
+                              { color: colors.gray[700] },
+                              isSelected && { color: '#FFFFFF', fontFamily: Typography.family.bold },
                             ]}
                           >
                             {label}
@@ -585,22 +633,22 @@ export const TransactionForm: React.FC<TransactionFormProps> = ({
 
                   {/* Custom Manual Recurrence Configuration */}
                   {activePeriod === 'custom' && (
-                    <View style={styles.customRecurrenceBox}>
+                    <View style={[styles.customRecurrenceBox, { backgroundColor: colors.gray[50], borderColor: colors.gray[200] }]}>
                       <View style={styles.customRecurrenceHeader}>
-                        <Text style={styles.customRecurrenceLabel}>REPEAT EVERY</Text>
-                        <SlidersHorizontal size={13} color={Colors.gray[500]} />
+                        <Text style={[styles.customRecurrenceLabel, { color: colors.gray[500] }]}>REPEAT EVERY</Text>
+                        <SlidersHorizontal size={13} color={colors.gray[500]} />
                       </View>
 
                       <View style={styles.customInputRow}>
                         <TextInput
-                          style={[styles.customNumberInput, { borderColor: typeColor }]}
+                          style={[styles.customNumberInput, { backgroundColor: colors.white, color: colors.gray[900], borderColor: typeColor }]}
                           value={activeCustomValue}
                           onChangeText={(t) => setActiveCustomValue(t.replace(/[^0-9]/g, ''))}
                           keyboardType="number-pad"
                           maxLength={3}
                           selectTextOnFocus
                           placeholder="15"
-                          placeholderTextColor={Colors.gray[400]}
+                          placeholderTextColor={colors.gray[400]}
                         />
 
                         <View style={styles.customUnitPills}>
@@ -612,6 +660,7 @@ export const TransactionForm: React.FC<TransactionFormProps> = ({
                                 key={unit}
                                 style={[
                                   styles.customUnitPill,
+                                  { backgroundColor: colors.white, borderColor: colors.gray[200] },
                                   isUnitSelected && { backgroundColor: typeColor, borderColor: typeColor },
                                 ]}
                                 onPress={() => setActiveCustomUnit(unit)}
@@ -619,7 +668,8 @@ export const TransactionForm: React.FC<TransactionFormProps> = ({
                                 <Text
                                   style={[
                                     styles.customUnitPillText,
-                                    isUnitSelected && { color: Colors.white, fontFamily: Typography.family.bold },
+                                    { color: colors.gray[600] },
+                                    isUnitSelected && { color: '#FFFFFF', fontFamily: Typography.family.bold },
                                   ]}
                                 >
                                   {unitLabel}
@@ -631,7 +681,7 @@ export const TransactionForm: React.FC<TransactionFormProps> = ({
                       </View>
 
                       {/* Quick Presets */}
-                      <View style={styles.quickPresetsRow}>
+                      <View style={[styles.quickPresetsRow, { borderTopColor: colors.gray[200] }]}>
                         {[
                           { label: '15 Days', val: '15', unit: 'days' as const },
                           { label: '28 Days (Recharge)', val: '28', unit: 'days' as const },
@@ -645,7 +695,8 @@ export const TransactionForm: React.FC<TransactionFormProps> = ({
                               key={preset.label}
                               style={[
                                 styles.quickPresetChip,
-                                isMatch && { backgroundColor: Colors.primary[100], borderColor: Colors.primary[400] },
+                                { backgroundColor: colors.white, borderColor: colors.gray[200] },
+                                isMatch && { backgroundColor: isDark ? `${colors.primary[500]}28` : Colors.primary[100], borderColor: Colors.primary[400] },
                               ]}
                               onPress={() => {
                                 setActiveCustomValue(preset.val);
@@ -655,7 +706,8 @@ export const TransactionForm: React.FC<TransactionFormProps> = ({
                               <Text
                                 style={[
                                   styles.quickPresetText,
-                                  isMatch && { color: Colors.primary[700], fontFamily: Typography.family.bold },
+                                  { color: colors.gray[600] },
+                                  isMatch && { color: isDark ? colors.primary[300] : Colors.primary[700], fontFamily: Typography.family.bold },
                                 ]}
                               >
                                 {preset.label}
@@ -668,9 +720,9 @@ export const TransactionForm: React.FC<TransactionFormProps> = ({
                   )}
 
                   {/* Dynamic Next Occurrence Badge */}
-                  <View style={styles.recurrencePreviewBadge}>
+                  <View style={[styles.recurrencePreviewBadge, { backgroundColor: colors.gray[100] }]}>
                     <Clock size={12} color={typeColor} />
-                    <Text style={[styles.recurrencePreviewText, { color: Colors.gray[700] }]}>
+                    <Text style={[styles.recurrencePreviewText, { color: colors.gray[700] }]}>
                       {previewRecurrenceInfo.detail}
                     </Text>
                   </View>
@@ -801,17 +853,9 @@ export const TransactionForm: React.FC<TransactionFormProps> = ({
           visible={showSmartSuggestions}
           onClose={() => setShowSmartSuggestions(false)}
           typeColor={typeColor}
+          showPastRecords={activeType === 'expense'}
           onApplyAmount={(amt) => setDisplay(amt)}
-          onApplySuggestion={(sug) => {
-            setDisplay(sug.amount.toString());
-            if (sug.category && setCategory) setCategory(sug.category);
-            if (sug.subcategory && setSubcategory) setSubcategory(sug.subcategory);
-            if (sug.accountId && accounts.length > 0) {
-              const matchedAcc = accounts.find((a) => a.id === sug.accountId);
-              if (matchedAcc && setSelectedAccount) setSelectedAccount(matchedAcc);
-            }
-            if (sug.description) setDescription(sug.description);
-          }}
+          onApplySuggestion={handleApplySuggestion}
         />
 
         {/* Success Overlay */}
@@ -879,6 +923,7 @@ const BucketSubtleRow: React.FC<BucketSubtleRowProps> = ({
     };
   }, [category, subcategory]);
 
+  const { colors } = useTheme();
   const effective = bucketOverride || inherited;
   const meta = getBucketMeta(effective);
   const isOverridden = bucketOverride !== null && bucketOverride !== inherited;
@@ -891,7 +936,7 @@ const BucketSubtleRow: React.FC<BucketSubtleRowProps> = ({
         hitSlop={6}
       >
         <BucketIcon bucket={meta.key} size={12} color={meta.color} />
-        <Text style={[bucketRowStyles.label, { color: isOverridden ? meta.color : Colors.gray[500] }]}>
+        <Text style={[bucketRowStyles.label, { color: isOverridden ? meta.color : colors.gray[500] }]}>
           Rule Bucket: {meta.label}{isOverridden ? ' (This expense only)' : ''}
         </Text>
       </Pressable>

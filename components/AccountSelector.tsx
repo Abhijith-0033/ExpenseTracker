@@ -2,6 +2,7 @@ import React from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Check, Wallet } from 'lucide-react-native';
 import { Colors, Layout, Typography } from '../constants/Theme';
+import { useTheme } from '../context/ThemeContext';
 import { Account } from '../services/database';
 import { formatCurrency } from '../utils/currency';
 
@@ -18,15 +19,16 @@ export const AccountSelector: React.FC<AccountSelectorProps> = ({
     onSelect,
     includeNoAccount = true,
 }) => {
+    const { colors, radius, isDark } = useTheme();
     const options = includeNoAccount
         ? [{ id: null, name: 'No Account', type: 'Optional', balance: null }, ...accounts]
         : accounts;
 
     if (options.length === 0) {
         return (
-            <View style={styles.emptyState}>
-                <Wallet size={18} color={Colors.gray[400]} />
-                <Text style={styles.emptyText}>No accounts available</Text>
+            <View style={[styles.emptyState, { backgroundColor: colors.gray[50], borderColor: colors.gray[200], borderRadius: radius.lg }]}>
+                <Wallet size={18} color={colors.gray[400]} />
+                <Text style={[styles.emptyText, { color: colors.gray[500] }]}>No accounts available</Text>
             </View>
         );
     }
@@ -43,26 +45,45 @@ export const AccountSelector: React.FC<AccountSelectorProps> = ({
                 return (
                     <TouchableOpacity
                         key={account.id ?? 'no-account'}
-                        style={[styles.option, isSelected && styles.selectedOption]}
+                        style={[
+                            styles.option,
+                            { backgroundColor: colors.white, borderColor: colors.gray[200], borderRadius: radius.lg },
+                            isSelected && {
+                                borderColor: colors.primary[600],
+                                backgroundColor: isDark ? `${colors.primary[500]}22` : colors.primary[50],
+                            }
+                        ]}
                         activeOpacity={0.85}
                         onPress={() => onSelect(account.id)}
                     >
-                        <View style={[styles.iconWrap, isSelected && styles.selectedIconWrap]}>
+                        <View style={[
+                            styles.iconWrap,
+                            { backgroundColor: isDark ? `${colors.primary[500]}22` : colors.primary[50] },
+                            isSelected && { backgroundColor: colors.primary[600] }
+                        ]}>
                             {isSelected ? (
-                                <Check size={16} color={Colors.white} />
+                                <Check size={16} color="#FFFFFF" />
                             ) : (
-                                <Wallet size={16} color={Colors.primary[600]} />
+                                <Wallet size={16} color={colors.primary[600]} />
                             )}
                         </View>
                         <View style={styles.textWrap}>
                             <Text
-                                style={[styles.name, isSelected && styles.selectedText]}
+                                style={[
+                                    styles.name,
+                                    { color: colors.gray[800] },
+                                    isSelected && { color: isDark ? colors.primary[300] : colors.primary[700] }
+                                ]}
                                 numberOfLines={1}
                             >
                                 {account.name}
                             </Text>
                             <Text
-                                style={[styles.detail, isSelected && styles.selectedDetail]}
+                                style={[
+                                    styles.detail,
+                                    { color: colors.gray[500] },
+                                    isSelected && { color: isDark ? colors.primary[300] : colors.primary[700] }
+                                ]}
                                 numberOfLines={1}
                             >
                                 {account.balance === null ? account.type : formatCurrency(account.balance)}

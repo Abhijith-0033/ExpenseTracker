@@ -1,7 +1,8 @@
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, ScrollView } from 'react-native';
 import { GROUP_EMOJIS } from '../../services/billSplitterEngine';
-import { Colors, Layout } from '../../constants/Theme';
+import { Layout } from '../../constants/Theme';
+import { useTheme } from '../../context/ThemeContext';
 
 interface EmojiPickerProps {
   selected: string;
@@ -13,6 +14,7 @@ interface EmojiPickerProps {
  * Visual picker for group icons with selected highlight
  */
 export const EmojiPicker: React.FC<EmojiPickerProps> = ({ selected, onSelect }) => {
+  const { colors, isDark } = useTheme();
   return (
     <View style={styles.container}>
       <ScrollView
@@ -27,7 +29,14 @@ export const EmojiPicker: React.FC<EmojiPickerProps> = ({ selected, onSelect }) 
               key={`${emoji}-${index}`}
               style={[
                 styles.emojiBtn,
-                isSelected && styles.emojiBtnSelected,
+                { backgroundColor: colors.gray[100] },
+                isSelected && [
+                  styles.emojiBtnSelected,
+                  {
+                    backgroundColor: isDark ? `${colors.primary[500]}22` : colors.primary[50],
+                    borderColor: colors.primary[600],
+                  },
+                ],
               ]}
               onPress={() => onSelect(emoji)}
               activeOpacity={0.7}
@@ -54,15 +63,12 @@ const styles = StyleSheet.create({
     width: 48,
     height: 48,
     borderRadius: Layout.radius.md,
-    backgroundColor: Colors.gray[100],
     borderWidth: 1.5,
     borderColor: 'transparent',
     alignItems: 'center',
     justifyContent: 'center',
   },
   emojiBtnSelected: {
-    backgroundColor: Colors.primary[50],
-    borderColor: Colors.primary[600],
     transform: [{ scale: 1.05 }],
   },
   emojiText: {

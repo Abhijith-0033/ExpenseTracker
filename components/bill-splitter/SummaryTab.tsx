@@ -3,7 +3,8 @@ import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { Share2, FileText, TrendingUp, Users, Receipt } from 'lucide-react-native';
 import { BillGroup, BillGroupMember, BillExpenseDetails } from '../../services/billSplitter';
 import { BalancePaise, formatPaise, EXPENSE_CATEGORIES, toPaise } from '../../services/billSplitterEngine';
-import { Colors, Layout, Typography } from '../../constants/Theme';
+import { Layout, Typography } from '../../constants/Theme';
+import { useTheme } from '../../context/ThemeContext';
 
 interface SummaryTabProps {
   group: BillGroup;
@@ -28,6 +29,7 @@ export const SummaryTab: React.FC<SummaryTabProps> = ({
   onShareWhatsApp,
   onExportPdf,
 }) => {
+  const { colors, isDark } = useTheme();
   // Total spend in paise
   const totalSpentPaise = useMemo(() => {
     return expenses.reduce((sum, e) => sum + toPaise(e.amount), 0);
@@ -67,45 +69,45 @@ export const SummaryTab: React.FC<SummaryTabProps> = ({
   return (
     <View style={styles.container}>
       {/* 1. Hero Summary Card */}
-      <View style={styles.heroCard}>
+      <View style={[styles.heroCard, { backgroundColor: colors.white, borderColor: colors.gray[200] }]}>
         <Text style={styles.heroEmoji}>{group.emoji || '🧾'}</Text>
-        <Text style={styles.heroGroupName}>{group.name}</Text>
-        <Text style={styles.heroTotal}>{formatPaise(totalSpentPaise)}</Text>
-        <Text style={styles.heroSubLabel}>Total Group Spend</Text>
+        <Text style={[styles.heroGroupName, { color: colors.gray[700] }]}>{group.name}</Text>
+        <Text style={[styles.heroTotal, { color: colors.gray[900] }]}>{formatPaise(totalSpentPaise)}</Text>
+        <Text style={[styles.heroSubLabel, { color: colors.gray[500] }]}>Total Group Spend</Text>
 
-        <View style={styles.heroDivider} />
+        <View style={[styles.heroDivider, { backgroundColor: colors.gray[100] }]} />
 
         <View style={styles.heroStatsRow}>
           <View style={styles.heroStatItem}>
-            <View style={styles.heroStatIcon}>
-              <Receipt size={14} color={Colors.primary[600]} />
+            <View style={[styles.heroStatIcon, { backgroundColor: isDark ? `${colors.primary[500]}22` : colors.primary[50] }]}>
+              <Receipt size={14} color={colors.primary[600]} />
             </View>
-            <Text style={styles.heroStatValue}>{expenses.length}</Text>
-            <Text style={styles.heroStatLabel}>Expenses</Text>
+            <Text style={[styles.heroStatValue, { color: colors.gray[900] }]}>{expenses.length}</Text>
+            <Text style={[styles.heroStatLabel, { color: colors.gray[500] }]}>Expenses</Text>
           </View>
 
           <View style={styles.heroStatItem}>
-            <View style={styles.heroStatIcon}>
-              <Users size={14} color={Colors.primary[600]} />
+            <View style={[styles.heroStatIcon, { backgroundColor: isDark ? `${colors.primary[500]}22` : colors.primary[50] }]}>
+              <Users size={14} color={colors.primary[600]} />
             </View>
-            <Text style={styles.heroStatValue}>{members.length}</Text>
-            <Text style={styles.heroStatLabel}>Members</Text>
+            <Text style={[styles.heroStatValue, { color: colors.gray[900] }]}>{members.length}</Text>
+            <Text style={[styles.heroStatLabel, { color: colors.gray[500] }]}>Members</Text>
           </View>
 
           <View style={styles.heroStatItem}>
-            <View style={styles.heroStatIcon}>
-              <TrendingUp size={14} color={Colors.primary[600]} />
+            <View style={[styles.heroStatIcon, { backgroundColor: isDark ? `${colors.primary[500]}22` : colors.primary[50] }]}>
+              <TrendingUp size={14} color={colors.primary[600]} />
             </View>
-            <Text style={styles.heroStatValue}>{formatPaise(avgPerPersonPaise)}</Text>
-            <Text style={styles.heroStatLabel}>Avg / Person</Text>
+            <Text style={[styles.heroStatValue, { color: colors.gray[900] }]}>{formatPaise(avgPerPersonPaise)}</Text>
+            <Text style={[styles.heroStatLabel, { color: colors.gray[500] }]}>Avg / Person</Text>
           </View>
         </View>
       </View>
 
       {/* 2. Paid vs Fair Share Comparative Section */}
-      <View style={styles.sectionCard}>
-        <Text style={styles.sectionTitle}>Paid vs Fair Share</Text>
-        <Text style={styles.sectionSubtitle}>Compare who paid vs who consumed</Text>
+      <View style={[styles.sectionCard, { backgroundColor: colors.white, borderColor: colors.gray[200] }]}>
+        <Text style={[styles.sectionTitle, { color: colors.gray[900] }]}>Paid vs Fair Share</Text>
+        <Text style={[styles.sectionSubtitle, { color: colors.gray[500] }]}>Compare who paid vs who consumed</Text>
 
         <View style={styles.memberBarsList}>
           {balances.map(b => {
@@ -116,20 +118,20 @@ export const SummaryTab: React.FC<SummaryTabProps> = ({
             return (
               <View key={`prog-${b.memberId}`} style={styles.memberBarItem}>
                 <View style={styles.memberBarHeader}>
-                  <Text style={styles.memberBarName}>{b.memberName}</Text>
-                  <Text style={styles.memberBarAmounts}>
-                    Paid <Text style={{ fontWeight: '700' }}>{formatPaise(b.paidPaise)}</Text> • Share {formatPaise(b.sharePaise)}
+                  <Text style={[styles.memberBarName, { color: colors.gray[900] }]}>{b.memberName}</Text>
+                  <Text style={[styles.memberBarAmounts, { color: colors.gray[500] }]}>
+                    Paid <Text style={{ fontWeight: '700', color: colors.gray[900] }}>{formatPaise(b.paidPaise)}</Text> • Share {formatPaise(b.sharePaise)}
                   </Text>
                 </View>
 
                 {/* Progress track */}
-                <View style={styles.progressBarTrack}>
+                <View style={[styles.progressBarTrack, { backgroundColor: colors.gray[100] }]}>
                   <View
                     style={[
                       styles.progressBarFill,
                       {
                         width: `${paidPct}%`,
-                        backgroundColor: isCreditor ? Colors.success[500] : isDebtor ? Colors.danger[400] : Colors.primary[400],
+                        backgroundColor: isCreditor ? colors.success[500] : isDebtor ? colors.danger[400] : colors.primary[400],
                       },
                     ]}
                   />
@@ -142,25 +144,25 @@ export const SummaryTab: React.FC<SummaryTabProps> = ({
 
       {/* 3. Category Breakdown Section */}
       {categoryStats.length > 0 && (
-        <View style={styles.sectionCard}>
-          <Text style={styles.sectionTitle}>Spending by Category</Text>
-          <Text style={styles.sectionSubtitle}>Where money was spent</Text>
+        <View style={[styles.sectionCard, { backgroundColor: colors.white, borderColor: colors.gray[200] }]}>
+          <Text style={[styles.sectionTitle, { color: colors.gray[900] }]}>Spending by Category</Text>
+          <Text style={[styles.sectionSubtitle, { color: colors.gray[500] }]}>Where money was spent</Text>
 
           <View style={styles.categoryList}>
             {categoryStats.map(cat => (
               <View key={`cat-${cat.id}`} style={styles.categoryRow}>
                 <View style={styles.categoryInfo}>
                   <Text style={styles.categoryEmoji}>{cat.emoji}</Text>
-                  <Text style={styles.categoryName}>{cat.label}</Text>
-                  <Text style={styles.categoryAmount}>{formatPaise(cat.amountPaise)}</Text>
-                  <Text style={styles.categoryPct}>{cat.percentage.toFixed(0)}%</Text>
+                  <Text style={[styles.categoryName, { color: colors.gray[800] }]}>{cat.label}</Text>
+                  <Text style={[styles.categoryAmount, { color: colors.gray[900] }]}>{formatPaise(cat.amountPaise)}</Text>
+                  <Text style={[styles.categoryPct, { color: colors.gray[400] }]}>{cat.percentage.toFixed(0)}%</Text>
                 </View>
 
-                <View style={styles.catBarTrack}>
+                <View style={[styles.catBarTrack, { backgroundColor: colors.gray[100] }]}>
                   <View
                     style={[
                       styles.catBarFill,
-                      { width: `${Math.max(5, Math.min(100, cat.percentage))}%` },
+                      { backgroundColor: colors.primary[500], width: `${Math.max(5, Math.min(100, cat.percentage))}%` },
                     ]}
                   />
                 </View>
@@ -183,12 +185,12 @@ export const SummaryTab: React.FC<SummaryTabProps> = ({
 
         {onExportPdf && (
           <TouchableOpacity
-            style={styles.pdfBtn}
+            style={[styles.pdfBtn, { backgroundColor: isDark ? `${colors.primary[500]}1A` : colors.primary[50], borderColor: colors.primary[200] }]}
             onPress={onExportPdf}
             activeOpacity={0.8}
           >
-            <FileText size={18} color={Colors.primary[700]} />
-            <Text style={styles.pdfBtnText}>Export PDF Report</Text>
+            <FileText size={18} color={colors.primary[700]} />
+            <Text style={[styles.pdfBtnText, { color: colors.primary[700] }]}>Export PDF Report</Text>
           </TouchableOpacity>
         )}
       </View>
@@ -202,12 +204,10 @@ const styles = StyleSheet.create({
     gap: Layout.spacing.md,
   },
   heroCard: {
-    backgroundColor: Colors.white,
     borderRadius: Layout.radius.xl,
     padding: Layout.spacing.lg,
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: Colors.gray[200],
     ...Layout.shadows.sm,
   },
   heroEmoji: {
@@ -217,17 +217,14 @@ const styles = StyleSheet.create({
   heroGroupName: {
     fontSize: Typography.size.md,
     fontWeight: '700',
-    color: Colors.gray[700],
     marginBottom: 4,
   },
   heroTotal: {
     fontSize: Typography.size.xxxl,
     fontWeight: '800',
-    color: Colors.gray[900],
   },
   heroSubLabel: {
     fontSize: Typography.size.xs,
-    color: Colors.gray[500],
     textTransform: 'uppercase',
     letterSpacing: 0.5,
     marginTop: 2,
@@ -235,7 +232,6 @@ const styles = StyleSheet.create({
   heroDivider: {
     width: '100%',
     height: 1,
-    backgroundColor: Colors.gray[100],
     marginVertical: Layout.spacing.md,
   },
   heroStatsRow: {
@@ -250,7 +246,6 @@ const styles = StyleSheet.create({
     width: 28,
     height: 28,
     borderRadius: 14,
-    backgroundColor: Colors.primary[50],
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 4,
@@ -258,29 +253,23 @@ const styles = StyleSheet.create({
   heroStatValue: {
     fontSize: Typography.size.sm,
     fontWeight: '800',
-    color: Colors.gray[900],
   },
   heroStatLabel: {
     fontSize: 10,
-    color: Colors.gray[500],
     marginTop: 1,
   },
   sectionCard: {
-    backgroundColor: Colors.white,
     borderRadius: Layout.radius.xl,
     padding: Layout.spacing.md,
     borderWidth: 1,
-    borderColor: Colors.gray[200],
     ...Layout.shadows.sm,
   },
   sectionTitle: {
     fontSize: Typography.size.md,
     fontWeight: '700',
-    color: Colors.gray[900],
   },
   sectionSubtitle: {
     fontSize: Typography.size.xs,
-    color: Colors.gray[500],
     marginBottom: Layout.spacing.md,
   },
   memberBarsList: {
@@ -297,15 +286,12 @@ const styles = StyleSheet.create({
   memberBarName: {
     fontSize: Typography.size.xs,
     fontWeight: '700',
-    color: Colors.gray[900],
   },
   memberBarAmounts: {
     fontSize: 11,
-    color: Colors.gray[500],
   },
   progressBarTrack: {
     height: 8,
-    backgroundColor: Colors.gray[100],
     borderRadius: 4,
     overflow: 'hidden',
   },
@@ -331,29 +317,24 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: Typography.size.xs,
     fontWeight: '600',
-    color: Colors.gray[800],
   },
   categoryAmount: {
     fontSize: Typography.size.xs,
     fontWeight: '700',
-    color: Colors.gray[900],
     marginRight: 6,
   },
   categoryPct: {
     fontSize: 11,
-    color: Colors.gray[400],
     width: 32,
     textAlign: 'right',
   },
   catBarTrack: {
     height: 6,
-    backgroundColor: Colors.gray[100],
     borderRadius: 3,
     overflow: 'hidden',
   },
   catBarFill: {
     height: '100%',
-    backgroundColor: Colors.primary[500],
     borderRadius: 3,
   },
   actionsContainer: {
@@ -379,9 +360,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: Colors.primary[50],
     borderWidth: 1,
-    borderColor: Colors.primary[200],
     paddingVertical: 14,
     borderRadius: Layout.radius.lg,
     gap: 8,
@@ -389,6 +368,5 @@ const styles = StyleSheet.create({
   pdfBtnText: {
     fontSize: Typography.size.sm,
     fontWeight: '700',
-    color: Colors.primary[700],
   },
 });

@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Dimensions } from 'react-native';
 import { PieChart } from 'react-native-gifted-charts';
-import { Colors, Layout, Typography } from '../constants/Theme';
+import { Layout, Typography } from '../constants/Theme';
+import { useTheme } from '../context/ThemeContext';
 import { Card } from './ui/Card';
 import { CategoryTotal } from '../services/analysis';
 import { format, addMonths, subMonths, isSameMonth, parseISO } from 'date-fns';
@@ -27,6 +28,7 @@ interface MonthlyExpensePieChartProps {
 }
 
 export const MonthlyExpensePieChart: React.FC<MonthlyExpensePieChartProps> = ({ initialMonth, isDashboardView, variant = 'default' }) => {
+    const { colors, isDark } = useTheme();
     const [currentMonth, setCurrentMonth] = useState(initialMonth);
     const { data: transactions = [] } = useQuery<Transaction[]>({
         queryKey: ['transactions', 'month', currentMonth.getFullYear(), currentMonth.getMonth()],
@@ -90,7 +92,7 @@ export const MonthlyExpensePieChart: React.FC<MonthlyExpensePieChartProps> = ({ 
             return {
                 value: item.total,
                 text: `${Math.round(percentage)}%`,
-                textColor: Colors.white,
+                textColor: '#FFFFFF',
                 textSize: variant === 'mini' ? 0 : 10,
                 color: getValueColor(index),
                 focused: isSelected,
@@ -126,12 +128,12 @@ export const MonthlyExpensePieChart: React.FC<MonthlyExpensePieChartProps> = ({ 
         if (variant === 'mini') return null;
         return (
             <View style={styles.centerLabelContainer}>
-                <Text style={styles.centerLabelTitle}>{selectedItem ? selectedItem.category : 'Total'}</Text>
-                <Text style={styles.centerLabelAmount}>
+                <Text style={[styles.centerLabelTitle, { color: colors.gray[500] }]}>{selectedItem ? selectedItem.category : 'Total'}</Text>
+                <Text style={[styles.centerLabelAmount, { color: colors.gray[900] }]}>
                     {formatCurrency(Math.round(selectedItem ? selectedItem.value : totalAmount))}
                 </Text>
                 {selectedItem && (
-                    <Text style={styles.centerLabelSub}>{Math.round(selectedItem.percentage)}%</Text>
+                    <Text style={[styles.centerLabelSub, { color: colors.primary[600] }]}>{Math.round(selectedItem.percentage)}%</Text>
                 )}
             </View>
         );
@@ -146,18 +148,22 @@ export const MonthlyExpensePieChart: React.FC<MonthlyExpensePieChartProps> = ({ 
                     return (
                         <TouchableOpacity
                             key={index}
-                            style={[styles.legendItem, isSelected && styles.legendItemSelected]}
+                            style={[
+                                styles.legendItem,
+                                { backgroundColor: colors.white, borderColor: colors.gray[100] },
+                                isSelected && { borderColor: colors.primary[300], backgroundColor: isDark ? `${colors.primary[500]}22` : colors.primary[50] },
+                            ]}
                             onPress={() => setSelectedCategoryIndex(prev => prev === index ? null : index)}
                         >
                             <View style={styles.legendTop}>
                                 <View style={[styles.dot, { backgroundColor: item.color }]} />
-                                <Text style={styles.legendLabel}>{item.category}</Text>
-                                <Text style={styles.legendPercentage}>{Math.round(item.percentage)}%</Text>
+                                <Text style={[styles.legendLabel, { color: colors.gray[800] }]}>{item.category}</Text>
+                                <Text style={[styles.legendPercentage, { color: colors.primary[600] }]}>{Math.round(item.percentage)}%</Text>
                             </View>
-                            <View style={styles.legendBarBg}>
+                            <View style={[styles.legendBarBg, { backgroundColor: colors.gray[100] }]}>
                                 <View style={[styles.legendBarFill, { width: `${item.percentage}%`, backgroundColor: item.color }]} />
                             </View>
-                            <Text style={styles.legendValue}>{formatCurrency(Math.round(item.value))}</Text>
+                            <Text style={[styles.legendValue, { color: colors.gray[900] }]}>{formatCurrency(Math.round(item.value))}</Text>
                         </TouchableOpacity>
                     );
                 })}
@@ -172,13 +178,13 @@ export const MonthlyExpensePieChart: React.FC<MonthlyExpensePieChartProps> = ({ 
         <View style={variant === 'mini' ? styles.miniChartArea : styles.chartArea}>
             {variant !== 'mini' && (
                 <>
-                    <View style={[styles.shadowRing, { width: 248, height: 248, opacity: 0.06 }]} />
-                    <View style={[styles.shadowRing, { width: 234, height: 234, opacity: 0.10 }]} />
-                    <View style={[styles.shadowRing, { width: 222, height: 222, opacity: 0.15 }]} />
+                    <View style={[styles.shadowRing, { backgroundColor: colors.primary[400], width: 248, height: 248, opacity: 0.06 }]} />
+                    <View style={[styles.shadowRing, { backgroundColor: colors.primary[400], width: 234, height: 234, opacity: 0.10 }]} />
+                    <View style={[styles.shadowRing, { backgroundColor: colors.primary[400], width: 222, height: 222, opacity: 0.15 }]} />
                 </>
             )}
 
-            <Animated.View style={[variant !== 'mini' && styles.chartWrapper, containerStyle]}>
+            <Animated.View style={[variant !== 'mini' && [styles.chartWrapper, { shadowColor: colors.primary[600] }], containerStyle]}>
                 <PieChart
                     data={chartData}
                     donut
@@ -186,6 +192,7 @@ export const MonthlyExpensePieChart: React.FC<MonthlyExpensePieChartProps> = ({ 
                     textColor="white"
                     radius={pieChartRadius}
                     innerRadius={pieChartInnerRadius}
+                    innerCircleColor={colors.white}
                     textSize={10}
                     focusOnPress={variant !== 'mini'}
                     centerLabelComponent={renderCenterLabel}
@@ -200,7 +207,7 @@ export const MonthlyExpensePieChart: React.FC<MonthlyExpensePieChartProps> = ({ 
 
     if (variant === 'mini') {
         return categoryData.length > 0 ? chartContent : (
-            <View style={[styles.miniChartArea, { backgroundColor: Colors.gray[100], borderRadius: 40 }]} />
+            <View style={[styles.miniChartArea, { backgroundColor: colors.gray[100], borderRadius: 40 }]} />
         );
     }
 
@@ -208,20 +215,20 @@ export const MonthlyExpensePieChart: React.FC<MonthlyExpensePieChartProps> = ({ 
         <Card style={[styles.card, isDashboardView && styles.dashboardCard]}>
             {!isDashboardView ? (
                 <View style={styles.header}>
-                    <Text style={styles.title}>Monthly Expense Breakdown</Text>
-                    <View style={styles.monthSelector}>
+                    <Text style={[styles.title, { color: colors.gray[900] }]}>Monthly Expense Breakdown</Text>
+                    <View style={[styles.monthSelector, { backgroundColor: colors.gray[100] }]}>
                         <TouchableOpacity onPress={() => navigateMonth(-1)} style={styles.arrowBtn}>
-                            <ChevronLeft size={20} color={Colors.gray[600]} />
+                            <ChevronLeft size={20} color={colors.gray[600]} />
                         </TouchableOpacity>
-                        <Text style={styles.monthTitle}>{format(currentMonth, 'MMM yyyy')}</Text>
+                        <Text style={[styles.monthTitle, { color: colors.gray[800] }]}>{format(currentMonth, 'MMM yyyy')}</Text>
                         <TouchableOpacity onPress={() => navigateMonth(1)} style={styles.arrowBtn}>
-                            <ChevronRight size={20} color={Colors.gray[600]} />
+                            <ChevronRight size={20} color={colors.gray[600]} />
                         </TouchableOpacity>
                     </View>
                 </View>
             ) : (
                 <View style={styles.dashboardHeader}>
-                    <Text style={styles.dashboardMonthLabel}>{format(currentMonth, 'MMMM yyyy')}</Text>
+                    <Text style={[styles.dashboardMonthLabel, { color: colors.primary[600] }]}>{format(currentMonth, 'MMMM yyyy')}</Text>
                 </View>
             )}
 
@@ -232,7 +239,7 @@ export const MonthlyExpensePieChart: React.FC<MonthlyExpensePieChartProps> = ({ 
                 </View>
             ) : (
                 <View style={styles.emptyState}>
-                    <Animated.Text entering={FadeIn} style={styles.emptyText}>
+                    <Animated.Text entering={FadeIn} style={[styles.emptyText, { color: colors.gray[400] }]}>
                         No expenses recorded for {format(currentMonth, 'MMMM yyyy')}
                     </Animated.Text>
                 </View>
@@ -255,13 +262,11 @@ const styles = StyleSheet.create({
     title: {
         fontSize: Typography.size.md,
         fontFamily: Typography.family.bold,
-        color: Colors.gray[900],
         flex: 1,
     },
     monthSelector: {
         flexDirection: 'row',
         alignItems: 'center',
-        backgroundColor: Colors.gray[100],
         padding: 4,
         borderRadius: 16,
     },
@@ -271,7 +276,6 @@ const styles = StyleSheet.create({
     monthTitle: {
         fontSize: Typography.size.xs,
         fontFamily: Typography.family.bold,
-        color: Colors.gray[800],
         marginHorizontal: 8,
         minWidth: 60,
         textAlign: 'center',
@@ -288,7 +292,6 @@ const styles = StyleSheet.create({
     },
     chartWrapper: {
         zIndex: 10,
-        shadowColor: Colors.primary[600],
         shadowOffset: { width: 0, height: 10 },
         shadowOpacity: 0.22,
         shadowRadius: 18,
@@ -297,7 +300,6 @@ const styles = StyleSheet.create({
     shadowRing: {
         position: 'absolute',
         borderRadius: 999,
-        backgroundColor: Colors.primary[400],
     },
     centerLabelContainer: {
         alignItems: 'center',
@@ -306,20 +308,17 @@ const styles = StyleSheet.create({
     },
     centerLabelTitle: {
         fontSize: Typography.size.xs,
-        color: Colors.gray[500],
         fontFamily: Typography.family.bold,
         marginBottom: 2,
         textAlign: 'center',
     },
     centerLabelAmount: {
         fontSize: Typography.size.lg,
-        color: Colors.gray[900],
         fontFamily: Typography.family.bold,
         textAlign: 'center',
     },
     centerLabelSub: {
         fontSize: Typography.size.xs,
-        color: Colors.primary[600],
         fontFamily: Typography.family.bold,
         marginTop: 2,
     },
@@ -333,15 +332,11 @@ const styles = StyleSheet.create({
     legendItem: {
         width: '45%',
         padding: 12,
-        backgroundColor: Colors.white,
         borderRadius: 16,
         borderWidth: 1,
-        borderColor: Colors.gray[100],
         ...Layout.shadows.sm,
     },
     legendItemSelected: {
-        borderColor: Colors.primary[300],
-        backgroundColor: Colors.primary[50],
     },
     legendTop: {
         flexDirection: 'row',
@@ -357,17 +352,14 @@ const styles = StyleSheet.create({
     legendLabel: {
         fontSize: Typography.size.xs,
         fontFamily: Typography.family.bold,
-        color: Colors.gray[800],
         flex: 1,
     },
     legendPercentage: {
         fontSize: 11,
         fontFamily: Typography.family.bold,
-        color: Colors.primary[600],
     },
     legendBarBg: {
         height: 4,
-        backgroundColor: Colors.gray[100],
         borderRadius: 2,
         marginBottom: 8,
         overflow: 'hidden',
@@ -379,7 +371,6 @@ const styles = StyleSheet.create({
     legendValue: {
         fontSize: Typography.size.sm,
         fontFamily: Typography.family.bold,
-        color: Colors.gray[900],
     },
     emptyState: {
         padding: 40,
@@ -387,7 +378,6 @@ const styles = StyleSheet.create({
         justifyContent: 'center',
     },
     emptyText: {
-        color: Colors.gray[400],
         fontFamily: Typography.family.regular,
         fontStyle: 'italic',
         textAlign: 'center',
@@ -407,7 +397,6 @@ const styles = StyleSheet.create({
     dashboardMonthLabel: {
         fontSize: Typography.size.md,
         fontFamily: Typography.family.bold,
-        color: Colors.primary[600],
     },
     miniChartArea: {
         width: 80,

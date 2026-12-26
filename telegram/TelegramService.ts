@@ -1,32 +1,83 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
 
-// AsyncStorage keys — all prefixed with 'telegram_' to avoid collision
+// Storage keys — all prefixed with 'telegram_' to avoid collision
 export const TELEGRAM_KEYS = {
   APP_USER_ID: 'telegram_app_user_id',
+  APP_SECRET: 'telegram_app_secret',
   SERVER_URL: 'telegram_server_url',
   ENABLED: 'telegram_enabled',
   LAST_POLL: 'telegram_last_poll',
   DEFAULT_ACCOUNT_ID: 'telegram_default_account_id',
 };
 
-// THIS VALUE MUST MATCH THE APP_SECRET_KEY IN YOUR SERVER .env
-// Replace with your actual secret after server deployment
-const APP_SECRET_KEY = 'b6e3690000dbz';
-
 const TIMEOUT_MS = 10000; // 10 seconds
 
 /**
  * Fetch with a timeout.
  */
-async function fetchWithTimeout(url: string, options: RequestInit = {}, timeoutMs = TIMEOUT_MS): Promise<Response> {
+async function fetchWithTimeout(
+  url: string,
+  options: RequestInit = {},
+  timeoutMs = TIMEOUT_MS
+): Promise<Response> {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const response = await fetch(url, { ...options, signal: controller.signal });
-    return response;
+    return await fetch(url, { ...options, signal: controller.signal });
   } finally {
     clearTimeout(timeoutId);
+  }
+}
+
+/**
+ * Get Telegram server app secret from SecureStore (or build-time env fallback).
+ */
+export async function getAppSecret(): Promise<string> {
+  try {
+    const stored = await SecureStore.getItemAsync(TELEGRAM_KEYS.APP_SECRET);
+    if (stored && stored.trim().length > 0) {
+      return stored.trim();
+    }
+  } catch (err) {
+    console.warn('[Telegram] Failed to read app secret:', err);
+  }
+  return (process.env.EXPO_PUBLIC_TELEGRAM_SECRET || '').trim();
+}
+
+/**
+ * Persist (or clear when empty) Telegram server app secret in SecureStore.
+ */
+export async function setAppSecret(secret: string): Promise<void> {
+  const trimmed = secret.trim();
+  if (trimmed) {
+    await SecureStore.setItemAsync(TELEGRAM_KEYS.APP_SECRET, trimmed);
+  } else {
+    await SecureStore.deleteItemAsync(TELEGRAM_KEYS.APP_SECRET);
+  }
+}
+
+/**
+ * Clear credentials and halt polling/background tasks when the server returns 401.
+ */
+async function handleUnauthorized(): Promise<void> {
+  try {
+    await AsyncStorage.multiRemove([
+      TELEGRAM_KEYS.SERVER_URL,
+      TELEGRAM_KEYS.ENABLED,
+      TELEGRAM_KEYS.LAST_POLL,
+      TELEGRAM_KEYS.DEFAULT_ACCOUNT_ID,
+    ]);
+    await Promise.all([
+      SecureStore.deleteItemAsync(TELEGRAM_KEYS.APP_USER_ID),
+      SecureStore.deleteItemAsync(TELEGRAM_KEYS.APP_SECRET),
+    ]);
+    const { stopPolling, unregisterBackgroundTask } = await import('./TelegramPoller');
+    stopPolling();
+    await unregisterBackgroundTask();
+    console.warn('[Telegram] 401 — credentials cleared and polling stopped');
+  } catch (err) {
+    console.warn('[Telegram] Failed during 401 cleanup:', err);
   }
 }
 
@@ -41,18 +92,20 @@ export async function getServerUrl(): Promise<string | null> {
  * Fetch pending transactions from server.
  * Returns null if server is unreachable (graceful offline handling).
  */
-export async function fetchPending(appUserId: string): Promise<{ transactions: any[]; commands: any[] } | null> {
+export async function fetchPending(
+  appUserId: string
+): Promise<{ transactions: any[]; commands: any[] } | null> {
   try {
-    const serverUrl = await getServerUrl();
-    if (!serverUrl) return null;
+    const [serverUrl, appSecret] = await Promise.all([getServerUrl(), getAppSecret()]);
+    if (!serverUrl || !appSecret) return null;
 
     console.log(`[Telegram] fetchPending → GET ${serverUrl}/api/pending/${appUserId}`);
     const response = await fetchWithTimeout(
-      `${serverUrl}/api/pending/${appUserId}`,
+      `${serverUrl}/api/pending/${encodeURIComponent(appUserId)}`,
       {
         method: 'GET',
         headers: {
-          'X-App-Secret': APP_SECRET_KEY,
+          'X-App-Secret': appSecret,
           'Content-Type': 'application/json',
         },
       }
@@ -61,13 +114,7 @@ export async function fetchPending(appUserId: string): Promise<{ transactions: a
     console.log(`[Telegram] fetchPending ← status ${response.status}`);
 
     if (response.status === 401) {
-      // Bad credentials — clear stored data
-      await AsyncStorage.multiRemove([
-        TELEGRAM_KEYS.SERVER_URL,
-        TELEGRAM_KEYS.ENABLED,
-      ]);
-      await SecureStore.deleteItemAsync(TELEGRAM_KEYS.APP_USER_ID);
-      console.warn('[Telegram] 401 — credentials cleared');
+      await handleUnauthorized();
       return null;
     }
 
@@ -94,18 +141,18 @@ export async function markProcessed(
   errorMessage?: string
 ): Promise<void> {
   const attempt = async () => {
-    const serverUrl = await getServerUrl();
-    if (!serverUrl) {
-      console.warn('[Telegram] markProcessed: no serverUrl in storage');
+    const [serverUrl, appSecret] = await Promise.all([getServerUrl(), getAppSecret()]);
+    if (!serverUrl || !appSecret) {
+      console.warn('[Telegram] markProcessed: missing serverUrl or appSecret');
       return;
     }
     console.log(`[Telegram] markProcessed → POST ${serverUrl}/api/processed/${transactionId}`);
     const response = await fetchWithTimeout(
-      `${serverUrl}/api/processed/${transactionId}`,
+      `${serverUrl}/api/processed/${encodeURIComponent(transactionId)}`,
       {
         method: 'POST',
         headers: {
-          'X-App-Secret': APP_SECRET_KEY,
+          'X-App-Secret': appSecret,
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
@@ -116,6 +163,9 @@ export async function markProcessed(
       }
     );
     console.log(`[Telegram] markProcessed ← status ${response.status}`);
+    if (response.status === 401) {
+      await handleUnauthorized();
+    }
   };
 
   try {
@@ -141,15 +191,15 @@ export async function sendCommandResponse(
   responseText: string
 ): Promise<void> {
   try {
-    const serverUrl = await getServerUrl();
-    if (!serverUrl) return;
+    const [serverUrl, appSecret] = await Promise.all([getServerUrl(), getAppSecret()]);
+    if (!serverUrl || !appSecret) return;
 
-    await fetchWithTimeout(
+    const response = await fetchWithTimeout(
       `${serverUrl}/api/command-response`,
       {
         method: 'POST',
         headers: {
-          'X-App-Secret': APP_SECRET_KEY,
+          'X-App-Secret': appSecret,
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
@@ -159,6 +209,9 @@ export async function sendCommandResponse(
         }),
       }
     );
+    if (response.status === 401) {
+      await handleUnauthorized();
+    }
   } catch (err) {
     console.warn('[Telegram] sendCommandResponse failed:', err);
   }
@@ -169,21 +222,24 @@ export async function sendCommandResponse(
  */
 export async function syncCategories(appUserId: string, categories: string[]): Promise<void> {
   try {
-    const serverUrl = await getServerUrl();
-    if (!serverUrl) return;
+    const [serverUrl, appSecret] = await Promise.all([getServerUrl(), getAppSecret()]);
+    if (!serverUrl || !appSecret) return;
 
-    await fetchWithTimeout(
+    const response = await fetchWithTimeout(
       `${serverUrl}/api/sync-categories`,
       {
         method: 'POST',
         headers: {
-          'X-App-Secret': APP_SECRET_KEY,
+          'X-App-Secret': appSecret,
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({ app_user_id: appUserId, categories }),
       },
       5000
     );
+    if (response.status === 401) {
+      await handleUnauthorized();
+    }
   } catch (err) {
     console.warn('[Telegram] syncCategories failed:', err);
   }

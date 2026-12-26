@@ -1,6 +1,44 @@
 import { initDatabase, getDatabase } from '../database';
 import { ChitFund, ChitMonthlyRecord, ChitMember } from './ChitEngine';
 
+const ALLOWED_CHIT_FUND_FIELDS = new Set([
+  'name',
+  'total_members',
+  'monthly_amount',
+  'total_pot',
+  'duration_months',
+  'start_date',
+  'foreman_commission',
+  'status',
+  'my_turn_month',
+  'notes',
+]);
+
+const ALLOWED_CHIT_RECORD_FIELDS = new Set([
+  'chit_id',
+  'month_number',
+  'month_date',
+  'amount_paid',
+  'payment_date',
+  'payment_status',
+  'winner_name',
+  'winner_is_me',
+  'bid_amount',
+  'pot_amount',
+  'commission_deducted',
+  'net_received',
+  'dividend_received',
+  'account_id',
+  'notes',
+]);
+
+const ALLOWED_CHIT_MEMBER_FIELDS = new Set([
+  'chit_id',
+  'member_name',
+  'member_turn_month',
+  'notes',
+]);
+
 // --- CHIT FUNDS ---
 
 export const getChitFunds = async (status?: ChitFund['status']): Promise<ChitFund[]> => {
@@ -62,9 +100,9 @@ export const updateChitFund = async (id: number, chitFund: Partial<Omit<ChitFund
   const params: any[] = [];
   
   Object.entries(chitFund).forEach(([key, value]) => {
-    if (value !== undefined) {
+    if (value !== undefined && ALLOWED_CHIT_FUND_FIELDS.has(key)) {
       fields.push(`${key} = ?`);
-      params.push(value);
+      params.push(value ?? null);
     }
   });
   
@@ -78,9 +116,33 @@ export const updateChitFund = async (id: number, chitFund: Partial<Omit<ChitFund
 export const deleteChitFund = async (id: number): Promise<void> => {
   await initDatabase();
   const db = getDatabase();
-  
-  // This will cascade delete the monthly records and members due to foreign key constraints
-  await db.runAsync('DELETE FROM chit_funds WHERE id = ?', [id]);
+
+  await db.withTransactionAsync(async () => {
+    const records = await db.getAllAsync<ChitMonthlyRecord>(
+      'SELECT * FROM chit_monthly_records WHERE chit_id = ? AND account_id IS NOT NULL',
+      [id]
+    );
+
+    for (const record of records) {
+      if (record.account_id) {
+        if (record.amount_paid) {
+          await db.runAsync('UPDATE accounts SET balance = balance + ? WHERE id = ?', [
+            record.amount_paid,
+            record.account_id,
+          ]);
+        }
+        if (record.net_received) {
+          await db.runAsync('UPDATE accounts SET balance = balance - ? WHERE id = ?', [
+            record.net_received,
+            record.account_id,
+          ]);
+        }
+      }
+    }
+
+    // This will cascade delete the monthly records and members due to foreign key constraints
+    await db.runAsync('DELETE FROM chit_funds WHERE id = ?', [id]);
+  });
 };
 
 // --- CHIT MONTHLY RECORDS ---
@@ -129,6 +191,17 @@ export const addChitMonthlyRecord = async (record: Omit<ChitMonthlyRecord, 'id' 
 };
 
 export const updateChitMonthlyRecord = async (id: number, record: Partial<Omit<ChitMonthlyRecord, 'id' | 'created_at'>>): Promise<void> => {
+  const fields: string[] = [];
+  const params: any[] = [];
+  Object.entries(record).forEach(([key, value]) => {
+    if (value !== undefined && ALLOWED_CHIT_RECORD_FIELDS.has(key)) {
+      fields.push(`${key} = ?`);
+      params.push(value ?? null);
+    }
+  });
+
+  if (fields.length === 0) return;
+
   await initDatabase();
   const db = getDatabase();
   
@@ -147,19 +220,8 @@ export const updateChitMonthlyRecord = async (id: number, record: Partial<Omit<C
     }
 
     // 2. Update the record
-    const fields: string[] = [];
-    const params: any[] = [];
-    Object.entries(record).forEach(([key, value]) => {
-      if (value !== undefined) {
-        fields.push(`${key} = ?`);
-        params.push(value);
-      }
-    });
-
-    if (fields.length > 0) {
-      params.push(id);
-      await db.runAsync(`UPDATE chit_monthly_records SET ${fields.join(', ')} WHERE id = ?`, params);
-    }
+    params.push(id);
+    await db.runAsync(`UPDATE chit_monthly_records SET ${fields.join(', ')} WHERE id = ?`, params);
 
     // 3. Apply new account changes
     const newRecord = { ...oldRecord, ...record };
@@ -177,8 +239,28 @@ export const updateChitMonthlyRecord = async (id: number, record: Partial<Omit<C
 export const deleteChitMonthlyRecord = async (id: number): Promise<void> => {
   await initDatabase();
   const db = getDatabase();
-  
-  await db.runAsync('DELETE FROM chit_monthly_records WHERE id = ?', [id]);
+
+  await db.withTransactionAsync(async () => {
+    const record = await db.getFirstAsync<ChitMonthlyRecord>('SELECT * FROM chit_monthly_records WHERE id = ?', [id]);
+    if (!record) return;
+
+    if (record.account_id) {
+      if (record.amount_paid) {
+        await db.runAsync('UPDATE accounts SET balance = balance + ? WHERE id = ?', [
+          record.amount_paid,
+          record.account_id,
+        ]);
+      }
+      if (record.net_received) {
+        await db.runAsync('UPDATE accounts SET balance = balance - ? WHERE id = ?', [
+          record.net_received,
+          record.account_id,
+        ]);
+      }
+    }
+
+    await db.runAsync('DELETE FROM chit_monthly_records WHERE id = ?', [id]);
+  });
 };
 
 export const generateMonthlyRecords = async (chitId: number, startDate: string, durationMonths: number): Promise<void> => {
@@ -239,9 +321,9 @@ export const updateChitMember = async (id: number, member: Partial<Omit<ChitMemb
   const params: any[] = [];
   
   Object.entries(member).forEach(([key, value]) => {
-    if (value !== undefined) {
+    if (value !== undefined && ALLOWED_CHIT_MEMBER_FIELDS.has(key)) {
       fields.push(`${key} = ?`);
-      params.push(value);
+      params.push(value ?? null);
     }
   });
   

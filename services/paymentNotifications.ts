@@ -3,6 +3,7 @@ import { addDays, subDays, setHours, setMinutes, isAfter } from 'date-fns';
 import { getDatabase } from './database';
 import { checkAndRequestPermission, SETTINGS_KEYS } from './notifications/NotificationManager';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { parseDate } from '../utils/dateUtils';
 
 export interface PaymentItem {
   id: number;
@@ -46,8 +47,8 @@ export const schedulePaymentNotifications = async (item: PaymentItem): Promise<v
   const db = getDatabase();
   if (!db) return;
 
-  const dueDate = new Date(item.dueDate);
-  if (isNaN(dueDate.getTime())) {
+  const dueDate = parseDate(item.dueDate);
+  if (!dueDate) {
     console.warn(`Invalid due date provided for ${item.name}: ${item.dueDate}`);
     return;
   }
@@ -62,13 +63,6 @@ export const schedulePaymentNotifications = async (item: PaymentItem): Promise<v
     { type: '0d_eve', date: setMinutes(setHours(dueDate, 19), 0), category: 'PAYMENT_EVENING_ACTIONS' },
     { type: 'overdue', date: setMinutes(setHours(addDays(dueDate, 1), hour), minute) },
   ];
-
-  // Daily reminders for last 2 days
-  for (let i = 2; i >= 0; i--) {
-    const d = setMinutes(setHours(subDays(dueDate, i), hour), minute);
-    const dateStr = d.toISOString().split('T')[0];
-    schedules.push({ type: `daily_${dateStr}`, date: d });
-  }
 
   for (const schedule of schedules) {
     try {

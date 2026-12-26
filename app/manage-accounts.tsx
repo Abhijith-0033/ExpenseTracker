@@ -1,9 +1,8 @@
 
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, FlatList, Pressable, TextInput, Alert, Modal, ScrollView, Switch } from 'react-native';
-import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useApp } from '../context/AppContext';
-import { addAccount, updateAccount, Account, checkTransactionsExistForAccount, deleteAccount, getDatabase, initDatabase } from '../services/database';
+import { addAccount, updateAccount, Account, getAccountDependencies, deleteAccount } from '../services/database';
 import { ConfirmActionSheet, ConfirmActionType } from '../components/ConfirmActionSheet';
 import { SwipeableRow } from '../components/SwipeableRow';
 import { Plus, X, EyeOff, Target, Check } from 'lucide-react-native';
@@ -37,6 +36,7 @@ export default function ManageAccountsScreen() {
     const [purpose, setPurpose] = useState<AccountPurpose>('general');
     const [excludeFromMain, setExcludeFromMain] = useState(false);
     const [targetAmount, setTargetAmount] = useState('');
+    const purposeTouchedRef = React.useRef(false);
 
     const openAdd = () => {
         setEditingAccount(null);
@@ -46,6 +46,7 @@ export default function ManageAccountsScreen() {
         setPurpose('general');
         setExcludeFromMain(false);
         setTargetAmount('');
+        purposeTouchedRef.current = false;
         setErrors({});
         setModalVisible(true);
     };
@@ -58,33 +59,19 @@ export default function ManageAccountsScreen() {
         setPurpose((acc.purpose as AccountPurpose) || 'general');
         setExcludeFromMain((acc.exclude_from_main_balance ?? 0) === 1);
         setTargetAmount(acc.target_amount ? acc.target_amount.toString() : '');
+        purposeTouchedRef.current = true;
         setErrors({});
         setModalVisible(true);
     };
 
     const handleDelete = async (account: Account) => {
         try {
-            await initDatabase();
-            const db = getDatabase();
-            const hasTransactions = await checkTransactionsExistForAccount(account.id);
-            
-            const schedResult = await db.getFirstAsync<{count: number}>(
-                'SELECT COUNT(*) as count FROM scheduled_expenses WHERE account_id = ? AND is_active = 1',
-                [account.id]
-            );
-            const hasScheduled = (schedResult?.count || 0) > 0;
-
-            if (hasTransactions || hasScheduled) {
-                const parts = [];
-                if (hasTransactions) parts.push('transactions');
-                if (hasScheduled) parts.push('scheduled expenses');
-                setConfirmSheet({
-                    title: '🔒 Account In Use',
-                    description: `This account is linked to existing ${parts.join(' and ')}. Please reassign or remove them before deleting this account.`,
-                    confirmLabel: 'Got It',
-                    actionType: 'info',
-                    onConfirm: () => setConfirmSheet(null)
-                });
+            const deps = await getAccountDependencies(account.id);
+            if (deps.length > 0) {
+                Alert.alert(
+                    'Account In Use',
+                    `"${account.name}" cannot be deleted because it is linked to: ${deps.join(', ')}. Please reassign or remove those records first.`
+                );
                 return;
             }
             
@@ -95,8 +82,13 @@ export default function ManageAccountsScreen() {
                 actionType: 'delete',
                 onConfirm: async () => {
                     setConfirmSheet(null);
-                    await deleteAccount(account.id);
-                    await refreshData();
+                    try {
+                        await deleteAccount(account.id);
+                        await refreshData();
+                    } catch (err) {
+                        console.error('Failed to delete account:', err);
+                        Alert.alert('Error', 'Failed to delete account. Please try again.');
+                    }
                 }
             });
         } catch (_e) {
@@ -195,7 +187,7 @@ export default function ManageAccountsScreen() {
     };
 
     return (
-        <GestureHandlerRootView style={{ flex: 1 }}>
+        <View style={{ flex: 1 }}>
             <View style={[styles.container, { backgroundColor: colors.gray[50] }]}>
                 <View style={[styles.header, { backgroundColor: colors.white, borderBottomColor: colors.gray[100] }]}>
                     <Text style={[styles.title, { color: colors.gray[900] }]}>Your Accounts</Text>
@@ -233,6 +225,16 @@ export default function ManageAccountsScreen() {
                                         onChangeText={(val) => {
                                             setName(val);
                                             if (errors.name) setErrors(prev => ({...prev, name: ''}));
+                                            if (!editingAccount && !purposeTouchedRef.current) {
+                                                const lower = val.toLowerCase();
+                                                if (lower.includes('emergency')) {
+                                                    setPurpose('emergency');
+                                                    setExcludeFromMain(true);
+                                                } else if (lower.includes('saving')) {
+                                                    setPurpose('savings');
+                                                    setExcludeFromMain(true);
+                                                }
+                                            }
                                         }}
                                         style={[styles.input, { backgroundColor: colors.gray[50], color: colors.gray[900], borderColor: colors.gray[200] }, errors.name && { borderColor: Colors.danger[300] }]}
                                     />
@@ -267,6 +269,7 @@ export default function ManageAccountsScreen() {
                                                 <Pressable
                                                     key={p.key}
                                                     onPress={() => {
+                                                        purposeTouchedRef.current = true;
                                                         setPurpose(p.key);
                                                         if (!editingAccount) {
                                                             setExcludeFromMain(p.defaultExclude);
@@ -346,7 +349,7 @@ export default function ManageAccountsScreen() {
                     />
                 )}
             </View>
-        </GestureHandlerRootView>
+        </View>
     );
 }
 

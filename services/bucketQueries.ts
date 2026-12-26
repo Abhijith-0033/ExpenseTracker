@@ -8,16 +8,25 @@ export const EFFECTIVE_TX_TYPE_SQL =
   "COALESCE(t.type, CASE WHEN t.category = 'Income' THEN 'income' WHEN t.category = 'Transfer' THEN 'transfer' WHEN t.category = 'Debt/Credit' THEN 'debt' ELSE 'expense' END)";
 
 /**
- * Single reusable SQL fragment computing effective transaction bucket:
- * COALESCE(t.bucket_override, s.bucket_type, c.bucket_type, 'unassigned')
+ * Derives effective transaction type in JS cleanly even if `type` is missing or NULL.
  */
-export const EFFECTIVE_BUCKET_SQL =
-  "COALESCE(t.bucket_override, s.bucket_type, c.bucket_type, 'unassigned')";
-
-export const EFFECTIVE_BUCKET_JOINS_SQL = `
-  LEFT JOIN categories c ON LOWER(TRIM(c.name)) = LOWER(TRIM(t.category))
-  LEFT JOIN category_subcategories s ON s.category_id = c.id AND LOWER(TRIM(s.name)) = LOWER(TRIM(t.subcategory))
-`;
+export function getEffectiveTxType(tx: {
+  type?: string | null;
+  category?: string | null;
+}): 'income' | 'transfer' | 'debt' | 'expense' {
+  if (
+    tx.type === 'income' ||
+    tx.type === 'transfer' ||
+    tx.type === 'debt' ||
+    tx.type === 'expense'
+  ) {
+    return tx.type;
+  }
+  if (tx.category === 'Income') return 'income';
+  if (tx.category === 'Transfer') return 'transfer';
+  if (tx.category === 'Debt/Credit') return 'debt';
+  return 'expense';
+}
 
 export interface BucketTotalsSummary {
   byBucket: Record<BucketType, number>;
@@ -51,6 +60,70 @@ function emptyBucketMap(): Record<BucketType, number> {
   };
 }
 
+export interface BucketResolvableTx {
+  category?: string | null;
+  subcategory?: string | null;
+  bucket_override?: string | null;
+}
+
+/**
+ * Builds an in-memory category/subcategory bucket resolver matching
+ * COALESCE(t.bucket_override, s.bucket_type, c.bucket_type, 'unassigned')
+ * without using correlated LEFT JOIN subqueries that fail on older Android SQLite builds.
+ */
+export function createBucketResolver(
+  categoryRows: CategoryBucketRow[]
+): (tx: BucketResolvableTx) => BucketType {
+  const exactCat = new Map<string, { bucket: BucketType | null; subExact: Map<string, BucketType>; subNorm: Map<string, BucketType> }>();
+  const normCat = new Map<string, { bucket: BucketType | null; subExact: Map<string, BucketType>; subNorm: Map<string, BucketType> }>();
+
+  for (const cat of categoryRows) {
+    const subExact = new Map<string, BucketType>();
+    const subNorm = new Map<string, BucketType>();
+    for (const sub of cat.subcategories) {
+      if (!sub.bucket_type || !(sub.bucket_type in BUCKET_TYPES)) continue;
+      if (!subExact.has(sub.name)) subExact.set(sub.name, sub.bucket_type);
+      const normSubKey = sub.name.trim().toLowerCase();
+      if (!subNorm.has(normSubKey)) subNorm.set(normSubKey, sub.bucket_type);
+    }
+
+    const entry = { bucket: cat.bucket_type, subExact, subNorm };
+    if (!exactCat.has(cat.name)) exactCat.set(cat.name, entry);
+    const normCatKey = cat.name.trim().toLowerCase();
+    if (!normCat.has(normCatKey)) normCat.set(normCatKey, entry);
+  }
+
+  return (tx: BucketResolvableTx): BucketType => {
+    if (tx.bucket_override != null && tx.bucket_override !== '') {
+      return (tx.bucket_override in BUCKET_TYPES ? tx.bucket_override : 'unassigned') as BucketType;
+    }
+
+    const catName = tx.category ?? '';
+    const matchedCat = exactCat.get(catName) ?? normCat.get(catName.trim().toLowerCase());
+    if (!matchedCat) return 'unassigned';
+
+    if (tx.subcategory != null && tx.subcategory !== '') {
+      const subBucket =
+        matchedCat.subExact.get(tx.subcategory) ??
+        matchedCat.subNorm.get(tx.subcategory.trim().toLowerCase());
+      if (subBucket && subBucket in BUCKET_TYPES) return subBucket;
+    }
+
+    if (matchedCat.bucket && matchedCat.bucket in BUCKET_TYPES) {
+      return matchedCat.bucket;
+    }
+    return 'unassigned';
+  };
+}
+
+/**
+ * Loads categories + subcategories and returns a fast effective-bucket resolver.
+ */
+export async function loadEffectiveBucketResolver(): Promise<(tx: BucketResolvableTx) => BucketType> {
+  const categoryRows = await getCategoryBucketRows();
+  return createBucketResolver(categoryRows);
+}
+
 /**
  * Aggregates expense totals grouped by effective bucket over [startDateStr, endDateStr] (YYYY-MM-DD).
  */
@@ -62,21 +135,19 @@ export async function getBucketTotals(
     await initDatabase();
     const db = getDatabase();
 
-    const rows = await db.getAllAsync<{
-      effective_bucket: string;
-      total: number;
-      tx_count: number;
-    }>(
-      `SELECT ${EFFECTIVE_BUCKET_SQL} as effective_bucket,
-              COALESCE(SUM(t.amount), 0) as total,
-              COUNT(t.id) as tx_count
-       FROM transactions t
-       ${EFFECTIVE_BUCKET_JOINS_SQL}
-       WHERE t.date >= ? AND t.date <= ?
-         AND ${EFFECTIVE_TX_TYPE_SQL} = 'expense'
-       GROUP BY ${EFFECTIVE_BUCKET_SQL}`,
-      [startDateStr, endDateStr + '\uffff']
-    );
+    const [resolveBucket, rows] = await Promise.all([
+      loadEffectiveBucketResolver(),
+      db.getAllAsync<{
+        amount: number;
+        category: string | null;
+        subcategory: string | null;
+        type?: string | null;
+        bucket_override?: string | null;
+      }>(
+        `SELECT * FROM transactions WHERE date >= ? AND date <= ?`,
+        [startDateStr, endDateStr + '\uffff']
+      ),
+    ]);
 
     const byBucket = emptyBucketMap();
     let totalExpenses = 0;
@@ -84,14 +155,14 @@ export async function getBucketTotals(
     let unassignedTxCount = 0;
 
     for (const row of rows) {
-      const key = (row.effective_bucket in BUCKET_TYPES
-        ? row.effective_bucket
-        : 'unassigned') as BucketType;
-      byBucket[key] += row.total || 0;
-      totalExpenses += row.total || 0;
+      if (getEffectiveTxType(row) !== 'expense') continue;
+      const key = resolveBucket(row);
+      const amt = row.amount || 0;
+      byBucket[key] += amt;
+      totalExpenses += amt;
       if (key === 'unassigned') {
-        unassignedAmount += row.total || 0;
-        unassignedTxCount += row.tx_count || 0;
+        unassignedAmount += amt;
+        unassignedTxCount += 1;
       }
     }
 

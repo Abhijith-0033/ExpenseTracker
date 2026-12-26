@@ -1,5 +1,15 @@
 // Chit Fund Computation Engine
 // All computations are pure JavaScript - no SQLite writes
+import { roundToDecimal, safeDivide } from '../../utils/mathUtils';
+import { parseDate } from '../../utils/dateUtils';
+
+function parseLocalDate(dateStr: string): Date {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(dateStr.trim());
+  if (m) {
+    return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  }
+  return parseDate(dateStr) || new Date(NaN);
+}
 
 export interface ChitFund {
   id: number;
@@ -87,7 +97,7 @@ export const calculateChitFundPosition = (
   
   // Calculate months paid and remaining
   const monthsPaid = myPaidRecords.length;
-  const monthsRemaining = chitFund.duration_months - monthsPaid;
+  const monthsRemaining = Math.max(0, chitFund.duration_months - monthsPaid);
   
   // Find next month due
   const nextMonthDue = monthlyRecords
@@ -97,7 +107,7 @@ export const calculateChitFundPosition = (
   // Determine my turn status
   let myTurnStatus: ChitCalculation['myTurnStatus'] = 'not_assigned';
   if (chitFund.my_turn_month !== null) {
-    const start = new Date(chitFund.start_date);
+    const start = parseLocalDate(chitFund.start_date);
     if (!isNaN(start.getTime())) {
       const myTurnDate = new Date(start);
       myTurnDate.setMonth(start.getMonth() + chitFund.my_turn_month - 1);
@@ -110,8 +120,6 @@ export const calculateChitFundPosition = (
       
       if (turnYear < nowYear || (turnYear === nowYear && turnMonth < nowMonth)) {
         myTurnStatus = 'passed';
-      } else if (turnYear === nowYear && turnMonth === nowMonth) {
-        myTurnStatus = 'upcoming';
       } else {
         myTurnStatus = 'upcoming';
       }
@@ -132,11 +140,11 @@ export const calculateChitFundPosition = (
   }
   
   // Calculate ROI
-  const roi = totalInvested > 0 ? ((totalReceived - totalInvested) / totalInvested) * 100 : 0;
+  const roi = roundToDecimal(safeDivide(totalReceived - totalInvested, totalInvested, 0) * 100);
   
   // Calculate annualized ROI
   const elapsedMonths = monthsPaid;
-  const annualizedRoi = elapsedMonths > 0 ? (roi / elapsedMonths) * 12 : 0;
+  const annualizedRoi = roundToDecimal(safeDivide(roi, elapsedMonths, 0) * 12);
   
   // Find best and worst months
   const completedRecords = monthlyRecords.filter(r => r.winner_name !== null && r.net_received !== null);
@@ -145,8 +153,8 @@ export const calculateChitFundPosition = (
   if (completedRecords.length > 0) {
     const monthCalculations = completedRecords.map(record => ({
       monthNumber: record.month_number,
-      netReceived: record.net_received!,
-      roi: record.amount_paid ? ((record.net_received! - record.amount_paid) / record.amount_paid) * 100 : 0
+      netReceived: roundToDecimal(record.net_received!),
+      roi: roundToDecimal(safeDivide(record.net_received! - (record.amount_paid || 0), record.amount_paid || 0, 0) * 100)
     }));
     
     bestMonth = monthCalculations.reduce((best, current) => 
@@ -159,9 +167,9 @@ export const calculateChitFundPosition = (
   }
   
   return {
-    totalInvested,
-    totalReceived,
-    netPosition,
+    totalInvested: roundToDecimal(totalInvested),
+    totalReceived: roundToDecimal(totalReceived),
+    netPosition: roundToDecimal(netPosition),
     monthsPaid,
     monthsRemaining,
     nextMonthDue,
@@ -180,9 +188,9 @@ export const calculateMonthlyPot = (
   monthNumber: number,
   bidAmount: number | null
 ): { grossPot: number; commission: number; netPot: number } => {
-  const grossPot = chitFund.monthly_amount * chitFund.total_members;
-  const commission = grossPot * (chitFund.foreman_commission / 100);
-  const netPot = grossPot - commission;
+  const grossPot = roundToDecimal(chitFund.monthly_amount * chitFund.total_members);
+  const commission = roundToDecimal(grossPot * (chitFund.foreman_commission / 100));
+  const netPot = roundToDecimal(grossPot - commission);
   
   return {
     grossPot,
@@ -213,10 +221,10 @@ export const calculateWinnerNetAmount = (
   const netReceived = grossReceived - commissionDeducted;
   
   return {
-    grossReceived,
-    commissionDeducted,
-    netReceived,
-    dividend
+    grossReceived: roundToDecimal(grossReceived),
+    commissionDeducted: roundToDecimal(commissionDeducted),
+    netReceived: roundToDecimal(netReceived),
+    dividend: roundToDecimal(dividend)
   };
 };
 
@@ -234,10 +242,10 @@ export const calculateChitFundProjection = (
   monthsToComplete: number;
 } => {
   const paidMonths = monthlyRecords.filter(r => r.payment_status === 'paid').length;
-  const remainingMonths = chitFund.duration_months - paidMonths;
+  const remainingMonths = Math.max(0, chitFund.duration_months - paidMonths);
   
   // Projected total investment
-  const projectedTotalInvestment = chitFund.monthly_amount * chitFund.duration_months;
+  const projectedTotalInvestment = roundToDecimal(chitFund.monthly_amount * chitFund.duration_months);
   
   // Calculate projected return based on when I expect to win
   let projectedTotalReturn = 0;
@@ -259,12 +267,17 @@ export const calculateChitFundProjection = (
     }
   } else {
     // No assigned turn, assume average return
-    const avgMonthlyReturn = (chitFund.monthly_amount * chitFund.total_members * (1 - chitFund.foreman_commission / 100)) / chitFund.total_members;
+    const avgMonthlyReturn = safeDivide(
+      chitFund.monthly_amount * chitFund.total_members * (1 - chitFund.foreman_commission / 100),
+      chitFund.total_members,
+      0
+    );
     projectedTotalReturn = avgMonthlyReturn;
   }
   
-  const projectedNetPosition = projectedTotalReturn - projectedTotalInvestment;
-  const projectedRoi = projectedTotalInvestment > 0 ? (projectedNetPosition / projectedTotalInvestment) * 100 : 0;
+  projectedTotalReturn = roundToDecimal(projectedTotalReturn);
+  const projectedNetPosition = roundToDecimal(projectedTotalReturn - projectedTotalInvestment);
+  const projectedRoi = roundToDecimal(safeDivide(projectedNetPosition, projectedTotalInvestment, 0) * 100);
   
   return {
     projectedTotalInvestment,
@@ -294,27 +307,36 @@ export const analyzeChitFundPerformance = (
   
   // Bid analysis
   const bidAmounts = biddingRecords.map(r => r.bid_amount!);
-  const averageBidAmount = bidAmounts.length > 0 ? bidAmounts.reduce((sum, bid) => sum + bid, 0) / bidAmounts.length : 0;
+  const averageBidAmount = roundToDecimal(
+    safeDivide(bidAmounts.reduce((sum, bid) => sum + bid, 0), bidAmounts.length, 0)
+  );
   const highestBidAmount = bidAmounts.length > 0 ? Math.max(...bidAmounts) : 0;
   const lowestBidAmount = bidAmounts.length > 0 ? Math.min(...bidAmounts) : 0;
-  const biddingFrequency = completedRecords.length > 0 ? (biddingRecords.length / completedRecords.length) * 100 : 0;
+  const biddingFrequency = roundToDecimal(
+    safeDivide(biddingRecords.length, completedRecords.length, 0) * 100
+  );
   
   // Return analysis
   const monthlyReturns = completedRecords.map(r => r.net_received || 0);
-  const averageMonthlyReturn = monthlyReturns.length > 0 ? monthlyReturns.reduce((sum, ret) => sum + ret, 0) / monthlyReturns.length : 0;
+  const averageMonthlyReturn = roundToDecimal(
+    safeDivide(monthlyReturns.reduce((sum, ret) => sum + ret, 0), monthlyReturns.length, 0)
+  );
   
   // Volatility (standard deviation)
-  const variance = monthlyReturns.length > 0 ? 
+  const variance = safeDivide(
     monthlyReturns.reduce((sum, ret) => {
       const diff = ret - averageMonthlyReturn;
       return sum + (diff * diff);
-    }, 0) / monthlyReturns.length : 0;
-  const volatilityIndex = Math.sqrt(variance);
+    }, 0),
+    monthlyReturns.length,
+    0
+  );
+  const volatilityIndex = roundToDecimal(Math.sqrt(variance));
   
   // Payment compliance
   const expectedPayments = monthlyRecords.length;
   const actualPayments = monthlyRecords.filter(r => r.payment_status === 'paid').length;
-  const paymentCompliance = expectedPayments > 0 ? (actualPayments / expectedPayments) * 100 : 0;
+  const paymentCompliance = roundToDecimal(safeDivide(actualPayments, expectedPayments, 0) * 100);
   
   return {
     averageBidAmount,
@@ -371,9 +393,15 @@ export const compareChitFunds = (
   );
   
   // Calculate averages and totals
-  const totalInvestment = chitFunds.reduce((sum, current) => sum + current.calculation.totalInvested, 0);
-  const totalReturn = chitFunds.reduce((sum, current) => sum + current.calculation.totalReceived, 0);
-  const averageRoi = chitFunds.reduce((sum, current) => sum + current.calculation.roi, 0) / chitFunds.length;
+  const totalInvestment = roundToDecimal(
+    chitFunds.reduce((sum, current) => sum + current.calculation.totalInvested, 0)
+  );
+  const totalReturn = roundToDecimal(
+    chitFunds.reduce((sum, current) => sum + current.calculation.totalReceived, 0)
+  );
+  const averageRoi = roundToDecimal(
+    safeDivide(chitFunds.reduce((sum, current) => sum + current.calculation.roi, 0), chitFunds.length, 0)
+  );
   
   return {
     bestPerforming: { chitFund: bestPerforming.chitFund, roi: bestPerforming.calculation.roi },

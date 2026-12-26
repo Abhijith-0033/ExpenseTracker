@@ -8,6 +8,7 @@ import { router } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { ChevronRight } from 'lucide-react-native';
 import { Colors, Typography, Layout } from '../../constants/Theme';
+import { useTheme } from '../../context/ThemeContext';
 import {
   getHistoricalHealthScores,
   getMonthlyRange,
@@ -25,6 +26,7 @@ const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const CARD_WIDTH = SCREEN_WIDTH * 0.62;
 
 export default function ReportsHomeScreen() {
+  const { colors, radius, isDark } = useTheme();
   const [loading, setLoading] = useState(true);
   const [todaySummary, setTodaySummary] = useState({ expense: 0, income: 0 });
   const [weekSummary, setWeekSummary] = useState({ expense: 0, income: 0, changeVsLast: 0 });
@@ -83,33 +85,33 @@ export default function ReportsHomeScreen() {
 
   if (loading) {
     return (
-      <SafeAreaView style={styles.container} edges={['top']}>
+      <SafeAreaView style={[styles.container, { backgroundColor: colors.gray[50] }]} edges={['top']}>
         <View style={styles.loadingCenter}>
-          <ActivityIndicator size="large" color={Colors.primary[500]} />
-          <Text style={styles.loadingText}>Loading reports...</Text>
+          <ActivityIndicator size="large" color={colors.primary[500]} />
+          <Text style={[styles.loadingText, { color: colors.gray[500] }]}>Loading reports...</Text>
         </View>
       </SafeAreaView>
     );
   }
 
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
-      <StatusBar barStyle="dark-content" backgroundColor="transparent" translucent />
+    <SafeAreaView style={[styles.container, { backgroundColor: colors.gray[50] }]} edges={['top']}>
+      <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} backgroundColor="transparent" translucent />
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
 
         {/* Header */}
         <View style={styles.header}>
           <View>
-            <Text style={styles.headerTitle}>Reports</Text>
-            <Text style={styles.headerSub}>Your financial intelligence hub</Text>
+            <Text style={[styles.headerTitle, { color: colors.gray[900] }]}>Reports</Text>
+            <Text style={[styles.headerSub, { color: colors.gray[500] }]}>Your financial intelligence hub</Text>
           </View>
           <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
-            <Text style={styles.backText}>← Back</Text>
+            <Text style={[styles.backText, { color: colors.primary[600] }]}>← Back</Text>
           </TouchableOpacity>
         </View>
 
         {/* Current Period Quick Cards */}
-        <Text style={styles.sectionLabel}>CURRENT PERIODS</Text>
+        <Text style={[styles.sectionLabel, { color: colors.gray[400] }]}>CURRENT PERIODS</Text>
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
@@ -159,19 +161,19 @@ export default function ReportsHomeScreen() {
 
         {/* Health Timeline Chart */}
         {healthHistory.length > 1 && (
-          <View style={styles.healthCard}>
-            <Text style={styles.healthTitle}>Financial Health Over Time</Text>
-            <Text style={styles.healthSub}>Your score trend for the last 6 months</Text>
+          <View style={[styles.healthCard, { backgroundColor: colors.white, borderRadius: radius.xl }]}>
+            <Text style={[styles.healthTitle, { color: colors.gray[900] }]}>Financial Health Over Time</Text>
+            <Text style={[styles.healthSub, { color: colors.gray[500] }]}>Your score trend for the last 6 months</Text>
             <LineChart
               data={healthHistory}
               width={SCREEN_WIDTH - 64}
               height={120}
-              color={Colors.primary[500]}
+              color={colors.primary[500]}
               thickness={3}
-              dataPointsColor={Colors.primary[700]}
-              startFillColor={Colors.primary[200]}
-              endFillColor={Colors.primary[50]}
-              startOpacity={0.6}
+              dataPointsColor={isDark ? colors.primary[400] : Colors.primary[700]}
+              startFillColor={isDark ? colors.primary[500] : Colors.primary[200]}
+              endFillColor={isDark ? colors.white : Colors.primary[50]}
+              startOpacity={isDark ? 0.35 : 0.6}
               endOpacity={0.1}
               areaChart
               isAnimated
@@ -181,40 +183,40 @@ export default function ReportsHomeScreen() {
               maxValue={100}
               yAxisThickness={0}
               rulesType="solid"
-              rulesColor={Colors.gray[200]}
-              xAxisLabelTextStyle={{ color: Colors.gray[500], fontSize: 10, fontFamily: Typography.family.bold }}
-              yAxisTextStyle={{ color: Colors.gray[500], fontSize: 10 }}
+              rulesColor={colors.gray[200]}
+              xAxisLabelTextStyle={{ color: colors.gray[500], fontSize: 10, fontFamily: Typography.family.bold }}
+              yAxisTextStyle={{ color: colors.gray[500], fontSize: 10 }}
             />
           </View>
         )}
 
         {/* Recent Reports List */}
-        <Text style={styles.sectionLabel}>PREVIOUS MONTHS</Text>
+        <Text style={[styles.sectionLabel, { color: colors.gray[400] }]}>PREVIOUS MONTHS</Text>
         {recentMonths.slice().reverse().map((m) => {
           const monthDate = new Date(m.month + '-01');
           const grade = m.score >= 80 ? 'A' : m.score >= 65 ? 'B' : m.score >= 50 ? 'C' : 'D';
-          const gradeColor = m.score >= 80 ? Colors.success[600] : m.score >= 65 ? Colors.primary[600] : m.score >= 50 ? Colors.warning[600] : Colors.danger[600];
+          const gradeColor = m.score >= 80 ? Colors.success[600] : m.score >= 65 ? colors.primary[600] : m.score >= 50 ? Colors.warning[600] : Colors.danger[600];
           const netSavings = m.income - m.expense;
           const monthSparkData = [m.score * 0.8, m.score * 0.9, m.score, m.score * 1.05, m.score * 0.95, m.score];
 
           return (
             <TouchableOpacity
               key={m.month}
-              style={styles.recentRow}
+              style={[styles.recentRow, { backgroundColor: colors.white, borderRadius: radius.lg }]}
               onPress={() => router.push({ pathname: '/reports/monthly', params: { date: m.month + '-01' } })}
               activeOpacity={0.7}
             >
               <View style={styles.recentLeft}>
-                <Text style={styles.recentMonth}>{format(monthDate, 'MMMM yyyy')}</Text>
-                <Text style={styles.recentSummary}>
+                <Text style={[styles.recentMonth, { color: colors.gray[900] }]}>{format(monthDate, 'MMMM yyyy')}</Text>
+                <Text style={[styles.recentSummary, { color: colors.gray[500] }]}>
                   {formatCurrency(m.expense)} spent · {formatCurrency(Math.max(0, netSavings))} saved
                 </Text>
               </View>
-              <MiniSparkline data={monthSparkData} color={Colors.primary[500]} width={50} height={20} />
+              <MiniSparkline data={monthSparkData} color={colors.primary[500]} width={50} height={20} />
               <View style={[styles.gradeBadge, { backgroundColor: gradeColor + '20', borderColor: gradeColor }]}>
                 <Text style={[styles.gradeText, { color: gradeColor }]}>{grade}</Text>
               </View>
-              <ChevronRight size={16} color={Colors.gray[400]} />
+              <ChevronRight size={16} color={colors.gray[400]} />
             </TouchableOpacity>
           );
         })}

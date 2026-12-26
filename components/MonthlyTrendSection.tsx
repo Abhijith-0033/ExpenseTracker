@@ -3,10 +3,12 @@ import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator } from 'rea
 import { TrendLineChart } from './AnalysisCharts';
 import { getMonthlyTrendInRange } from '../services/analysis';
 import { Colors, Layout } from '../constants/Theme';
+import { useTheme } from '../context/ThemeContext';
 import { startOfMonth, subMonths, startOfYear, endOfMonth } from 'date-fns';
 import { IconSymbol } from './ui/icon-symbol';
 
 export const MonthlyTrendSection: React.FC = () => {
+    const { colors, radius } = useTheme();
     const [range, setRange] = useState<'6M' | '12M' | 'YTD'>('6M');
     const [data, setData] = useState<{ month: string, total: number }[]>([]);
     const [loading, setLoading] = useState(true);
@@ -61,7 +63,7 @@ export const MonthlyTrendSection: React.FC = () => {
     const renderComparison = () => {
         if (!comparison) return null;
 
-        const color = comparison.direction === 'down' ? Colors.success[500] : comparison.direction === 'up' ? Colors.danger[500] : Colors.gray[500];
+        const color = comparison.direction === 'down' ? colors.success[500] : comparison.direction === 'up' ? colors.danger[500] : colors.gray[500];
         const icon = comparison.direction === 'down' ? 'arrow.down' : comparison.direction === 'up' ? 'arrow.up' : 'minus';
 
         return (
@@ -75,22 +77,22 @@ export const MonthlyTrendSection: React.FC = () => {
     };
 
     return (
-        <View style={styles.container}>
+        <View style={[styles.container, { backgroundColor: colors.white, borderRadius: radius.lg }]}>
             <View style={styles.header}>
                 <View>
-                    <Text style={styles.title}>Monthly Expense Trends</Text>
+                    <Text style={[styles.title, { color: colors.gray[900] }]}>Monthly Expense Trends</Text>
                     {renderComparison()}
                 </View>
             </View>
 
-            <View style={styles.toggles}>
+            <View style={[styles.toggles, { backgroundColor: colors.gray[100] }]}>
                 {(['6M', '12M', 'YTD'] as const).map(r => (
                     <TouchableOpacity
                         key={r}
-                        style={[styles.toggle, range === r && styles.toggleActive]}
+                        style={[styles.toggle, range === r && [styles.toggleActive, { backgroundColor: colors.white }]]}
                         onPress={() => setRange(r)}
                     >
-                        <Text style={[styles.toggleText, range === r && styles.toggleTextActive]}>
+                        <Text style={[styles.toggleText, { color: colors.gray[500] }, range === r && { color: colors.gray[900] }]}>
                             {r === 'YTD' ? 'This Year' : `Last ${r}`}
                         </Text>
                     </TouchableOpacity>
@@ -99,7 +101,7 @@ export const MonthlyTrendSection: React.FC = () => {
 
             {loading ? (
                 <View style={styles.loadingContainer}>
-                    <ActivityIndicator color={Colors.primary[500]} />
+                    <ActivityIndicator color={colors.primary[500]} />
                 </View>
             ) : (
                 <TrendLineChart data={data} type="monthly" />

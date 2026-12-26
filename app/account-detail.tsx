@@ -3,13 +3,14 @@ import { View, Text, StyleSheet, ScrollView, TouchableOpacity, StatusBar, Dimens
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { ArrowLeft, Settings2, Wallet, TrendingUp, TrendingDown } from 'lucide-react-native';
 import { Colors, Layout, Typography } from '../constants/Theme';
+import { useTheme } from '../context/ThemeContext';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { LineChart } from 'react-native-gifted-charts';
 import { getAccounts, Account } from '../services/database';
 import { getAccountIncomeExpense, getAccountBalanceHistory } from '../services/accountDetailQueries';
 import { formatCurrency } from '../utils/currency';
-import { startOfMonth, subMonths, startOfYear } from 'date-fns';
+import { startOfMonth, endOfMonth, subMonths, startOfYear } from 'date-fns';
 import { TransactionList } from '../components/TransactionList';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
@@ -23,8 +24,13 @@ export default function AccountDetailScreen() {
 function AccountDetailContent() {
     const router = useRouter();
     const insets = useSafeAreaInsets();
+    const { colors, typography, radius, isDark } = useTheme();
     const params = useLocalSearchParams();
-    const initialAccountId = params.account_id ? parseInt(params.account_id as string) : null;
+    const rawAccountParam = Array.isArray(params.account_id)
+        ? params.account_id[0]
+        : (params.account_id ?? (Array.isArray(params.id) ? params.id[0] : params.id));
+    const parsedAccountId = rawAccountParam ? parseInt(rawAccountParam, 10) : NaN;
+    const initialAccountId = Number.isFinite(parsedAccountId) ? parsedAccountId : null;
 
     const [accounts, setAccounts] = useState<Account[]>([]);
     const [selectedAccountId, setSelectedAccountId] = useState<number | null>(initialAccountId);
@@ -39,16 +45,23 @@ function AccountDetailContent() {
         setAccounts(accs);
     }, []);
 
-    const getDateRange = React.useCallback(() => {
-        const end = new Date();
+    const dateRange = React.useMemo(() => {
+        const now = new Date();
         let start = new Date(0); // All time
+        let end = new Date(now);
+        end.setHours(23, 59, 59, 999);
 
         if (period === 'This Month') {
-            start = startOfMonth(new Date());
+            start = startOfMonth(now);
+        } else if (period === 'Last Month') {
+            const lastMonth = subMonths(now, 1);
+            start = startOfMonth(lastMonth);
+            end = endOfMonth(lastMonth);
+            end.setHours(23, 59, 59, 999);
         } else if (period === 'Last 3M') {
-            start = subMonths(startOfMonth(new Date()), 2); // Current month + 2 previous
+            start = subMonths(startOfMonth(now), 2); // Current month + 2 previous
         } else if (period === 'This Year') {
-            start = startOfYear(new Date());
+            start = startOfYear(now);
         }
         return { start, end };
     }, [period]);
@@ -56,7 +69,7 @@ function AccountDetailContent() {
     const loadAccountData = React.useCallback(async () => {
         if (selectedAccountId === null) return;
         
-        const { start, end } = getDateRange();
+        const { start, end } = dateRange;
         const [incExp, history] = await Promise.all([
             getAccountIncomeExpense(selectedAccountId, start, end),
             getAccountBalanceHistory(selectedAccountId, start, end)
@@ -76,7 +89,7 @@ function AccountDetailContent() {
         } else {
             setChartData([{ value: 0, label: '' }]);
         }
-    }, [selectedAccountId, period, getDateRange]);
+    }, [selectedAccountId, dateRange]);
 
     useEffect(() => {
         loadAccounts();
@@ -92,26 +105,26 @@ function AccountDetailContent() {
         if (selectedAccountId !== null) {
             loadAccountData();
         }
-    }, [selectedAccountId, period, loadAccountData]);
+    }, [selectedAccountId, loadAccountData]);
 
 
 
     const selectedAccount = accounts.find(a => a.id === selectedAccountId);
 
-    const periods: Period[] = ['This Month', 'Last 3M', 'This Year', 'All Time'];
+    const periods: Period[] = ['This Month', 'Last Month', 'Last 3M', 'This Year', 'All Time'];
 
     return (
-        <View style={[styles.container, { paddingTop: insets.top }]}>
-            <StatusBar barStyle="dark-content" backgroundColor="transparent" translucent />
+        <View style={[styles.container, { paddingTop: insets.top, backgroundColor: colors.gray[50] }]}>
+            <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} backgroundColor="transparent" translucent />
 
             {/* Header */}
             <View style={styles.header}>
-                <TouchableOpacity onPress={() => router.back()} style={styles.iconBtn}>
-                    <ArrowLeft size={24} color={Colors.gray[900]} />
+                <TouchableOpacity onPress={() => router.back()} style={[styles.iconBtn, { backgroundColor: colors.white, borderRadius: radius.md }]}>
+                    <ArrowLeft size={24} color={colors.gray[900]} />
                 </TouchableOpacity>
-                <Text style={styles.headerTitle}>Account Details</Text>
-                <TouchableOpacity onPress={() => router.push('/manage-accounts')} style={styles.iconBtn}>
-                    <Settings2 size={24} color={Colors.gray[900]} />
+                <Text style={[styles.headerTitle, { color: colors.gray[900], fontSize: typography.size.lg }]}>Account Details</Text>
+                <TouchableOpacity onPress={() => router.push('/manage-accounts')} style={[styles.iconBtn, { backgroundColor: colors.white, borderRadius: radius.md }]}>
+                    <Settings2 size={24} color={colors.gray[900]} />
                 </TouchableOpacity>
             </View>
 
@@ -122,10 +135,23 @@ function AccountDetailContent() {
                         {accounts.map(acc => (
                             <TouchableOpacity
                                 key={acc.id}
-                                style={[styles.pickerItem, selectedAccountId === acc.id && styles.pickerItemActive]}
+                                style={[
+                                    styles.pickerItem,
+                                    { backgroundColor: colors.white, borderColor: colors.gray[200] },
+                                    selectedAccountId === acc.id && {
+                                        backgroundColor: isDark ? colors.primary[600] : colors.gray[900],
+                                        borderColor: isDark ? colors.primary[600] : colors.gray[900],
+                                    },
+                                ]}
                                 onPress={() => setSelectedAccountId(acc.id)}
                             >
-                                <Text style={[styles.pickerItemText, selectedAccountId === acc.id && styles.pickerItemTextActive]}>
+                                <Text
+                                    style={[
+                                        styles.pickerItemText,
+                                        { color: colors.gray[600] },
+                                        selectedAccountId === acc.id && { color: '#FFFFFF' },
+                                    ]}
+                                >
                                     {acc.name}
                                 </Text>
                             </TouchableOpacity>
@@ -136,8 +162,8 @@ function AccountDetailContent() {
 
             <TransactionList 
                 accountId={selectedAccountId}
-                startDate={getDateRange().start}
-                endDate={getDateRange().end}
+                startDate={dateRange.start}
+                endDate={dateRange.end}
                 scrollEnabled={true}
                 showTitle={false}
                 contentContainerStyle={styles.scrollContent}
@@ -147,52 +173,63 @@ function AccountDetailContent() {
                         {selectedAccount && (
                             <LinearGradient
                                 colors={['#1E293B', '#0F172A']} // Slate 800 -> Slate 900
-                                style={styles.heroCard}
+                                style={[styles.heroCard, { borderRadius: radius.xl }]}
                                 start={{ x: 0, y: 0 }}
                                 end={{ x: 1, y: 1 }}
                             >
                                 <View style={styles.heroTop}>
                                     <View style={styles.heroIconBox}>
-                                        <Wallet size={24} color={Colors.white} />
+                                        <Wallet size={24} color="#FFFFFF" />
                                     </View>
                                     <Text style={styles.heroAccountType}>{selectedAccount.type.toUpperCase()}</Text>
                                 </View>
-                                <Text style={styles.heroAccountName}>{selectedAccount.name}</Text>
+                                <Text style={[styles.heroAccountName, { color: '#FFFFFF' }]}>{selectedAccount.name}</Text>
                                 <Text style={styles.heroBalanceLabel}>Current Balance</Text>
-                                <Text style={styles.heroBalance}>{formatCurrency(selectedAccount.balance)}</Text>
+                                <Text style={[styles.heroBalance, { color: '#FFFFFF' }]}>{formatCurrency(selectedAccount.balance)}</Text>
                             </LinearGradient>
                         )}
 
                         {/* Period Filter */}
-                        <View style={styles.filterContainer}>
+                        <View style={[styles.filterContainer, { backgroundColor: colors.gray[200], borderRadius: radius.md }]}>
                             {periods.map(p => (
                                 <TouchableOpacity
                                     key={p}
-                                    style={[styles.filterBtn, period === p && styles.filterBtnActive]}
+                                    style={[
+                                        styles.filterBtn,
+                                        period === p && [styles.filterBtnActive, { backgroundColor: colors.white, borderRadius: radius.sm }],
+                                    ]}
                                     onPress={() => setPeriod(p)}
                                 >
-                                    <Text style={[styles.filterText, period === p && styles.filterTextActive]}>{p}</Text>
+                                    <Text
+                                        style={[
+                                            styles.filterText,
+                                            { color: colors.gray[500] },
+                                            period === p && { color: colors.gray[900] },
+                                        ]}
+                                    >
+                                        {p}
+                                    </Text>
                                 </TouchableOpacity>
                             ))}
                         </View>
 
                         {/* Chart Section */}
-                        <View style={styles.chartCard}>
-                            <Text style={styles.sectionTitle}>Net Cash Flow</Text>
+                        <View style={[styles.chartCard, { backgroundColor: colors.white, borderRadius: radius.xl }]}>
+                            <Text style={[styles.sectionTitle, { color: colors.gray[900], fontSize: typography.size.lg }]}>Net Cash Flow</Text>
                             <View style={{ marginTop: 20, alignItems: 'center' }}>
                                 <LineChart
                                     data={chartData}
                                     width={SCREEN_WIDTH - 80}
                                     height={160}
                                     thickness={3}
-                                    color={Colors.primary[500]}
+                                    color={colors.primary[500]}
                                     hideDataPoints={chartData.length > 30}
-                                    dataPointsColor={Colors.primary[600]}
+                                    dataPointsColor={colors.primary[600]}
                                     hideRules
                                     hideYAxisText
-                                    xAxisColor={Colors.gray[200]}
+                                    xAxisColor={colors.gray[200]}
                                     yAxisColor="transparent"
-                                    xAxisLabelTextStyle={{ color: Colors.gray[400], fontSize: 10 }}
+                                    xAxisLabelTextStyle={{ color: colors.gray[400], fontSize: 10 }}
                                     initialSpacing={10}
                                     curved
                                 />
@@ -201,25 +238,51 @@ function AccountDetailContent() {
 
                         {/* Summary Cards */}
                         <View style={styles.summaryRow}>
-                            <View style={[styles.summaryCard, { backgroundColor: Colors.success.bg }]}>
-                                <View style={[styles.summaryIcon, { backgroundColor: Colors.success[100] }]}>
-                                    <TrendingUp size={20} color={Colors.success[600]} />
+                            <View
+                                style={[
+                                    styles.summaryCard,
+                                    {
+                                        backgroundColor: isDark ? 'rgba(77, 150, 111, 0.16)' : colors.success.bg,
+                                        borderRadius: radius.lg,
+                                    },
+                                ]}
+                            >
+                                <View
+                                    style={[
+                                        styles.summaryIcon,
+                                        { backgroundColor: isDark ? 'rgba(77, 150, 111, 0.25)' : colors.success[100] },
+                                    ]}
+                                >
+                                    <TrendingUp size={20} color={isDark ? colors.success[400] : colors.success[600]} />
                                 </View>
-                                <Text style={styles.summaryLabel}>Money In</Text>
-                                <Text style={[styles.summaryValue, { color: Colors.success[700] }]}>{formatCurrency(income)}</Text>
+                                <Text style={[styles.summaryLabel, { color: colors.gray[600] }]}>Money In</Text>
+                                <Text style={[styles.summaryValue, { color: isDark ? colors.success[400] : colors.success[700] }]}>{formatCurrency(income)}</Text>
                             </View>
                             
-                            <View style={[styles.summaryCard, { backgroundColor: Colors.danger.bg }]}>
-                                <View style={[styles.summaryIcon, { backgroundColor: Colors.danger[100] }]}>
-                                    <TrendingDown size={20} color={Colors.danger[600]} />
+                            <View
+                                style={[
+                                    styles.summaryCard,
+                                    {
+                                        backgroundColor: isDark ? 'rgba(212, 77, 77, 0.16)' : colors.danger.bg,
+                                        borderRadius: radius.lg,
+                                    },
+                                ]}
+                            >
+                                <View
+                                    style={[
+                                        styles.summaryIcon,
+                                        { backgroundColor: isDark ? 'rgba(212, 77, 77, 0.25)' : colors.danger[100] },
+                                    ]}
+                                >
+                                    <TrendingDown size={20} color={isDark ? colors.danger[400] : colors.danger[600]} />
                                 </View>
-                                <Text style={styles.summaryLabel}>Money Out</Text>
-                                <Text style={[styles.summaryValue, { color: Colors.danger[700] }]}>{formatCurrency(expense)}</Text>
+                                <Text style={[styles.summaryLabel, { color: colors.gray[600] }]}>Money Out</Text>
+                                <Text style={[styles.summaryValue, { color: isDark ? colors.danger[400] : colors.danger[700] }]}>{formatCurrency(expense)}</Text>
                             </View>
                         </View>
 
                         {/* Transactions List */}
-                        <Text style={[styles.sectionTitle, { marginBottom: 16 }]}>Transactions</Text>
+                        <Text style={[styles.sectionTitle, { color: colors.gray[900], fontSize: typography.size.lg, marginBottom: 16 }]}>Transactions</Text>
                     </>
                 }
             />

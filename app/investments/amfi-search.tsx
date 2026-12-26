@@ -9,7 +9,7 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { ArrowLeft, Search, RefreshCw, CheckCircle2, CloudOff } from 'lucide-react-native';
 import { Layout, Typography } from '../../constants/Theme';
 import { ROUTES } from '../../constants/routes';
@@ -26,6 +26,7 @@ import { DisclaimerFooter } from '../../components/shared/DisclaimerFooter';
 
 export default function AmfiSearchScreen() {
   const router = useRouter();
+  const params = useLocalSearchParams<{ from?: string }>();
   const { colors, radius } = useTheme();
 
   const [query, setQuery] = useState('');
@@ -153,10 +154,15 @@ export default function AmfiSearchScreen() {
         renderItem={({ item }) => (
           <Pressable
             onPress={() => {
-              router.replace({
+              const target = {
                 pathname: ROUTES.INVESTMENT_ADD as any,
                 params: { schemeCode: item.scheme_code },
-              });
+              };
+              if (params.from === 'add') {
+                router.dismissTo(target);
+              } else {
+                router.replace(target);
+              }
             }}
             style={({ pressed }) => [
               styles.rowCard,

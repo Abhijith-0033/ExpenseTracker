@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, StyleSheet, ViewStyle, StyleProp, Platform } from 'react-native';
 import { Colors, Layout } from '../../constants/Theme';
+import { useTheme } from '../../context/ThemeContext';
 import { BlurView } from 'expo-blur';
 
 interface CardProps {
@@ -10,14 +11,18 @@ interface CardProps {
 }
 
 export const Card: React.FC<CardProps> = ({ children, style, variant = 'elevated' }) => {
+    const { colors, radius, isDark } = useTheme();
     const isGlass = variant === 'glass';
 
     const renderContent = () => (
         <View style={[
             styles.base,
-            variant === 'outlined' && styles.outlined,
+            { backgroundColor: colors.white, borderRadius: radius.lg },
+            variant === 'outlined' && [styles.outlined, { borderColor: colors.gray[200] }],
             variant === 'elevated' && styles.elevated,
-            isGlass && styles.glassBase,
+            isGlass && (isDark
+                ? [styles.glassBase, { backgroundColor: 'rgba(28, 28, 38, 0.78)', borderColor: 'rgba(255, 255, 255, 0.12)' }]
+                : styles.glassBase),
             style
         ]}>
             {children}
@@ -26,7 +31,16 @@ export const Card: React.FC<CardProps> = ({ children, style, variant = 'elevated
 
     if (isGlass && Platform.OS === 'ios') {
         return (
-            <BlurView intensity={20} tint="light" style={[styles.glassWrapper, style]}>
+            <BlurView
+                intensity={20}
+                tint={isDark ? 'dark' : 'light'}
+                style={[
+                    styles.glassWrapper,
+                    { borderRadius: radius.lg },
+                    isDark && { borderColor: 'rgba(255, 255, 255, 0.14)' },
+                    style,
+                ]}
+            >
                 {children}
             </BlurView>
         );

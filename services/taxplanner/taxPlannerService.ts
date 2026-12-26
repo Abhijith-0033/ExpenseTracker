@@ -6,6 +6,16 @@ const ensureDb = async () => {
   return getDatabase();
 };
 
+const ALLOWED_TAX_DEDUCTION_FIELDS = new Set([
+  'financial_year',
+  'section',
+  'instrument_type',
+  'amount',
+  'date_invested',
+  'notes',
+  'linked_transaction_id',
+]);
+
 export const getCurrentFY = (): string => {
   const now = new Date();
   const year = now.getMonth() >= 3 ? now.getFullYear() : now.getFullYear() - 1; // FY starts April
@@ -55,9 +65,14 @@ export const addTaxDeduction = async (deduction: Omit<TaxDeduction, 'id'>): Prom
 };
 
 export const updateTaxDeduction = async (id: number, deduction: Partial<TaxDeduction>): Promise<void> => {
+  const entries = Object.entries(deduction).filter(
+    ([k, v]) => ALLOWED_TAX_DEDUCTION_FIELDS.has(k) && v !== undefined
+  );
+  if (entries.length === 0) return;
+
   const db = await ensureDb();
-  const fields = Object.keys(deduction).filter(k => k !== 'id').map(k => `${k} = ?`).join(', ');
-  const values = [...Object.entries(deduction).filter(([k]) => k !== 'id').map(([,v]) => v), id];
+  const fields = entries.map(([k]) => `${k} = ?`).join(', ');
+  const values = [...entries.map(([, v]) => v ?? null), id];
   await db.runAsync(`UPDATE tax_deductions SET ${fields} WHERE id = ?`, values);
 };
 

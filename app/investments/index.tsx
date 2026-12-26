@@ -43,7 +43,6 @@ import {
   exportPortfolioPDF,
 } from '../../services/investments/investmentExportService';
 import { formatCurrency } from '../../utils/currency';
-import { SubscriptionGate } from '../../components/shared/SubscriptionGate';
 import { EmptyState } from '../../components/shared/EmptyState';
 import { SkeletonBox } from '../../components/shared/SkeletonBox';
 import { DisclaimerFooter } from '../../components/shared/DisclaimerFooter';
@@ -138,21 +137,6 @@ export default function InvestmentsDashboardScreen() {
 
   const gainPositive = (summary?.totalUnrealizedGain ?? 0) >= 0;
 
-  const previewCard = (
-    <LinearGradient
-      colors={['#141522', '#23263B']}
-      start={{ x: 0, y: 0 }}
-      end={{ x: 1, y: 1 }}
-      style={[styles.heroCard, { borderRadius: radius.xl }]}
-    >
-      <Text style={styles.heroOverline}>PORTFOLIO TRACKER PREVIEW</Text>
-      <Text style={styles.heroValue}>{formatCurrency(summary?.totalCurrentValue ?? 425000)}</Text>
-      <Text style={styles.heroSub}>
-        Unified MF AMFI NAVs, Stocks, FD/RD compounding, XIRR & automated SIP tracking
-      </Text>
-    </LinearGradient>
-  );
-
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.gray[50] }]} edges={['top', 'bottom']}>
       <View style={styles.topBar}>
@@ -196,18 +180,7 @@ export default function InvestmentsDashboardScreen() {
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
       >
-        <SubscriptionGate
-          title="Unlock Investment Tracker"
-          subtitle="Track Mutual Funds with offline AMFI NAV sync, Stocks, FDs/RDs, XIRR returns & automated SIP reminders."
-          highlights={[
-            'Live FIFO cost basis & annualized XIRR per holding and full portfolio',
-            'Offline AMFI mutual fund directory & 1-tap NAV valuation updates',
-            'Indian bank FD/RD quarterly compounding & step-up SIP scheduler',
-            'True Net Worth integration + 80C / 80CCD Tax Planner auto-sync',
-          ]}
-          previewSlot={previewCard}
-        >
-          {loading ? (
+        {loading ? (
             <View style={{ gap: 12 }}>
               <SkeletonBox height={190} />
               <SkeletonBox height={68} />
@@ -494,7 +467,6 @@ export default function InvestmentsDashboardScreen() {
               )}
             </>
           )}
-        </SubscriptionGate>
 
         <DisclaimerFooter />
       </ScrollView>

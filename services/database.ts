@@ -1,6 +1,7 @@
 
 import * as SQLite from 'expo-sqlite';
 import { Platform } from 'react-native';
+import { validateSettlementAmount } from '../utils/debtUtils';
 
 const DB_NAME = 'expense_tracker.db';
 
@@ -1074,7 +1075,8 @@ const runMigrations = async (db: SQLite.SQLiteDatabase) => {
         value REAL NOT NULL DEFAULT 0,
         dest_type TEXT NOT NULL DEFAULT 'none',
         dest_id INTEGER DEFAULT NULL,
-        order_index INTEGER NOT NULL DEFAULT 0
+        order_index INTEGER NOT NULL DEFAULT 0,
+        is_daily_allowance INTEGER NOT NULL DEFAULT 0
       );
 
       CREATE TABLE IF NOT EXISTS salary_rule_runs (
@@ -1158,6 +1160,91 @@ const runMigrations = async (db: SQLite.SQLiteDatabase) => {
 
     version = 19;
     await setDbVersion(db, version);
+  }
+
+  if (version < 20) {
+    // Version 20: EMI Tracker enhancements (Additional Fees, Foreclosure, Tax, Floating Rate)
+    const hasColumn = async (tableName: string, columnName: string): Promise<boolean> => {
+      const cols = await db.getAllAsync<{ name: string }>(`PRAGMA table_info(${tableName});`);
+      return cols.some((c) => c.name === columnName);
+    };
+
+    const safeAddColumn = async (tableName: string, columnName: string, definition: string) => {
+      if (!(await hasColumn(tableName, columnName))) {
+        await db.execAsync(`ALTER TABLE ${tableName} ADD COLUMN ${columnName} ${definition};`);
+      }
+    };
+
+    // 1. Create emi_fees table
+    await db.execAsync(`
+      CREATE TABLE IF NOT EXISTS emi_fees (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        emi_id INTEGER NOT NULL,
+        fee_name TEXT NOT NULL,
+        fee_type TEXT NOT NULL DEFAULT 'recurring',
+        amount REAL NOT NULL DEFAULT 0,
+        frequency TEXT DEFAULT 'monthly',
+        applies_from_month INTEGER DEFAULT 1,
+        applies_to_month INTEGER DEFAULT NULL,
+        notes TEXT DEFAULT NULL,
+        created_at TEXT DEFAULT (datetime('now')),
+        FOREIGN KEY (emi_id) REFERENCES emi_records(id) ON DELETE CASCADE
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_emi_fees_emi_id ON emi_fees(emi_id);
+    `);
+
+    // 2. Add columns to emi_records
+    await safeAddColumn('emi_records', 'processing_fee', 'REAL DEFAULT 0');
+    await safeAddColumn('emi_records', 'documentation_fee', 'REAL DEFAULT 0');
+    await safeAddColumn('emi_records', 'prepayment_penalty_pct', 'REAL DEFAULT 0');
+    await safeAddColumn('emi_records', 'late_fee_per_month', 'REAL DEFAULT 0');
+    await safeAddColumn('emi_records', 'total_one_time_fees', 'REAL DEFAULT 0');
+    await safeAddColumn('emi_records', 'effective_apr', 'REAL DEFAULT 0');
+    await safeAddColumn('emi_records', 'foreclosure_penalty_pct', 'REAL DEFAULT 0');
+    await safeAddColumn('emi_records', 'tax_section', 'TEXT DEFAULT NULL');
+    await safeAddColumn('emi_records', 'is_floating_rate', 'INTEGER DEFAULT 0');
+
+    // 3. Add column to emi_payments
+    await safeAddColumn('emi_payments', 'fees_component', 'REAL DEFAULT 0');
+
+    version = 20;
+    await setDbVersion(db, version);
+  }
+
+  if (version < 21) {
+    // Version 21: Dedicated Daily Spend allowance flag on salary_rule_items
+    const cols = await db.getAllAsync<{ name: string }>('PRAGMA table_info(salary_rule_items);');
+    const hasDailyCol = cols.some((c) => c.name === 'is_daily_allowance');
+    if (!hasDailyCol) {
+      await db.execAsync(
+        'ALTER TABLE salary_rule_items ADD COLUMN is_daily_allowance INTEGER NOT NULL DEFAULT 0;'
+      );
+    }
+    // Seed existing rule sets with Lifestyle (wants) as the default daily spend bucket
+    await db.execAsync(`
+      UPDATE salary_rule_items
+      SET is_daily_allowance = 1
+      WHERE bucket_type = 'wants'
+        AND rule_set_id NOT IN (
+          SELECT DISTINCT rule_set_id FROM salary_rule_items WHERE is_daily_allowance = 1
+        );
+    `);
+
+    version = 21;
+    await setDbVersion(db, version);
+  }
+
+  if (version < 22) {
+    // Version 22: Enterprise Cloud Sync layer (sync_id, updated_at_ms, triggers, outbox, cursors)
+    try {
+      const { installSqliteSyncLayer } = await import('./sync/syncSchema');
+      await installSqliteSyncLayer(db);
+      version = 22;
+      await setDbVersion(db, version);
+    } catch (syncErr) {
+      console.warn('Sync layer migration warning (app remains usable locally):', syncErr);
+    }
   }
 
   console.log(`Database migrated successfully to version ${version}`);
@@ -1428,17 +1515,24 @@ export const addTransfer = async (
     });
 };
 
-export const deleteTransaction = async (id: number, accountId: number, amount: number, category: string) => {
+export const deleteTransaction = async (
+  id: number,
+  _accountId?: number,
+  _amount?: number,
+  _category?: string
+) => {
   await initDatabase();
   const db = getDatabase();
   try {
     await db.withTransactionAsync(async () => {
       const originalTX = await db.getFirstAsync<Transaction>('SELECT * FROM transactions WHERE id = ?', [id]);
+      if (!originalTX) return;
       await db.runAsync('DELETE FROM transactions WHERE id = ?', [id]);
-      const balanceDelta = originalTX
-        ? getAccountBalanceDelta(originalTX)
-        : getAccountBalanceDelta({ amount, category, subcategory: '' });
-      await db.runAsync('UPDATE accounts SET balance = balance - ? WHERE id = ?', [balanceDelta, accountId]);
+      const balanceDelta = getAccountBalanceDelta(originalTX);
+      await db.runAsync('UPDATE accounts SET balance = balance - ? WHERE id = ?', [
+        balanceDelta,
+        originalTX.account_id,
+      ]);
     });
   } catch (e) { throw e; }
 };
@@ -1554,17 +1648,21 @@ export const saveCategories = async (categories: CategoryNode[]) => {
       const numericId = Number(cat.id);
       
       let dbCat = (!isNaN(numericId)) 
-        ? await db.getFirstAsync<{ id: number; bucket_type: string | null }>('SELECT id, bucket_type FROM categories WHERE id = ?', [numericId])
+        ? await db.getFirstAsync<{ id: number; name: string; bucket_type: string | null }>('SELECT id, name, bucket_type FROM categories WHERE id = ?', [numericId])
         : null;
         
       if (!dbCat) {
-        dbCat = await db.getFirstAsync<{ id: number; bucket_type: string | null }>('SELECT id, bucket_type FROM categories WHERE name = ?', [cat.name]);
+        dbCat = await db.getFirstAsync<{ id: number; name: string; bucket_type: string | null }>('SELECT id, name, bucket_type FROM categories WHERE name = ?', [cat.name]);
       }
 
       const resolvedCatBucket = cat.bucket_type !== undefined ? cat.bucket_type : (dbCat?.bucket_type ?? null);
 
       if (dbCat) {
         catId = dbCat.id;
+        if (dbCat.name !== cat.name) {
+          await db.runAsync('UPDATE transactions SET category = ? WHERE category = ?', [cat.name, dbCat.name]);
+          await db.runAsync('UPDATE category_budgets SET category = ? WHERE category = ?', [cat.name, dbCat.name]);
+        }
         await db.runAsync(
           'UPDATE categories SET name = ?, is_recurring = ?, default_validity = ?, bucket_type = ? WHERE id = ?',
           [cat.name, cat.is_recurring ? 1 : 0, cat.default_validity ?? null, resolvedCatBucket, catId]
@@ -1804,45 +1902,60 @@ export const updateDebtAmount = async (
       if (!debt) throw new Error("Debt not found");
 
       const isDebt = debt.type === 'debt'; // True = I Owe, False = They Owe
+      let effectiveAmount = Math.round(changeAmount * 100) / 100;
+      if (!Number.isFinite(effectiveAmount) || effectiveAmount <= 0) {
+        throw new Error('INVALID_AMOUNT');
+      }
 
       // 2. Update Debt Amount
       if (action === 'increase') {
-        await db.runAsync('UPDATE debts SET amount = amount + ?, last_updated = ? WHERE id = ?', [changeAmount, timestamp, id]);
+        await db.runAsync('UPDATE debts SET amount = amount + ?, last_updated = ? WHERE id = ?', [effectiveAmount, timestamp, id]);
         // Balance Logic:
         // - I Borrow (Increase Debt): + Account Balance
         // - I Lend (Increase Receivable): - Account Balance
         if (accountId !== null) {
           if (isDebt) {
-            await db.runAsync('UPDATE accounts SET balance = balance + ? WHERE id = ?', [changeAmount, accountId]);
+            await db.runAsync('UPDATE accounts SET balance = balance + ? WHERE id = ?', [effectiveAmount, accountId]);
           } else {
-            await db.runAsync('UPDATE accounts SET balance = balance - ? WHERE id = ?', [changeAmount, accountId]);
+            await db.runAsync('UPDATE accounts SET balance = balance - ? WHERE id = ?', [effectiveAmount, accountId]);
           }
         }
       } else {
-        // Reduce
-        await db.runAsync('UPDATE debts SET amount = CASE WHEN amount - ? < 0 THEN 0 ELSE amount - ? END, last_updated = ? WHERE id = ?', [changeAmount, changeAmount, timestamp, id]);
+        // Enforce strict cap so repaid / received back never exceeds remaining debt
+        const check = validateSettlementAmount(effectiveAmount, debt.amount);
+        if (!check.valid) {
+          throw new Error(
+            check.reason === 'ALREADY_SETTLED'
+              ? 'ALREADY_SETTLED'
+              : check.reason === 'EXCEEDS_REMAINING'
+                ? 'EXCEEDS_REMAINING_AMOUNT'
+                : 'INVALID_AMOUNT'
+          );
+        }
+        effectiveAmount = check.cappedAmount;
+
+        await db.runAsync('UPDATE debts SET amount = ?, last_updated = ? WHERE id = ?', [check.newRemaining, timestamp, id]);
         // Balance Logic:
         // - I Repay (Reduce Debt): - Account Balance
         // - I Receive Back (Reduce Receivable): + Account Balance
         if (accountId !== null) {
           if (isDebt) {
-            await db.runAsync('UPDATE accounts SET balance = balance - ? WHERE id = ?', [changeAmount, accountId]);
+            await db.runAsync('UPDATE accounts SET balance = balance - ? WHERE id = ?', [effectiveAmount, accountId]);
           } else {
-            await db.runAsync('UPDATE accounts SET balance = balance + ? WHERE id = ?', [changeAmount, accountId]);
+            await db.runAsync('UPDATE accounts SET balance = balance + ? WHERE id = ?', [effectiveAmount, accountId]);
           }
         }
       }
 
-      // 3. Update History (Existing)
+      // 3. Update History
       await db.runAsync(
         'INSERT INTO debt_history (debt_id, change_amount, action, notes, date) VALUES (?, ?, ?, ?, ?)',
-        [id, changeAmount, action, notes, timestamp]
+        [id, effectiveAmount, action, notes, timestamp]
       );
 
-      // 4. Log as Transaction (New)
-      // Determine description and category based on logic
+      // 4. Log as Transaction
       let txDescription = '';
-      let txCategory = 'Debt/Credit'; // Special category to filter out of normal expense analytics if needed
+      const txCategory = 'Debt/Credit';
       let txSubcategory = '';
 
       if (action === 'increase') {
@@ -1865,8 +1978,8 @@ export const updateDebtAmount = async (
 
       if (accountId !== null) {
         await db.runAsync(
-          `INSERT INTO transactions (amount, category, subcategory, account_id, date, description, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-          [changeAmount, txCategory, txSubcategory, accountId, new Date().toISOString(), txDescription, timestamp]
+          `INSERT INTO transactions (amount, category, subcategory, account_id, date, description, created_at, type) VALUES (?, ?, ?, ?, ?, ?, ?, 'debt')`,
+          [effectiveAmount, txCategory, txSubcategory, accountId, new Date().toISOString(), txDescription, timestamp]
         );
       }
     });
@@ -1874,6 +1987,63 @@ export const updateDebtAmount = async (
     console.error("Failed to update debt with account linkage", e);
     throw e;
   }
+};
+
+/**
+ * Settles the entire remaining balance of a debt/receivable in one atomic transaction,
+ * optionally crediting/debiting the chosen account and logging a ledger transaction.
+ */
+export const settleDebtCompletely = async (
+  id: number,
+  accountId: number | null,
+  notes: string = 'Settled in full'
+): Promise<number> => {
+  await initDatabase();
+  const db = getDatabase();
+  const timestamp = Date.now();
+  let settledAmount = 0;
+
+  await db.withTransactionAsync(async () => {
+    const debt = await db.getFirstAsync<Debt>('SELECT * FROM debts WHERE id = ?', [id]);
+    if (!debt) throw new Error('Debt not found');
+
+    const remaining = Math.max(0, Math.round(debt.amount * 100) / 100);
+    if (remaining <= 0) {
+      throw new Error('ALREADY_SETTLED');
+    }
+    settledAmount = remaining;
+    const isDebt = debt.type === 'debt';
+
+    await db.runAsync(
+      'UPDATE debts SET amount = 0, last_updated = ? WHERE id = ?',
+      [timestamp, id]
+    );
+
+    if (accountId !== null) {
+      if (isDebt) {
+        await db.runAsync('UPDATE accounts SET balance = balance - ? WHERE id = ?', [remaining, accountId]);
+      } else {
+        await db.runAsync('UPDATE accounts SET balance = balance + ? WHERE id = ?', [remaining, accountId]);
+      }
+
+      const txSubcategory = isDebt ? 'Repayment' : 'Received Back';
+      const txDescription = isDebt
+        ? `Settled debt to ${debt.name}`
+        : `Settled receivable from ${debt.name}`;
+
+      await db.runAsync(
+        `INSERT INTO transactions (amount, category, subcategory, account_id, date, description, created_at, type) VALUES (?, 'Debt/Credit', ?, ?, ?, ?, ?, 'debt')`,
+        [remaining, txSubcategory, accountId, new Date().toISOString(), txDescription, timestamp]
+      );
+    }
+
+    await db.runAsync(
+      'INSERT INTO debt_history (debt_id, change_amount, action, notes, date) VALUES (?, ?, ?, ?, ?)',
+      [id, remaining, 'reduce', notes || 'Settled in full', timestamp]
+    );
+  });
+
+  return settledAmount;
 };
 
 export const deleteDebtPerson = async (id: number) => {
@@ -2207,13 +2377,32 @@ export const insertScheduledExpense = async (se: Omit<ScheduledExpense, 'id' | '
   return result.lastInsertRowId;
 };
 
+const ALLOWED_SCHEDULED_FIELDS = new Set([
+  'name',
+  'amount',
+  'category_id',
+  'subcategory_id',
+  'account_id',
+  'description',
+  'days_of_week',
+  'scheduled_time',
+  'auto_create',
+  'is_active',
+  'status',
+  'last_created_date',
+  'last_notified_date',
+]);
+
 export const updateScheduledExpense = async (id: number, se: Partial<ScheduledExpense>): Promise<void> => {
+  const entries = Object.entries(se).filter(
+    ([k, v]) => ALLOWED_SCHEDULED_FIELDS.has(k) && v !== undefined
+  );
+  if (entries.length === 0) return;
+
   await initDatabase();
   const db = getDatabase();
-  const keys = Object.keys(se);
-  if (keys.length === 0) return;
-  const sets = keys.map(k => `${k} = ?`).join(', ');
-  const vals = [...Object.values(se), new Date().toISOString(), id];
+  const sets = entries.map(([k]) => `${k} = ?`).join(', ');
+  const vals = [...entries.map(([, v]) => v ?? null), new Date().toISOString(), id];
   await db.runAsync(`UPDATE scheduled_expenses SET ${sets}, updated_at = ? WHERE id = ?`, vals);
 };
 
@@ -2270,9 +2459,11 @@ export const getScheduledExpenseStats = async () => {
 export const previewDeleteByDateRange = async (startDate: string, endDate: string): Promise<number> => {
   await initDatabase();
   const db = getDatabase();
+  const startBound = startDate;
+  const endBound = endDate + '\uffff';
   const result = await db.getFirstAsync<{ cnt: number }>(
     `SELECT COUNT(*) as cnt FROM transactions WHERE date >= ? AND date <= ?`,
-    [startDate + 'T00:00:00.000Z', endDate + 'T23:59:59.999Z']
+    [startBound, endBound]
   );
   return result?.cnt ?? 0;
 };
@@ -2324,6 +2515,28 @@ export const getDataDeletionLog = async (): Promise<any[]> => {
 };
 
 
+
+export const getAccountDependencies = async (accountId: number): Promise<string[]> => {
+    await initDatabase();
+    const db = getDatabase();
+    const checks: { label: string; sql: string }[] = [
+        { label: 'Transactions', sql: 'SELECT 1 FROM transactions WHERE account_id = ? LIMIT 1' },
+        { label: 'Upcoming Bills', sql: 'SELECT 1 FROM upcoming_bills WHERE account_id = ? LIMIT 1' },
+        { label: 'Savings Goals', sql: 'SELECT 1 FROM savings_goals WHERE linked_account_id = ? LIMIT 1' },
+        { label: 'Scheduled Expenses', sql: 'SELECT 1 FROM scheduled_expenses WHERE account_id = ? LIMIT 1' },
+        { label: 'EMI Records', sql: 'SELECT 1 FROM emi_records WHERE autopay_account_id = ? LIMIT 1' },
+        { label: 'SIP Plans', sql: 'SELECT 1 FROM sip_plans WHERE account_id = ? LIMIT 1' },
+        { label: 'Investments', sql: 'SELECT 1 FROM investments WHERE account_id = ? LIMIT 1' },
+        { label: 'Salary Profile', sql: 'SELECT 1 FROM salary_profile WHERE primary_account_id = ? LIMIT 1' },
+    ];
+    const results = await Promise.all(
+        checks.map(async (c) => {
+            const row = await db.getFirstAsync(c.sql, [accountId]);
+            return row ? c.label : null;
+        })
+    );
+    return results.filter((label): label is string => label !== null);
+};
 
 export const checkTransactionsExistForAccount = async (accountId: number): Promise<boolean> => {
     await initDatabase();

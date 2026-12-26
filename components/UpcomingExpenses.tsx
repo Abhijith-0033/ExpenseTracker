@@ -6,13 +6,16 @@ import {
     deleteRechargeMeta 
 } from '../services/database';
 import {  cancelPaymentNotifications, reschedulePaymentNotifications } from '../services/paymentNotifications';
-import { Colors, Layout, Typography } from '../constants/Theme';
+import { Layout, Typography } from '../constants/Theme';
+import { useTheme } from '../context/ThemeContext';
 import { Smartphone, Clock, Edit2, Trash2, X } from 'lucide-react-native';
 import { format, differenceInDays, parseISO, addDays } from 'date-fns';
 import { formatCurrency } from '../utils/currency';
 import DateTimePicker from '@react-native-community/datetimepicker';
 
 export const UpcomingExpenses = () => {
+    const { colors, isDark } = useTheme();
+    const styles = createStyles(colors, isDark);
     const [upcoming, setUpcoming] = useState<RechargeMeta[]>([]);
     
     // Edit Modal State
@@ -142,14 +145,14 @@ export const UpcomingExpenses = () => {
                     const expiry = parseISO(item.expiry_date);
                     const daysLeft = differenceInDays(expiry, new Date());
 
-                    let statusColor = Colors.success[500];
-                    let statusBg = Colors.success[50];
+                    let statusColor = colors.success[500];
+                    let statusBg = isDark ? `${colors.success[500]}22` : colors.success[50];
                     if (daysLeft <= 2) {
-                        statusColor = Colors.danger[500];
-                        statusBg = Colors.danger[50];
+                        statusColor = colors.danger[500];
+                        statusBg = isDark ? `${colors.danger[500]}22` : colors.danger[50];
                     } else if (daysLeft <= 5) {
-                        statusColor = Colors.warning[500];
-                        statusBg = Colors.warning[50];
+                        statusColor = colors.warning[500];
+                        statusBg = isDark ? `${colors.warning[500]}22` : colors.warning[50];
                     }
 
                     return (
@@ -165,20 +168,20 @@ export const UpcomingExpenses = () => {
                                         style={styles.cardActionBtn}
                                         onPress={() => handleEdit(item)}
                                     >
-                                        <Edit2 size={12} color={Colors.primary[600]} />
+                                        <Edit2 size={12} color={colors.primary[600]} />
                                     </TouchableOpacity>
                                     <TouchableOpacity
-                                        style={[styles.cardActionBtn, { backgroundColor: Colors.danger[50] }]}
+                                        style={[styles.cardActionBtn, { backgroundColor: isDark ? `${colors.danger[500]}22` : colors.danger[50] }]}
                                         onPress={() => handleDelete(item)}
                                     >
-                                        <Trash2 size={12} color={Colors.danger[500]} />
+                                        <Trash2 size={12} color={colors.danger[500]} />
                                     </TouchableOpacity>
                                 </View>
                             </View>
 
                             <View style={styles.cardHeader}>
                                 <View style={styles.iconContainer}>
-                                    <Smartphone size={18} color={Colors.primary[600]} />
+                                    <Smartphone size={18} color={colors.primary[600]} />
                                 </View>
                                 <View>
                                     <Text style={styles.itemName} numberOfLines={1}>
@@ -190,7 +193,7 @@ export const UpcomingExpenses = () => {
 
                             <View style={styles.footer}>
                                 <Text style={styles.amount}>{formatCurrency(item.amount || 0)}</Text>
-                                <Clock size={12} color={Colors.gray[400]} style={{ marginLeft: 'auto' }} />
+                                <Clock size={12} color={colors.gray[400]} style={{ marginLeft: 'auto' }} />
                             </View>
                         </View>
                     );
@@ -198,13 +201,18 @@ export const UpcomingExpenses = () => {
             </ScrollView>
 
             {/* Edit Bill Modal */}
-            <Modal visible={editModalVisible} transparent animationType="slide">
+            <Modal
+                visible={editModalVisible}
+                transparent
+                animationType="slide"
+                onRequestClose={() => setEditModalVisible(false)}
+            >
                 <View style={styles.modalOverlay}>
                     <View style={styles.modalContent}>
                         <View style={styles.modalHeader}>
                             <Text style={styles.modalTitle}>Edit Bill</Text>
                             <TouchableOpacity onPress={() => setEditModalVisible(false)}>
-                                <X size={24} color={Colors.gray[400]} />
+                                <X size={24} color={colors.gray[400]} />
                             </TouchableOpacity>
                         </View>
 
@@ -214,6 +222,7 @@ export const UpcomingExpenses = () => {
                             value={editName}
                             onChangeText={setEditName}
                             placeholder="e.g. Mobile Recharge"
+                            placeholderTextColor={colors.gray[400]}
                         />
                         {editErrors.name && <Text style={styles.errorText}>{editErrors.name}</Text>}
 
@@ -225,6 +234,7 @@ export const UpcomingExpenses = () => {
                                     value={editAmount}
                                     onChangeText={setEditAmount}
                                     keyboardType="numeric"
+                                    placeholderTextColor={colors.gray[400]}
                                 />
                                 {editErrors.amount && <Text style={styles.errorText}>{editErrors.amount}</Text>}
                             </View>
@@ -235,6 +245,7 @@ export const UpcomingExpenses = () => {
                                     value={editValidity}
                                     onChangeText={setEditValidity}
                                     keyboardType="numeric"
+                                    placeholderTextColor={colors.gray[400]}
                                 />
                                 {editErrors.validity && <Text style={styles.errorText}>{editErrors.validity}</Text>}
                             </View>
@@ -276,7 +287,7 @@ export const UpcomingExpenses = () => {
     );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     container: {
         marginBottom: 24,
     },
@@ -287,7 +298,7 @@ const styles = StyleSheet.create({
     title: {
         fontSize: Typography.size.md,
         fontFamily: Typography.family.bold,
-        color: Colors.gray[800],
+        color: colors.gray[800],
         textTransform: 'uppercase',
         letterSpacing: 0.5,
     },
@@ -296,13 +307,13 @@ const styles = StyleSheet.create({
     },
     card: {
         width: 190,
-        backgroundColor: Colors.white,
+        backgroundColor: colors.white,
         borderRadius: Layout.radius.xl,
         padding: 16,
         marginRight: 12,
         ...Layout.shadows.sm,
         borderWidth: 1,
-        borderColor: Colors.gray[50],
+        borderColor: isDark ? colors.gray[200] : colors.gray[50],
     },
     cardTopRow: {
         flexDirection: 'row',
@@ -328,7 +339,7 @@ const styles = StyleSheet.create({
         width: 24,
         height: 24,
         borderRadius: 8,
-        backgroundColor: Colors.primary[50],
+        backgroundColor: isDark ? `${colors.primary[500]}22` : colors.primary[50],
         justifyContent: 'center',
         alignItems: 'center',
     },
@@ -341,7 +352,7 @@ const styles = StyleSheet.create({
         width: 34,
         height: 34,
         borderRadius: 12,
-        backgroundColor: Colors.primary[50],
+        backgroundColor: isDark ? `${colors.primary[500]}22` : colors.primary[50],
         justifyContent: 'center',
         alignItems: 'center',
         marginRight: 10,
@@ -349,26 +360,26 @@ const styles = StyleSheet.create({
     itemName: {
         fontSize: Typography.size.sm,
         fontFamily: Typography.family.bold,
-        color: Colors.gray[900],
+        color: colors.gray[900],
         width: 100,
     },
     expiryDate: {
         fontSize: Typography.size.xs,
         fontFamily: Typography.family.regular,
-        color: Colors.gray[500],
+        color: colors.gray[500],
         marginTop: 2,
     },
     footer: {
         flexDirection: 'row',
         alignItems: 'center',
         borderTopWidth: 1,
-        borderTopColor: Colors.gray[50],
+        borderTopColor: isDark ? colors.gray[200] : colors.gray[50],
         paddingTop: 12,
     },
     amount: {
         fontSize: Typography.size.md,
         fontFamily: Typography.family.bold,
-        color: Colors.gray[900],
+        color: colors.gray[900],
     },
     // Modal Styles
     modalOverlay: {
@@ -377,7 +388,7 @@ const styles = StyleSheet.create({
         justifyContent: 'flex-end',
     },
     modalContent: {
-        backgroundColor: Colors.white,
+        backgroundColor: colors.white,
         borderTopLeftRadius: 32,
         borderTopRightRadius: 32,
         padding: 24,
@@ -392,25 +403,25 @@ const styles = StyleSheet.create({
     modalTitle: {
         fontSize: Typography.size.xl,
         fontFamily: Typography.family.bold,
-        color: Colors.gray[900],
+        color: colors.gray[900],
     },
     fieldLabel: {
         fontSize: Typography.size.xs,
         fontFamily: Typography.family.bold,
-        color: Colors.gray[500],
+        color: colors.gray[500],
         marginBottom: 8,
         textTransform: 'uppercase',
         letterSpacing: 0.5,
     },
     modalInput: {
-        backgroundColor: Colors.gray[50],
+        backgroundColor: colors.gray[50],
         padding: 16,
         borderRadius: 16,
         fontSize: Typography.size.md,
         fontFamily: Typography.family.medium,
-        color: Colors.gray[900],
+        color: colors.gray[900],
         borderWidth: 1,
-        borderColor: Colors.gray[100],
+        borderColor: colors.gray[100],
         marginBottom: 20,
     },
     inputRow: {
@@ -418,11 +429,11 @@ const styles = StyleSheet.create({
         marginBottom: 4,
     },
     inputError: {
-        borderColor: Colors.danger[300],
-        backgroundColor: Colors.danger[50],
+        borderColor: colors.danger[300],
+        backgroundColor: isDark ? `${colors.danger[500]}22` : colors.danger[50],
     },
     errorText: {
-        color: Colors.danger[500],
+        color: colors.danger[500],
         fontSize: Typography.size.xs,
         fontFamily: Typography.family.medium,
         marginTop: -16,
@@ -430,30 +441,30 @@ const styles = StyleSheet.create({
         marginLeft: 4,
     },
     dateBtn: {
-        backgroundColor: Colors.gray[50],
+        backgroundColor: colors.gray[50],
         padding: 16,
         borderRadius: 16,
         borderWidth: 1,
-        borderColor: Colors.gray[100],
+        borderColor: colors.gray[100],
         marginBottom: 24,
     },
     dateBtnText: {
         fontSize: Typography.size.md,
         fontFamily: Typography.family.bold,
-        color: Colors.gray[900],
+        color: colors.gray[900],
     },
     modalActions: {
         marginTop: 8,
     },
     saveBtn: {
-        backgroundColor: Colors.primary[600],
+        backgroundColor: colors.primary[600],
         padding: 18,
         borderRadius: 20,
         alignItems: 'center',
         ...Layout.shadows.md,
     },
     saveBtnText: {
-        color: 'white',
+        color: '#FFFFFF',
         fontFamily: Typography.family.bold,
         fontSize: Typography.size.md,
     },

@@ -54,11 +54,13 @@ async function fetchMonthlyIncomeExpense(monthsBack = 6) {
     const end = endOfMonth(now).toISOString();
 
     const rows = await db.getAllAsync(
-        `SELECT substr(date, 1, 7) as month, category, SUM(amount) as total
+        `SELECT substr(date, 1, 7) as month,
+                CASE WHEN category = 'Income' THEN 'income' ELSE 'expense' END as tx_kind,
+                SUM(amount) as total
          FROM transactions
          WHERE date >= ? AND date <= ?
-           AND category != 'Transfer'
-         GROUP BY substr(date, 1, 7), CASE WHEN category = 'Income' THEN 'Income' ELSE 'expense' END
+           AND category NOT IN ('Transfer', 'Debt/Credit')
+         GROUP BY substr(date, 1, 7), tx_kind
          ORDER BY month ASC`,
         [start, end]
     );
@@ -67,9 +69,9 @@ async function fetchMonthlyIncomeExpense(monthsBack = 6) {
     const map = {};
     rows.forEach(row => {
         if (!map[row.month]) map[row.month] = { income: 0, expense: 0 };
-        if (row.category === 'Income') {
+        if (row.tx_kind === 'income') {
             map[row.month].income += row.total;
-        } else if (row.category !== 'Debt/Credit') {
+        } else {
             map[row.month].expense += row.total;
         }
     });
@@ -181,14 +183,19 @@ async function fetchDebtSummary() {
          GROUP BY direction`
     );
 
-    // Compute repaid amounts from debt_repayments
-    const repayments = await db.getFirstAsync(
-        `SELECT COALESCE(SUM(dr.amount), 0) as repaid
+    // Compute repaid amounts from debt_repayments grouped by direction
+    const repayments = await db.getAllAsync(
+        `SELECT rec.direction, COALESCE(SUM(dr.amount), 0) as repaid
          FROM debt_repayments dr
          JOIN debt_records rec ON dr.debt_id = rec.id
-         WHERE rec.status = 'active' AND dr.payment_type = 'principal'`
+         WHERE rec.status = 'active' AND dr.payment_type IN ('principal', 'both')
+         GROUP BY rec.direction`
     );
-    const totalRepaid = repayments ? repayments.repaid : 0;
+    const repaidMap = { borrowed: 0, lent: 0 };
+    repayments.forEach(r => {
+        if (r.direction === 'borrowed') repaidMap.borrowed += r.repaid;
+        else if (r.direction === 'lent') repaidMap.lent += r.repaid;
+    });
 
     let legacyOwed = 0;   // I owe
     let legacyReceivable = 0; // They owe me
@@ -203,7 +210,8 @@ async function fetchDebtSummary() {
         if (d.direction === 'borrowed') advancedOwed += d.total;
         else advancedReceivable += d.total;
     });
-    advancedOwed = Math.max(0, advancedOwed - totalRepaid);
+    advancedOwed = Math.max(0, advancedOwed - repaidMap.borrowed);
+    advancedReceivable = Math.max(0, advancedReceivable - repaidMap.lent);
 
     return {
         totalDebt: legacyOwed + advancedOwed,
@@ -231,13 +239,16 @@ async function fetchMonthlyEMIObligations() {
 async function fetchSavingsGoals() {
     const db = await ensureDb();
     const goals = await db.getAllAsync(
-        `SELECT id, name, target_amount, current_amount, deadline, is_completed
+        `SELECT id, name, target_amount, current_amount, deadline, is_completed, linked_account_id
          FROM savings_goals WHERE is_completed = 0
          ORDER BY deadline ASC`
     );
     const total_saved = goals.reduce((sum, g) => sum + g.current_amount, 0);
+    const unlinked_saved = goals
+        .filter(g => g.linked_account_id == null)
+        .reduce((sum, g) => sum + g.current_amount, 0);
     const total_target = goals.reduce((sum, g) => sum + g.target_amount, 0);
-    return { goals, total_saved, total_target };
+    return { goals, total_saved, unlinked_saved, total_target };
 }
 
 /**
@@ -260,18 +271,19 @@ export async function computeSavingsRate() {
     const db = await ensureDb();
 
     const rows = await db.getAllAsync(
-        `SELECT category, SUM(amount) as total
+        `SELECT CASE WHEN category = 'Income' THEN 'income' ELSE 'expense' END as tx_kind,
+                SUM(amount) as total
          FROM transactions
          WHERE date >= ? AND date <= ?
-           AND category != 'Transfer' AND category != 'Debt/Credit'
-         GROUP BY CASE WHEN category = 'Income' THEN 'Income' ELSE 'expense' END`,
+           AND category NOT IN ('Transfer', 'Debt/Credit')
+         GROUP BY tx_kind`,
         [start, end]
     );
 
     let income = 0;
     let expense = 0;
     rows.forEach(r => {
-        if (r.category === 'Income') income += r.total;
+        if (r.tx_kind === 'income') income += r.total;
         else expense += r.total;
     });
 
@@ -535,12 +547,12 @@ export async function computeFreedomNumber() {
     const safeWithdrawalRate = 0.04; // 4% rule
     const freedomNumber = safeDivide(annualExpense, safeWithdrawalRate, 0);
 
-    const [totalBalance, { total_saved }, investmentsValue] = await Promise.all([
+    const [totalBalance, { unlinked_saved }, investmentsValue] = await Promise.all([
         fetchTotalAccountBalance(),
         fetchSavingsGoals(),
         fetchInvestmentPortfolioValue(),
     ]);
-    const currentWealth = totalBalance + total_saved + investmentsValue;
+    const currentWealth = totalBalance + unlinked_saved + investmentsValue;
     const progressToFreedom = clamp(safeDivide(currentWealth, freedomNumber, 0), 0, 1);
 
     // Projected time to financial freedom (assuming 12% annual return on savings)

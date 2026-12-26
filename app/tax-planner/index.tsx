@@ -1,11 +1,12 @@
 import React, { useState, useCallback, useMemo } from 'react';
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity,
-  Switch, Alert, Modal, TextInput
+  Switch, Alert, Modal, TextInput, ActivityIndicator
 } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { ArrowLeft, Plus } from 'lucide-react-native';
 import { Colors, Typography, Layout, SemanticColors } from '../../constants/Theme';
+import { useTheme } from '../../context/ThemeContext';
 import { formatCurrency } from '../../utils/currency';
 import { Snackbar } from '../../components/Snackbar';
 import { BarChart } from 'react-native-gifted-charts';
@@ -21,11 +22,15 @@ export default function TaxPlannerScreen() {
 
 function TaxPlannerContent() {
   const router = useRouter();
+  const { colors, radius, isDark } = useTheme();
   const currentFY = getCurrentFY();
 
   const [selectedFY, _setSelectedFY] = useState(currentFY);
   const [profile, setProfile] = useState<TaxProfile | null>(null);
   const [deductions, setDeductions] = useState<TaxDeduction[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [deletingId, setDeletingId] = useState<number | null>(null);
   const [showSetupForm, setShowSetupForm] = useState(false);
   const [showBreakdownModal, setShowBreakdownModal] = useState(false);
   const [breakdownRegime, setBreakdownRegime] = useState<'old' | 'new'>('new');
@@ -42,20 +47,27 @@ function TaxPlannerContent() {
   const [formAge, setFormAge] = useState<'below60' | '60to80' | 'above80'>('below60');
 
   const loadData = useCallback(async () => {
-    const [p, d] = await Promise.all([
-      getTaxProfile(selectedFY),
-      getTaxDeductions(selectedFY),
-    ]);
-    setProfile(p);
-    setDeductions(d);
-    if (p) {
-      setFormIncome(String(p.annual_income));
-      setFormIsSalaried(!!p.is_salaried);
-      setFormBasicSalary(String(p.basic_salary));
-      setFormHra(String(p.hra_received));
-      setFormRent(String(p.rent_paid));
-      setFormIsMetro(!!p.is_metro_city);
-      setFormAge(p.age_category);
+    try {
+      const [p, d] = await Promise.all([
+        getTaxProfile(selectedFY),
+        getTaxDeductions(selectedFY),
+      ]);
+      setProfile(p);
+      setDeductions(d);
+      if (p) {
+        setFormIncome(String(p.annual_income));
+        setFormIsSalaried(!!p.is_salaried);
+        setFormBasicSalary(String(p.basic_salary));
+        setFormHra(String(p.hra_received));
+        setFormRent(String(p.rent_paid));
+        setFormIsMetro(!!p.is_metro_city);
+        setFormAge(p.age_category);
+      }
+    } catch (e: any) {
+      console.error('Failed to load tax planner data:', e);
+      Alert.alert('Error', e?.message || 'Failed to load tax planner data.');
+    } finally {
+      setLoading(false);
     }
   }, [selectedFY]);
 
@@ -72,37 +84,56 @@ function TaxPlannerContent() {
   }, [profile, deductions]);
 
   const handleSaveProfile = async () => {
+    if (saving) return;
     const income = parseFloat(formIncome);
-    if (!income || income <= 0) {
+    if (!Number.isFinite(income) || income <= 0) {
       Alert.alert('Error', 'Please enter a valid annual income');
       return;
     }
-    const newProfile: Omit<TaxProfile, 'id'> = {
-      financial_year: selectedFY,
-      annual_income: income,
-      is_salaried: formIsSalaried ? 1 : 0,
-      tax_regime: 'new',
-      age_category: formAge,
-      hra_received: parseFloat(formHra) || 0,
-      rent_paid: parseFloat(formRent) || 0,
-      is_metro_city: formIsMetro ? 1 : 0,
-      basic_salary: parseFloat(formBasicSalary) || 0,
-    };
-    await saveTaxProfile(newProfile);
-    setShowSetupForm(false);
-    setSnackbarMessage('Tax profile saved');
-    setSnackbarVisible(true);
-    loadData();
+    try {
+      setSaving(true);
+      const newProfile: Omit<TaxProfile, 'id'> = {
+        financial_year: selectedFY,
+        annual_income: income,
+        is_salaried: formIsSalaried ? 1 : 0,
+        tax_regime: 'new',
+        age_category: formAge,
+        hra_received: parseFloat(formHra) || 0,
+        rent_paid: parseFloat(formRent) || 0,
+        is_metro_city: formIsMetro ? 1 : 0,
+        basic_salary: parseFloat(formBasicSalary) || 0,
+      };
+      await saveTaxProfile(newProfile);
+      setShowSetupForm(false);
+      setSnackbarMessage('Tax profile saved');
+      setSnackbarVisible(true);
+      await loadData();
+    } catch (e: any) {
+      console.error('Failed to save tax profile:', e);
+      Alert.alert('Error', e?.message || 'Failed to save tax profile.');
+    } finally {
+      setSaving(false);
+    }
   };
 
   const handleDeleteDeduction = (id: number) => {
+    if (deletingId !== null) return;
     Alert.alert('Delete Deduction', 'Remove this investment?', [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Delete', style: 'destructive', onPress: async () => {
-        await deleteTaxDeduction(id);
-        loadData();
-        setSnackbarMessage('Deduction removed');
-        setSnackbarVisible(true);
+        if (deletingId !== null) return;
+        try {
+          setDeletingId(id);
+          await deleteTaxDeduction(id);
+          await loadData();
+          setSnackbarMessage('Deduction removed');
+          setSnackbarVisible(true);
+        } catch (e: any) {
+          console.error('Failed to delete deduction:', e);
+          Alert.alert('Error', e?.message || 'Failed to remove deduction.');
+        } finally {
+          setDeletingId(null);
+        }
       }},
     ]);
   };
@@ -137,17 +168,17 @@ function TaxPlannerContent() {
     if (!bd) return null;
     const used80C = bd.section80C;
     const pct = Math.min(1, used80C / 150000);
-    const color = pct < 0.5 ? '#F59E0B' : pct < 0.9 ? Colors.primary[500] : SemanticColors.income;
+    const color = pct < 0.5 ? '#F59E0B' : pct < 0.9 ? colors.primary[500] : SemanticColors.income;
     return (
       <View style={styles.progressRow}>
         <View style={styles.progressHeader}>
-          <Text style={styles.progressLabel}>Section 80C</Text>
-          <Text style={styles.progressValue}>{formatCurrency(used80C)} / ₹1,50,000</Text>
+          <Text style={[styles.progressLabel, { color: colors.gray[800] }]}>Section 80C</Text>
+          <Text style={[styles.progressValue, { color: colors.gray[900] }]}>{formatCurrency(used80C)} / ₹1,50,000</Text>
         </View>
-        <View style={styles.progressTrack}>
+        <View style={[styles.progressTrack, { backgroundColor: colors.gray[200] }]}>
           <View style={[styles.progressFill, { width: `${pct * 100}%`, backgroundColor: color }]} />
         </View>
-        <Text style={styles.progressSub}>₹{(150000 - used80C).toLocaleString('en-IN')} left to invest</Text>
+        <Text style={[styles.progressSub, { color: colors.gray[500] }]}>₹{(150000 - used80C).toLocaleString('en-IN')} left to invest</Text>
       </View>
     );
   };
@@ -159,17 +190,17 @@ function TaxPlannerContent() {
     const limit = profile?.age_category === 'below60' ? 25000 : 50000;
     const used = bd.section80D;
     const pct = Math.min(1, used / limit);
-    const color = pct < 0.5 ? '#F59E0B' : pct < 0.9 ? Colors.primary[500] : SemanticColors.income;
+    const color = pct < 0.5 ? '#F59E0B' : pct < 0.9 ? colors.primary[500] : SemanticColors.income;
     return (
       <View style={styles.progressRow}>
         <View style={styles.progressHeader}>
-          <Text style={styles.progressLabel}>Section 80D</Text>
-          <Text style={styles.progressValue}>{formatCurrency(used)} / {formatCurrency(limit)}</Text>
+          <Text style={[styles.progressLabel, { color: colors.gray[800] }]}>Section 80D</Text>
+          <Text style={[styles.progressValue, { color: colors.gray[900] }]}>{formatCurrency(used)} / {formatCurrency(limit)}</Text>
         </View>
-        <View style={styles.progressTrack}>
+        <View style={[styles.progressTrack, { backgroundColor: colors.gray[200] }]}>
           <View style={[styles.progressFill, { width: `${pct * 100}%`, backgroundColor: color }]} />
         </View>
-        <Text style={styles.progressSub}>₹{(limit - used).toLocaleString('en-IN')} left to invest</Text>
+        <Text style={[styles.progressSub, { color: colors.gray[500] }]}>₹{(limit - used).toLocaleString('en-IN')} left to invest</Text>
       </View>
     );
   };
@@ -179,40 +210,40 @@ function TaxPlannerContent() {
     if (!result || !comparison) return null;
     const bd = result.deductionBreakdown;
     return (
-      <Modal visible={showBreakdownModal} transparent animationType="slide">
+      <Modal visible={showBreakdownModal} transparent animationType="slide" onRequestClose={() => setShowBreakdownModal(false)}>
         <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
+          <View style={[styles.modalContent, { backgroundColor: colors.white }]}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>{breakdownRegime === 'old' ? 'Old' : 'New'} Regime Breakdown</Text>
+              <Text style={[styles.modalTitle, { color: colors.gray[900] }]}>{breakdownRegime === 'old' ? 'Old' : 'New'} Regime Breakdown</Text>
               <TouchableOpacity onPress={() => setShowBreakdownModal(false)}>
-                <Text style={styles.modalClose}>×</Text>
+                <Text style={[styles.modalClose, { color: colors.gray[500] }]}>×</Text>
               </TouchableOpacity>
             </View>
             <ScrollView showsVerticalScrollIndicator={false}>
               {/* Income breakdown */}
-              <Text style={styles.modalSection}>Income Breakdown</Text>
-              <View style={styles.tableRow}><Text style={styles.tableLabel}>Gross Income</Text><Text style={styles.tableValue}>{formatCurrency(result.grossIncome)}</Text></View>
-              <View style={styles.tableRow}><Text style={styles.tableLabel}>Standard Deduction</Text><Text style={[styles.tableValue, { color: SemanticColors.income }]}>-{formatCurrency(bd?.standardDeduction || (profile?.is_salaried ? 75000 : 0))}</Text></View>
-              {bd && bd.hraExemption > 0 && <View style={styles.tableRow}><Text style={styles.tableLabel}>HRA Exemption</Text><Text style={[styles.tableValue, { color: SemanticColors.income }]}>-{formatCurrency(bd.hraExemption)}</Text></View>}
-              {bd && bd.section80C > 0 && <View style={styles.tableRow}><Text style={styles.tableLabel}>Section 80C</Text><Text style={[styles.tableValue, { color: SemanticColors.income }]}>-{formatCurrency(bd.section80C)}</Text></View>}
-              {bd && bd.section80D > 0 && <View style={styles.tableRow}><Text style={styles.tableLabel}>Section 80D</Text><Text style={[styles.tableValue, { color: SemanticColors.income }]}>-{formatCurrency(bd.section80D)}</Text></View>}
-              {bd && bd.section80CCD1B > 0 && <View style={styles.tableRow}><Text style={styles.tableLabel}>80CCD(1B) NPS</Text><Text style={[styles.tableValue, { color: SemanticColors.income }]}>-{formatCurrency(bd.section80CCD1B)}</Text></View>}
-              {bd && bd.section80E > 0 && <View style={styles.tableRow}><Text style={styles.tableLabel}>Section 80E</Text><Text style={[styles.tableValue, { color: SemanticColors.income }]}>-{formatCurrency(bd.section80E)}</Text></View>}
-              <View style={[styles.tableRow, styles.tableDivider]}><Text style={[styles.tableLabel, { fontFamily: Typography.family.bold }]}>Taxable Income</Text><Text style={[styles.tableValue, { fontFamily: Typography.family.bold }]}>{formatCurrency(result.taxableIncome)}</Text></View>
+              <Text style={[styles.modalSection, { color: colors.primary[600] }]}>Income Breakdown</Text>
+              <View style={[styles.tableRow, { borderBottomColor: colors.gray[100] }]}><Text style={[styles.tableLabel, { color: colors.gray[600] }]}>Gross Income</Text><Text style={[styles.tableValue, { color: colors.gray[900] }]}>{formatCurrency(result.grossIncome)}</Text></View>
+              <View style={[styles.tableRow, { borderBottomColor: colors.gray[100] }]}><Text style={[styles.tableLabel, { color: colors.gray[600] }]}>Standard Deduction</Text><Text style={[styles.tableValue, { color: SemanticColors.income }]}>-{formatCurrency(bd?.standardDeduction || (profile?.is_salaried ? 75000 : 0))}</Text></View>
+              {bd && bd.hraExemption > 0 && <View style={[styles.tableRow, { borderBottomColor: colors.gray[100] }]}><Text style={[styles.tableLabel, { color: colors.gray[600] }]}>HRA Exemption</Text><Text style={[styles.tableValue, { color: SemanticColors.income }]}>-{formatCurrency(bd.hraExemption)}</Text></View>}
+              {bd && bd.section80C > 0 && <View style={[styles.tableRow, { borderBottomColor: colors.gray[100] }]}><Text style={[styles.tableLabel, { color: colors.gray[600] }]}>Section 80C</Text><Text style={[styles.tableValue, { color: SemanticColors.income }]}>-{formatCurrency(bd.section80C)}</Text></View>}
+              {bd && bd.section80D > 0 && <View style={[styles.tableRow, { borderBottomColor: colors.gray[100] }]}><Text style={[styles.tableLabel, { color: colors.gray[600] }]}>Section 80D</Text><Text style={[styles.tableValue, { color: SemanticColors.income }]}>-{formatCurrency(bd.section80D)}</Text></View>}
+              {bd && bd.section80CCD1B > 0 && <View style={[styles.tableRow, { borderBottomColor: colors.gray[100] }]}><Text style={[styles.tableLabel, { color: colors.gray[600] }]}>80CCD(1B) NPS</Text><Text style={[styles.tableValue, { color: SemanticColors.income }]}>-{formatCurrency(bd.section80CCD1B)}</Text></View>}
+              {bd && bd.section80E > 0 && <View style={[styles.tableRow, { borderBottomColor: colors.gray[100] }]}><Text style={[styles.tableLabel, { color: colors.gray[600] }]}>Section 80E</Text><Text style={[styles.tableValue, { color: SemanticColors.income }]}>-{formatCurrency(bd.section80E)}</Text></View>}
+              <View style={[styles.tableRow, styles.tableDivider, { borderTopColor: colors.gray[300], borderBottomColor: colors.gray[100] }]}><Text style={[styles.tableLabel, { color: colors.gray[900], fontFamily: Typography.family.bold }]}>Taxable Income</Text><Text style={[styles.tableValue, { color: colors.gray[900], fontFamily: Typography.family.bold }]}>{formatCurrency(result.taxableIncome)}</Text></View>
 
               {/* Slab breakdown */}
-              <Text style={[styles.modalSection, { marginTop: 16 }]}>Tax Slab Breakdown</Text>
+              <Text style={[styles.modalSection, { color: colors.primary[600], marginTop: 16 }]}>Tax Slab Breakdown</Text>
               {result.slabBreakdown.map((slab, i) => (
-                <View key={i} style={styles.tableRow}>
-                  <Text style={[styles.tableLabel, { flex: 2 }]}>{slab.label} @ {slab.rate}</Text>
-                  <Text style={styles.tableValue}>{formatCurrency(slab.tax)}</Text>
+                <View key={i} style={[styles.tableRow, { borderBottomColor: colors.gray[100] }]}>
+                  <Text style={[styles.tableLabel, { flex: 2, color: colors.gray[600] }]}>{slab.label} @ {slab.rate}</Text>
+                  <Text style={[styles.tableValue, { color: colors.gray[900] }]}>{formatCurrency(slab.tax)}</Text>
                 </View>
               ))}
-              <View style={styles.tableRow}><Text style={styles.tableLabel}>Slab Tax</Text><Text style={styles.tableValue}>{formatCurrency(result.slabTax)}</Text></View>
-              {result.rebate87A > 0 && <View style={styles.tableRow}><Text style={styles.tableLabel}>87A Rebate</Text><Text style={[styles.tableValue, { color: SemanticColors.income }]}>-{formatCurrency(result.rebate87A)}</Text></View>}
-              <View style={styles.tableRow}><Text style={styles.tableLabel}>Health & Education Cess (4%)</Text><Text style={styles.tableValue}>+{formatCurrency(result.cess)}</Text></View>
-              <View style={[styles.tableRow, styles.tableDivider]}><Text style={[styles.tableLabel, { fontFamily: Typography.family.bold }]}>Total Tax Payable</Text><Text style={[styles.tableValue, { fontFamily: Typography.family.bold, color: SemanticColors.expense }]}>{formatCurrency(result.totalTax)}</Text></View>
-              <View style={styles.tableRow}><Text style={styles.tableLabel}>Monthly TDS Estimate</Text><Text style={styles.tableValue}>{formatCurrency(result.monthlyTDS)}</Text></View>
+              <View style={[styles.tableRow, { borderBottomColor: colors.gray[100] }]}><Text style={[styles.tableLabel, { color: colors.gray[600] }]}>Slab Tax</Text><Text style={[styles.tableValue, { color: colors.gray[900] }]}>{formatCurrency(result.slabTax)}</Text></View>
+              {result.rebate87A > 0 && <View style={[styles.tableRow, { borderBottomColor: colors.gray[100] }]}><Text style={[styles.tableLabel, { color: colors.gray[600] }]}>87A Rebate</Text><Text style={[styles.tableValue, { color: SemanticColors.income }]}>-{formatCurrency(result.rebate87A)}</Text></View>}
+              <View style={[styles.tableRow, { borderBottomColor: colors.gray[100] }]}><Text style={[styles.tableLabel, { color: colors.gray[600] }]}>Health & Education Cess (4%)</Text><Text style={[styles.tableValue, { color: colors.gray[900] }]}>+{formatCurrency(result.cess)}</Text></View>
+              <View style={[styles.tableRow, styles.tableDivider, { borderTopColor: colors.gray[300], borderBottomColor: colors.gray[100] }]}><Text style={[styles.tableLabel, { color: colors.gray[900], fontFamily: Typography.family.bold }]}>Total Tax Payable</Text><Text style={[styles.tableValue, { fontFamily: Typography.family.bold, color: SemanticColors.expense }]}>{formatCurrency(result.totalTax)}</Text></View>
+              <View style={[styles.tableRow, { borderBottomColor: colors.gray[100] }]}><Text style={[styles.tableLabel, { color: colors.gray[600] }]}>Monthly TDS Estimate</Text><Text style={[styles.tableValue, { color: colors.gray[900] }]}>{formatCurrency(result.monthlyTDS)}</Text></View>
             </ScrollView>
           </View>
         </View>
@@ -222,79 +253,91 @@ function TaxPlannerContent() {
 
   // ─── RENDER ─────────────────────────────────────
   return (
-    <View style={styles.container}>
-      <View style={styles.header}>
+    <View style={[styles.container, { backgroundColor: colors.gray[50] }]}>
+      <View style={[styles.header, { backgroundColor: colors.white }]}>
         <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
-          <ArrowLeft size={24} color={Colors.gray[900]} />
+          <ArrowLeft size={24} color={colors.gray[900]} />
         </TouchableOpacity>
         <View>
-          <Text style={styles.headerTitle}>Tax Planner</Text>
-          <Text style={styles.headerSubtitle}>FY {selectedFY}</Text>
+          <Text style={[styles.headerTitle, { color: colors.gray[900] }]}>Tax Planner</Text>
+          <Text style={[styles.headerSubtitle, { color: colors.gray[500] }]}>FY {selectedFY}</Text>
         </View>
         <TouchableOpacity
-          style={styles.addBtn}
+          style={[styles.addBtn, { backgroundColor: colors.primary[600] }]}
           onPress={() => router.push('/tax-planner/add-deduction' as any)}
         >
-          <Plus size={24} color={Colors.white} />
+          <Plus size={24} color="#FFFFFF" />
         </TouchableOpacity>
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 100 }}>
         {/* Setup prompt or dashboard */}
-        {!profile || showSetupForm ? (
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Tax Profile</Text>
+        {loading && !profile ? (
+          <View style={styles.loadingContainer}>
+            <ActivityIndicator size="large" color={colors.primary[500]} />
+          </View>
+        ) : !profile || showSetupForm ? (
+          <View style={[styles.section, { backgroundColor: colors.white, borderRadius: radius.lg }]}>
+            <Text style={[styles.sectionTitle, { color: colors.gray[900] }]}>Tax Profile</Text>
             {/* Annual Income */}
-            <Text style={styles.fieldLabel}>Gross Annual Income (₹) *</Text>
-            <TextInput style={styles.input} keyboardType="numeric" value={formIncome} onChangeText={setFormIncome} placeholder="e.g. 1000000" />
+            <Text style={[styles.fieldLabel, { color: colors.gray[700] }]}>Gross Annual Income (₹) *</Text>
+            <TextInput style={[styles.input, { backgroundColor: colors.gray[50], borderColor: colors.gray[200], borderRadius: radius.lg, color: colors.gray[900] }]} keyboardType="numeric" value={formIncome} onChangeText={setFormIncome} placeholder="e.g. 1000000" placeholderTextColor={colors.gray[400]} />
 
             {/* Salaried toggle */}
             <View style={styles.toggleRow}>
-              <Text style={styles.fieldLabel}>Salaried Employee?</Text>
-              <Switch value={formIsSalaried} onValueChange={setFormIsSalaried} trackColor={{ true: Colors.primary[500], false: Colors.gray[200] }} thumbColor={Colors.white} />
+              <Text style={[styles.fieldLabel, { color: colors.gray[700] }]}>Salaried Employee?</Text>
+              <Switch value={formIsSalaried} onValueChange={setFormIsSalaried} trackColor={{ true: colors.primary[500], false: colors.gray[200] }} thumbColor="#FFFFFF" />
             </View>
 
             {formIsSalaried && (
               <>
-                <Text style={styles.fieldLabel}>Basic Salary (Annual) (₹)</Text>
-                <TextInput style={styles.input} keyboardType="numeric" value={formBasicSalary} onChangeText={setFormBasicSalary} placeholder="e.g. 500000" />
-                <Text style={styles.fieldLabel}>HRA Received Annually (₹)</Text>
-                <TextInput style={styles.input} keyboardType="numeric" value={formHra} onChangeText={setFormHra} placeholder="e.g. 200000" />
-                <Text style={styles.fieldLabel}>Annual Rent Paid (₹)</Text>
-                <TextInput style={styles.input} keyboardType="numeric" value={formRent} onChangeText={setFormRent} placeholder="e.g. 180000" />
+                <Text style={[styles.fieldLabel, { color: colors.gray[700] }]}>Basic Salary (Annual) (₹)</Text>
+                <TextInput style={[styles.input, { backgroundColor: colors.gray[50], borderColor: colors.gray[200], borderRadius: radius.lg, color: colors.gray[900] }]} keyboardType="numeric" value={formBasicSalary} onChangeText={setFormBasicSalary} placeholder="e.g. 500000" placeholderTextColor={colors.gray[400]} />
+                <Text style={[styles.fieldLabel, { color: colors.gray[700] }]}>HRA Received Annually (₹)</Text>
+                <TextInput style={[styles.input, { backgroundColor: colors.gray[50], borderColor: colors.gray[200], borderRadius: radius.lg, color: colors.gray[900] }]} keyboardType="numeric" value={formHra} onChangeText={setFormHra} placeholder="e.g. 200000" placeholderTextColor={colors.gray[400]} />
+                <Text style={[styles.fieldLabel, { color: colors.gray[700] }]}>Annual Rent Paid (₹)</Text>
+                <TextInput style={[styles.input, { backgroundColor: colors.gray[50], borderColor: colors.gray[200], borderRadius: radius.lg, color: colors.gray[900] }]} keyboardType="numeric" value={formRent} onChangeText={setFormRent} placeholder="e.g. 180000" placeholderTextColor={colors.gray[400]} />
                 <View style={styles.toggleRow}>
-                  <Text style={styles.fieldLabel}>Metro City?</Text>
-                  <Switch value={formIsMetro} onValueChange={setFormIsMetro} trackColor={{ true: Colors.primary[500], false: Colors.gray[200] }} thumbColor={Colors.white} />
+                  <Text style={[styles.fieldLabel, { color: colors.gray[700] }]}>Metro City?</Text>
+                  <Switch value={formIsMetro} onValueChange={setFormIsMetro} trackColor={{ true: colors.primary[500], false: colors.gray[200] }} thumbColor="#FFFFFF" />
                 </View>
               </>
             )}
 
             {/* Age category */}
-            <Text style={styles.fieldLabel}>Age Category</Text>
+            <Text style={[styles.fieldLabel, { color: colors.gray[700] }]}>Age Category</Text>
             <View style={styles.segmented}>
               {(['below60', '60to80', 'above80'] as const).map(age => (
                 <TouchableOpacity
                   key={age}
-                  style={[styles.segmentOption, formAge === age && styles.segmentOptionActive]}
+                  style={[styles.segmentOption, { borderColor: colors.gray[200], borderRadius: radius.md }, formAge === age && { backgroundColor: colors.primary[600], borderColor: colors.primary[600] }]}
                   onPress={() => setFormAge(age)}
                 >
-                  <Text style={[styles.segmentText, formAge === age && styles.segmentTextActive]}>
+                  <Text style={[styles.segmentText, { color: colors.gray[700] }, formAge === age && styles.segmentTextActive]}>
                     {age === 'below60' ? 'Below 60' : age === '60to80' ? '60–80' : 'Above 80'}
                   </Text>
                 </TouchableOpacity>
               ))}
             </View>
 
-            <TouchableOpacity style={styles.saveBtn} onPress={handleSaveProfile}>
-              <Text style={styles.saveBtnText}>Save Profile</Text>
+            <TouchableOpacity
+              style={[styles.saveBtn, { backgroundColor: colors.primary[600], borderRadius: radius.lg }, saving && { opacity: 0.7 }]}
+              onPress={handleSaveProfile}
+              disabled={saving}
+            >
+              {saving ? (
+                <ActivityIndicator size="small" color="#FFFFFF" />
+              ) : (
+                <Text style={styles.saveBtnText}>Save Profile</Text>
+              )}
             </TouchableOpacity>
           </View>
         ) : (
           <>
             {/* REGIME COMPARISON HERO */}
             {comparison && (
-              <View style={styles.regimeCard}>
-                <Text style={styles.regimeCardTitle}>Regime Comparison</Text>
+              <View style={[styles.regimeCard, { backgroundColor: colors.white, borderRadius: radius.lg }]}>
+                <Text style={[styles.regimeCardTitle, { color: colors.gray[900] }]}>Regime Comparison</Text>
                 <View style={styles.regimeCols}>
                   {(['old', 'new'] as const).map(regime => {
                     const isRecommended = comparison.recommendedRegime === regime;
@@ -302,13 +345,17 @@ function TaxPlannerContent() {
                     return (
                       <TouchableOpacity
                         key={regime}
-                        style={[styles.regimeCol, isRecommended && styles.regimeColRecommended]}
+                        style={[
+                          styles.regimeCol,
+                          { backgroundColor: colors.gray[100], borderRadius: radius.md },
+                          isRecommended && { backgroundColor: colors.primary[600] },
+                        ]}
                         onPress={() => { setBreakdownRegime(regime); setShowBreakdownModal(true); }}
                       >
-                        <Text style={[styles.regimeLabel, isRecommended && { color: Colors.white }]}>
+                        <Text style={[styles.regimeLabel, { color: colors.gray[600] }, isRecommended && { color: '#FFFFFF' }]}>
                           {regime === 'old' ? 'Old Regime' : 'New Regime'}
                         </Text>
-                        <Text style={[styles.regimeTax, isRecommended && { color: Colors.white }]}>
+                        <Text style={[styles.regimeTax, { color: colors.gray[900] }, isRecommended && { color: '#FFFFFF' }]}>
                           {formatCurrency(tax)}
                         </Text>
                         {isRecommended && (
@@ -320,7 +367,7 @@ function TaxPlannerContent() {
                     );
                   })}
                 </View>
-                <Text style={styles.savingsText}>
+                <Text style={[styles.savingsText, { color: colors.gray[700] }]}>
                   You save {formatCurrency(comparison.savings)} with {comparison.recommendedRegime === 'old' ? 'Old' : 'New'} Regime
                 </Text>
 
@@ -332,8 +379,10 @@ function TaxPlannerContent() {
                     barWidth={60}
                     spacing={40}
                     initialSpacing={30}
-                    backgroundColor={Colors.white}
-                    yAxisTextStyle={{ color: Colors.gray[500], fontSize: 10 }}
+                    backgroundColor={colors.white}
+                    rulesColor={colors.gray[200]}
+                    yAxisTextStyle={{ color: colors.gray[500], fontSize: 10 }}
+                    xAxisLabelTextStyle={{ color: colors.gray[500], fontSize: 11 }}
                     noOfSections={3}
                   />
                 </View>
@@ -342,8 +391,8 @@ function TaxPlannerContent() {
 
             {/* DEDUCTION PROGRESS (old regime only) */}
             {comparison && (
-              <View style={styles.section}>
-                <Text style={styles.sectionTitle}>Deduction Utilization (Old Regime)</Text>
+              <View style={[styles.section, { backgroundColor: colors.white, borderRadius: radius.lg }]}>
+                <Text style={[styles.sectionTitle, { color: colors.gray[900] }]}>Deduction Utilization (Old Regime)</Text>
                 {render80CProgress()}
                 {render80DProgress()}
                 {/* 80CCD1B */}
@@ -351,17 +400,17 @@ function TaxPlannerContent() {
                   const bd = comparison.oldResult.deductionBreakdown;
                   if (!bd) return null;
                   const pct = Math.min(1, bd.section80CCD1B / 50000);
-                  const color = pct < 0.5 ? '#F59E0B' : pct < 0.9 ? Colors.primary[500] : SemanticColors.income;
+                  const color = pct < 0.5 ? '#F59E0B' : pct < 0.9 ? colors.primary[500] : SemanticColors.income;
                   return (
                     <View style={styles.progressRow}>
                       <View style={styles.progressHeader}>
-                        <Text style={styles.progressLabel}>80CCD(1B) NPS</Text>
-                        <Text style={styles.progressValue}>{formatCurrency(bd.section80CCD1B)} / ₹50,000</Text>
+                        <Text style={[styles.progressLabel, { color: colors.gray[800] }]}>80CCD(1B) NPS</Text>
+                        <Text style={[styles.progressValue, { color: colors.gray[900] }]}>{formatCurrency(bd.section80CCD1B)} / ₹50,000</Text>
                       </View>
-                      <View style={styles.progressTrack}>
+                      <View style={[styles.progressTrack, { backgroundColor: colors.gray[200] }]}>
                         <View style={[styles.progressFill, { width: `${pct * 100}%`, backgroundColor: color }]} />
                       </View>
-                      <Text style={styles.progressSub}>₹{(50000 - bd.section80CCD1B).toLocaleString('en-IN')} left to invest</Text>
+                      <Text style={[styles.progressSub, { color: colors.gray[500] }]}>₹{(50000 - bd.section80CCD1B).toLocaleString('en-IN')} left to invest</Text>
                     </View>
                   );
                 })()}
@@ -370,13 +419,13 @@ function TaxPlannerContent() {
 
             {/* DEADLINE COUNTDOWN */}
             {isJanToMarch && suggestion && suggestion.section80CRemaining > 0 && (
-              <View style={[styles.deadlineCard, { backgroundColor: daysUntilMarch < 30 ? '#FDF1F1' : Colors.primary[50] }]}>
-                <Text style={styles.deadlineTitle}>⏰ {daysUntilMarch} days until March 31</Text>
-                <Text style={styles.deadlineBody}>
+              <View style={[styles.deadlineCard, { backgroundColor: daysUntilMarch < 30 ? (isDark ? `${colors.danger[500]}1A` : '#FDF1F1') : (isDark ? `${colors.primary[500]}1A` : Colors.primary[50]), borderRadius: radius.lg }]}>
+                <Text style={[styles.deadlineTitle, { color: colors.gray[900] }]}>⏰ {daysUntilMarch} days until March 31</Text>
+                <Text style={[styles.deadlineBody, { color: colors.gray[600] }]}>
                   Invest {formatCurrency(suggestion.section80CRemaining + suggestion.section80DRemaining + suggestion.section80CCD1BRemaining)} more to maximize deductions and save {formatCurrency(suggestion.totalPotentialSavings)} in tax.
                 </Text>
                 <TouchableOpacity
-                  style={styles.deadlineBtn}
+                  style={[styles.deadlineBtn, { backgroundColor: colors.primary[600], borderRadius: radius.md }]}
                   onPress={() => router.push('/tax-planner/add-deduction' as any)}
                 >
                   <Text style={styles.deadlineBtnText}>Add Investment</Text>
@@ -385,37 +434,40 @@ function TaxPlannerContent() {
             )}
 
             {/* DEDUCTION LIST */}
-            <View style={styles.section}>
+            <View style={[styles.section, { backgroundColor: colors.white, borderRadius: radius.lg }]}>
               <View style={styles.sectionHeaderRow}>
-                <Text style={styles.sectionTitle}>Your Investments This Year</Text>
+                <Text style={[styles.sectionTitle, { color: colors.gray[900] }]}>Your Investments This Year</Text>
                 <TouchableOpacity onPress={() => router.push('/tax-planner/add-deduction' as any)}>
-                  <Plus size={20} color={Colors.primary[600]} />
+                  <Plus size={20} color={colors.primary[600]} />
                 </TouchableOpacity>
               </View>
 
               {deductions.length === 0 ? (
-                <Text style={styles.emptyText}>No investments added yet. Add 80C, 80D, or NPS contributions.</Text>
+                <Text style={[styles.emptyText, { color: colors.gray[400] }]}>No investments added yet. Add 80C, 80D, or NPS contributions.</Text>
               ) : (
                 Object.entries(deductionsBySection).map(([section, items]) => {
                   const total = items.reduce((s, d) => s + d.amount, 0);
                   const limit = section === '80C' ? 150000 : section === '80D' ? (profile?.age_category === 'below60' ? 25000 : 50000) : section === '80CCD1B' ? 50000 : null;
                   return (
                     <View key={section} style={styles.deductionGroup}>
-                      <Text style={styles.deductionGroupTitle}>Section {section}</Text>
+                      <Text style={[styles.deductionGroupTitle, { color: colors.primary[600] }]}>Section {section}</Text>
                       {items.map(item => (
-                        <View key={item.id} style={styles.deductionItem}>
+                        <View key={item.id} style={[styles.deductionItem, { borderBottomColor: colors.gray[100] }]}>
                           <View style={{ flex: 1 }}>
-                            <Text style={styles.deductionName}>{item.instrument_type || item.section}</Text>
-                            <Text style={styles.deductionDate}>{item.date_invested}</Text>
+                            <Text style={[styles.deductionName, { color: colors.gray[900] }]}>{item.instrument_type || item.section}</Text>
+                            <Text style={[styles.deductionDate, { color: colors.gray[400] }]}>{item.date_invested}</Text>
                           </View>
-                          <Text style={styles.deductionAmount}>{formatCurrency(item.amount)}</Text>
-                          <TouchableOpacity onPress={() => handleDeleteDeduction(item.id!)}>
-                            <Text style={styles.deductionDelete}>✕</Text>
+                          <Text style={[styles.deductionAmount, { color: colors.gray[900] }]}>{formatCurrency(item.amount)}</Text>
+                          <TouchableOpacity
+                            onPress={() => handleDeleteDeduction(item.id!)}
+                            disabled={deletingId !== null}
+                          >
+                            <Text style={[styles.deductionDelete, { color: colors.gray[400] }, deletingId === item.id && { opacity: 0.4 }]}>✕</Text>
                           </TouchableOpacity>
                         </View>
                       ))}
                       <View style={styles.deductionGroupTotal}>
-                        <Text style={styles.deductionGroupTotalText}>
+                        <Text style={[styles.deductionGroupTotalText, { color: colors.gray[500] }]}>
                           Total {section}: {formatCurrency(total)}{limit ? ` / ${formatCurrency(limit)}` : ''}
                         </Text>
                       </View>
@@ -427,19 +479,19 @@ function TaxPlannerContent() {
 
             {/* EDIT PROFILE */}
             <TouchableOpacity
-              style={styles.editProfileBtn}
+              style={[styles.editProfileBtn, { borderColor: colors.gray[200], backgroundColor: colors.white, borderRadius: radius.md }]}
               onPress={() => setShowSetupForm(true)}
             >
-              <Text style={styles.editProfileText}>Edit Tax Profile</Text>
+              <Text style={[styles.editProfileText, { color: colors.gray[700] }]}>Edit Tax Profile</Text>
             </TouchableOpacity>
 
             {/* EDUCATION CARD */}
-            <View style={styles.educationCard}>
-              <Text style={styles.educationTitle}>💡 Understanding Tax Regimes</Text>
-              <Text style={styles.educationBody}>
+            <View style={[styles.educationCard, { backgroundColor: colors.white, borderColor: colors.gray[200], borderRadius: radius.lg }]}>
+              <Text style={[styles.educationTitle, { color: colors.gray[900] }]}>💡 Understanding Tax Regimes</Text>
+              <Text style={[styles.educationBody, { color: colors.gray[600] }]}>
                 The old regime allows deductions (80C, 80D, HRA) but has higher slab rates. The new regime has lower rates but no deductions except the standard deduction. Choose based on which gives lower tax.
               </Text>
-              <Text style={styles.disclaimer}>
+              <Text style={[styles.disclaimer, { color: colors.gray[400] }]}>
                 This is an estimate for FY {selectedFY}. Consult a tax professional for exact filing. Tax laws may change.
               </Text>
             </View>
@@ -456,6 +508,7 @@ function TaxPlannerContent() {
 // ── STYLES (match existing app patterns) ─────────────────
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: Colors.gray[50] },
+  loadingContainer: { paddingVertical: 80, alignItems: 'center', justifyContent: 'center' },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingTop: 60, paddingBottom: 20, backgroundColor: Colors.white },
   backBtn: { padding: 4 },
   headerTitle: { fontSize: Typography.size.xl, fontFamily: Typography.family.bold, color: Colors.gray[900] },

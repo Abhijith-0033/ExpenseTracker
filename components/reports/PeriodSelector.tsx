@@ -4,6 +4,7 @@ import {
 } from 'react-native';
 import { ChevronLeft, ChevronRight } from 'lucide-react-native';
 import { Colors, Typography, Layout } from '../../constants/Theme';
+import { useTheme } from '../../context/ThemeContext';
 import { format, subDays, addDays, subWeeks, addWeeks, subMonths, addMonths } from 'date-fns';
 
 export type PeriodType = 'daily' | 'weekly' | 'monthly';
@@ -78,21 +79,22 @@ function getQuickChips(type: PeriodType): { label: string; offset: number }[] {
 }
 
 export function PeriodSelector({ periodType, currentDate, onPeriodTypeChange, onDateChange }: PeriodSelectorProps) {
+  const { colors } = useTheme();
   const isAtCurrent = isAtCurrentPeriod(periodType, currentDate);
   const chips = getQuickChips(periodType);
   const TABS: PeriodType[] = ['daily', 'weekly', 'monthly'];
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { backgroundColor: colors.white }]}>
       {/* Type Tabs */}
-      <View style={styles.typeTabs}>
+      <View style={[styles.typeTabs, { backgroundColor: colors.gray[100] }]}>
         {TABS.map(tab => (
           <TouchableOpacity
             key={tab}
-            style={[styles.typeTab, periodType === tab && styles.typeTabActive]}
+            style={[styles.typeTab, periodType === tab && [styles.typeTabActive, { backgroundColor: colors.white }]]}
             onPress={() => onPeriodTypeChange(tab)}
           >
-            <Text style={[styles.typeTabText, periodType === tab && styles.typeTabTextActive]}>
+            <Text style={[styles.typeTabText, { color: colors.gray[500] }, periodType === tab && { color: colors.primary[600] }]}>
               {tab.charAt(0).toUpperCase() + tab.slice(1)}
             </Text>
           </TouchableOpacity>
@@ -102,24 +104,24 @@ export function PeriodSelector({ periodType, currentDate, onPeriodTypeChange, on
       {/* Navigation Row */}
       <View style={styles.navRow}>
         <TouchableOpacity
-          style={styles.navArrow}
+          style={[styles.navArrow, { backgroundColor: colors.gray[100] }]}
           onPress={() => onDateChange(goBack(periodType, currentDate))}
           activeOpacity={0.7}
         >
-          <ChevronLeft size={18} color={Colors.gray[700]} />
+          <ChevronLeft size={18} color={colors.gray[700]} />
         </TouchableOpacity>
 
-        <Text style={styles.periodLabel} numberOfLines={1}>
+        <Text style={[styles.periodLabel, { color: colors.gray[900] }]} numberOfLines={1}>
           {getLabel(periodType, currentDate)}
         </Text>
 
         <TouchableOpacity
-          style={[styles.navArrow, isAtCurrent && styles.navArrowDisabled]}
+          style={[styles.navArrow, { backgroundColor: colors.gray[100] }, isAtCurrent && styles.navArrowDisabled]}
           onPress={() => !isAtCurrent && onDateChange(goForward(periodType, currentDate))}
           disabled={isAtCurrent}
           activeOpacity={0.7}
         >
-          <ChevronRight size={18} color={isAtCurrent ? Colors.gray[300] : Colors.gray[700]} />
+          <ChevronRight size={18} color={isAtCurrent ? colors.gray[300] : colors.gray[700]} />
         </TouchableOpacity>
       </View>
 
@@ -144,11 +146,11 @@ export function PeriodSelector({ periodType, currentDate, onPeriodTypeChange, on
           return (
             <TouchableOpacity
               key={chip.label}
-              style={[styles.chip, isActive && styles.chipActive]}
+              style={[styles.chip, { backgroundColor: colors.gray[100] }, isActive && { backgroundColor: colors.primary[500] }]}
               onPress={() => onDateChange(chipDate)}
               activeOpacity={0.7}
             >
-              <Text style={[styles.chipText, isActive && styles.chipTextActive]}>
+              <Text style={[styles.chipText, { color: colors.gray[600] }, isActive && styles.chipTextActive]}>
                 {chip.label}
               </Text>
             </TouchableOpacity>
@@ -237,6 +239,6 @@ const styles = StyleSheet.create({
     color: Colors.gray[600],
   },
   chipTextActive: {
-    color: Colors.white,
+    color: '#FFFFFF',
   },
 });

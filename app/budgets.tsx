@@ -1,15 +1,17 @@
-
 import React, { useState, useCallback } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, Modal, KeyboardAvoidingView, Platform } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, Modal, KeyboardAvoidingView, Platform, Alert } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { Colors, Layout, Typography } from '../constants/Theme';
+import { useTheme } from '../context/ThemeContext';
 import { BudgetStatus, getBudgetStatus, getBudgets, setBudget, deleteBudget } from '../services/budgets';
 import { getCategories, CategoryNode } from '../services/database';
 import { BudgetCard } from '../components/BudgetCard';
 import { Plus, X, ChevronLeft, ChevronRight } from 'lucide-react-native';
 import { format, addMonths, subMonths } from 'date-fns';
+
 export default function BudgetsScreen() {
     const router = useRouter();
+    const { colors, typography, radius, isDark } = useTheme();
     const [budgets, setBudgets] = useState<BudgetStatus[]>([]);
     const [categories, setCategories] = useState<CategoryNode[]>([]);
     const [selectedMonth, setSelectedMonth] = useState(new Date());
@@ -20,14 +22,19 @@ export default function BudgetsScreen() {
     const [budgetAmount, setBudgetAmount] = useState('');
     const [isEditing, setIsEditing] = useState(false);
 
-    const loadData = async () => {
-        const [status, cats] = await Promise.all([
-            getBudgetStatus(selectedMonth),
-            getCategories()
-        ]);
-        setBudgets(status);
-        setCategories(cats);
-    };
+    const loadData = useCallback(async () => {
+        try {
+            const [status, cats] = await Promise.all([
+                getBudgetStatus(selectedMonth),
+                getCategories()
+            ]);
+            setBudgets(status);
+            setCategories(cats);
+        } catch (error) {
+            console.error('Failed to load budgets:', error);
+            Alert.alert('Error', 'Failed to load budgets');
+        }
+    }, [selectedMonth]);
 
     useFocusEffect(
         useCallback(() => {
@@ -40,13 +47,18 @@ export default function BudgetsScreen() {
         const amount = parseFloat(budgetAmount);
         if (isNaN(amount) || amount <= 0) return;
 
-        const monthStr = selectedMonth.toISOString().slice(0, 7);
-        await setBudget(selectedCategory, amount, monthStr);
-        setModalVisible(false);
-        setBudgetAmount('');
-        setSelectedCategory('');
-        setIsEditing(false);
-        loadData();
+        try {
+            const monthStr = format(selectedMonth, 'yyyy-MM');
+            await setBudget(selectedCategory, amount, monthStr);
+            setModalVisible(false);
+            setBudgetAmount('');
+            setSelectedCategory('');
+            setIsEditing(false);
+            await loadData();
+        } catch (error) {
+            console.error('Failed to save budget:', error);
+            Alert.alert('Error', 'Failed to save budget');
+        }
     };
 
     const handleEdit = (category: string, amount: number) => {
@@ -57,16 +69,21 @@ export default function BudgetsScreen() {
     };
 
     const handleDelete = async (category: string) => {
-        // Need to find the ID first, but for now we can just find it in the list if we stored IDs, 
-        // OR we can make deleteBudget take month + category. 
-        // Since deleteBudget takes ID, let's fetch the list first to find ID.
-        // Optimization: Pass ID in BudgetStatus
-        const monthStr = selectedMonth.toISOString().slice(0, 7);
-        const allBudgets = await getBudgets(monthStr);
-        const budget = allBudgets.find(b => b.category === category);
-        if (budget) {
-            await deleteBudget(budget.id);
-            loadData();
+        try {
+            // Need to find the ID first, but for now we can just find it in the list if we stored IDs, 
+            // OR we can make deleteBudget take month + category. 
+            // Since deleteBudget takes ID, let's fetch the list first to find ID.
+            // Optimization: Pass ID in BudgetStatus
+            const monthStr = format(selectedMonth, 'yyyy-MM');
+            const allBudgets = await getBudgets(monthStr);
+            const budget = allBudgets.find(b => b.category === category);
+            if (budget) {
+                await deleteBudget(budget.id);
+                await loadData();
+            }
+        } catch (error) {
+            console.error('Failed to delete budget:', error);
+            Alert.alert('Error', 'Failed to delete budget');
         }
     };
 
@@ -78,22 +95,22 @@ export default function BudgetsScreen() {
     };
 
     return (
-        <View style={styles.container}>
-            <View style={styles.header}>
+        <View style={[styles.container, { backgroundColor: colors.gray[50] }]}>
+            <View style={[styles.header, { backgroundColor: colors.white }]}>
                 <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
-                    <ChevronLeft size={24} color={Colors.gray[900]} />
+                    <ChevronLeft size={24} color={colors.gray[900]} />
                 </TouchableOpacity>
-                <Text style={styles.headerTitle}>Monthly Budgets</Text>
+                <Text style={[styles.headerTitle, { color: colors.gray[900], fontSize: typography.size.xl }]}>Monthly Budgets</Text>
                 <View style={{ width: 24 }} />
             </View>
 
-            <View style={styles.monthSelector}>
+            <View style={[styles.monthSelector, { backgroundColor: colors.white, borderBottomColor: colors.gray[100] }]}>
                 <TouchableOpacity onPress={() => setSelectedMonth(subMonths(selectedMonth, 1))}>
-                    <ChevronLeft size={20} color={Colors.gray[600]} />
+                    <ChevronLeft size={20} color={colors.gray[600]} />
                 </TouchableOpacity>
-                <Text style={styles.monthText}>{format(selectedMonth, 'MMMM yyyy')}</Text>
+                <Text style={[styles.monthText, { color: colors.gray[800], fontSize: typography.size.md }]}>{format(selectedMonth, 'MMMM yyyy')}</Text>
                 <TouchableOpacity onPress={() => setSelectedMonth(addMonths(selectedMonth, 1))}>
-                    <ChevronRight size={20} color={Colors.gray[600]} />
+                    <ChevronRight size={20} color={colors.gray[600]} />
                 </TouchableOpacity>
             </View>
 
@@ -109,53 +126,72 @@ export default function BudgetsScreen() {
                     ))
                 ) : (
                     <View style={styles.emptyContainer}>
-                        <Text style={styles.emptyText}>No budgets set for this month</Text>
-                        <Text style={styles.emptySub}>Tap + to start planning</Text>
+                        <Text style={[styles.emptyText, { color: colors.gray[600] }]}>No budgets set for this month</Text>
+                        <Text style={[styles.emptySub, { color: colors.gray[400] }]}>Tap + to start planning</Text>
                     </View>
                 )}
             </ScrollView>
 
-            <TouchableOpacity style={styles.fab} onPress={openAddModal}>
-                <Plus size={32} color="white" />
+            <TouchableOpacity style={[styles.fab, { backgroundColor: colors.primary[600] }]} onPress={openAddModal}>
+                <Plus size={32} color="#FFFFFF" />
             </TouchableOpacity>
 
             <Modal visible={modalVisible} transparent animationType="slide">
                 <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={styles.modalOverlay}>
-                    <View style={styles.modalContent}>
+                    <View style={[styles.modalContent, { backgroundColor: colors.white, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl }]}>
                         <View style={styles.modalHeader}>
-                            <Text style={styles.modalTitle}>{isEditing ? 'Edit Budget' : 'New Budget'}</Text>
+                            <Text style={[styles.modalTitle, { color: colors.gray[900], fontSize: typography.size.xl }]}>{isEditing ? 'Edit Budget' : 'New Budget'}</Text>
                             <TouchableOpacity onPress={() => setModalVisible(false)}>
-                                <X size={24} color={Colors.gray[500]} />
+                                <X size={24} color={colors.gray[500]} />
                             </TouchableOpacity>
                         </View>
 
-                        <Text style={styles.label}>Category</Text>
+                        <Text style={[styles.label, { color: colors.gray[700] }]}>Category</Text>
                         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.catScroll}>
                             {categories.map(cat => (
                                 <TouchableOpacity
                                     key={cat.id}
-                                    style={[styles.catChip, selectedCategory === cat.name && styles.catChipActive]}
+                                    style={[
+                                        styles.catChip,
+                                        { backgroundColor: colors.gray[100] },
+                                        selectedCategory === cat.name && {
+                                            backgroundColor: isDark ? `${colors.primary[500]}28` : colors.primary[100],
+                                            borderWidth: 1,
+                                            borderColor: colors.primary[500],
+                                        },
+                                    ]}
                                     onPress={() => !isEditing && setSelectedCategory(cat.name)} // Disable changing category in edit mode
                                     disabled={isEditing}
                                 >
-                                    <Text style={[styles.catText, selectedCategory === cat.name && styles.catTextActive]}>{cat.name}</Text>
+                                    <Text
+                                        style={[
+                                            styles.catText,
+                                            { color: colors.gray[700] },
+                                            selectedCategory === cat.name && {
+                                                color: isDark ? colors.primary[300] : colors.primary[700],
+                                                fontFamily: Typography.family.bold,
+                                            },
+                                        ]}
+                                    >
+                                        {cat.name}
+                                    </Text>
                                 </TouchableOpacity>
                             ))}
                         </ScrollView>
 
-                        <Text style={styles.label}>Monthly Limit</Text>
+                        <Text style={[styles.label, { color: colors.gray[700] }]}>Monthly Limit</Text>
                         <TextInput
-                            style={styles.input}
+                            style={[styles.input, { backgroundColor: colors.gray[50], color: colors.gray[900], borderRadius: radius.md }]}
                             value={budgetAmount}
                             onChangeText={setBudgetAmount}
                             keyboardType="numeric"
                             placeholder="0.00"
-                            placeholderTextColor={Colors.gray[400]}
+                            placeholderTextColor={colors.gray[400]}
                             autoFocus
                         />
 
-                        <TouchableOpacity style={styles.saveBtn} onPress={handleSave}>
-                            <Text style={styles.saveBtnText}>Save Budget</Text>
+                        <TouchableOpacity style={[styles.saveBtn, { backgroundColor: colors.primary[600], borderRadius: radius.lg }]} onPress={handleSave}>
+                            <Text style={[styles.saveBtnText, { color: '#FFFFFF' }]}>Save Budget</Text>
                         </TouchableOpacity>
                     </View>
                 </KeyboardAvoidingView>

@@ -2,7 +2,8 @@
 import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Dimensions } from 'react-native';
 import { Delete, Check } from 'lucide-react-native';
-import { Colors, Layout } from '../../constants/Theme';
+import { Layout } from '../../constants/Theme';
+import { useTheme } from '../../context/ThemeContext';
 
 interface KeypadProps {
     onPress: (val: string) => void;
@@ -25,6 +26,7 @@ export const Keypad: React.FC<KeypadProps> = ({
     submitColor,
     submitLabel = "Save Expense"
 }) => {
+    const { colors, isDark } = useTheme();
     const keys = [
         '7', '8', '9', '/',
         '4', '5', '6', '*',
@@ -49,18 +51,18 @@ export const Keypad: React.FC<KeypadProps> = ({
     };
 
     return (
-        <View style={styles.container}>
+        <View style={[styles.container, { backgroundColor: colors.white }]}>
             <View style={styles.grid}>
                 {keys.map((key) => {
                     const isOp = ['/', '*', '-', '+', 'C'].includes(key);
                     return (
                         <TouchableOpacity
                             key={key}
-                            style={[styles.key, isOp && styles.opKey]}
+                            style={[styles.key, isOp && { backgroundColor: isDark ? `${colors.primary[500]}22` : colors.primary[50] }]}
                             onPress={() => handlePress(key)}
                             activeOpacity={0.6}
                         >
-                            <Text style={[styles.keyText, isOp && styles.opKeyText]}>{key}</Text>
+                            <Text style={[styles.keyText, { color: colors.gray[900] }, isOp && [styles.opKeyText, { color: colors.primary[600] }]]}>{key}</Text>
                         </TouchableOpacity>
                     );
                 })}
@@ -68,11 +70,11 @@ export const Keypad: React.FC<KeypadProps> = ({
 
             <View style={styles.actionsRow}>
                 <TouchableOpacity
-                    style={[styles.actionKey, styles.circleActionKey, { backgroundColor: Colors.danger[50] }]}
+                    style={[styles.actionKey, styles.circleActionKey, { backgroundColor: isDark ? `${colors.danger[500]}22` : colors.danger[50] }]}
                     onPress={handleDelete}
                     onLongPress={onClear}
                 >
-                    <Delete size={24} color={Colors.danger[500]} />
+                    <Delete size={24} color={colors.danger[500]} />
                 </TouchableOpacity>
 
                 {onEvaluate && (
@@ -81,15 +83,15 @@ export const Keypad: React.FC<KeypadProps> = ({
                             styles.actionKey,
                             styles.circleActionKey,
                             { 
-                                borderColor: Colors.primary[600], 
+                                borderColor: colors.primary[600], 
                                 borderWidth: 1, 
-                                backgroundColor: Colors.white,
+                                backgroundColor: colors.white,
                                 marginLeft: 16
                             }
                         ]}
                         onPress={onEvaluate}
                     >
-                        <Text style={[styles.keyText, { color: Colors.primary[600] }]}>=</Text>
+                        <Text style={[styles.keyText, { color: colors.primary[600] }]}>=</Text>
                     </TouchableOpacity>
                 )}
 
@@ -97,14 +99,14 @@ export const Keypad: React.FC<KeypadProps> = ({
                     style={[
                         styles.actionKey,
                         styles.submitKey,
-                        { backgroundColor: submitColor || Colors.primary[600] },
-                        disabled && styles.disabledKey
+                        { backgroundColor: submitColor || colors.primary[600] },
+                        disabled && { backgroundColor: colors.gray[300], opacity: 0.7 }
                     ]}
                     onPress={handleSubmit}
                     disabled={disabled}
                 >
                     <Text style={styles.submitText}>{submitLabel}</Text>
-                    <Check size={20} color={Colors.white} />
+                    <Check size={20} color="#FFFFFF" />
                 </TouchableOpacity>
             </View>
         </View>
@@ -117,7 +119,6 @@ const keySize = (windowWidth - 48) / 4; // 4 cols, padding
 const styles = StyleSheet.create({
     container: {
         padding: Layout.spacing.md,
-        backgroundColor: Colors.white,
         borderTopLeftRadius: Layout.radius.xl,
         borderTopRightRadius: Layout.radius.xl,
         ...Layout.shadows.lg,
@@ -136,16 +137,11 @@ const styles = StyleSheet.create({
         borderRadius: Layout.radius.full,
         marginBottom: 12,
     },
-    opKey: {
-        backgroundColor: Colors.primary[50],
-    },
     keyText: {
         fontSize: 24,
         fontWeight: '600',
-        color: Colors.gray[900],
     },
     opKeyText: {
-        color: Colors.primary[600],
         fontSize: 26,
         fontWeight: '700',
     },
@@ -166,18 +162,13 @@ const styles = StyleSheet.create({
     submitKey: {
         flex: 1,
         marginLeft: 16,
-        backgroundColor: Colors.primary[600],
         flexDirection: 'row',
         ...Layout.shadows.md,
     },
     submitText: {
-        color: Colors.white,
+        color: '#FFFFFF',
         fontWeight: '700',
         fontSize: 18,
         marginRight: 8,
     },
-    disabledKey: {
-        backgroundColor: Colors.gray[300],
-        opacity: 0.7,
-    }
 });

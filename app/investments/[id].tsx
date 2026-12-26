@@ -62,10 +62,14 @@ export default function InvestmentDetailScreen() {
   const [resolveNavInput, setResolveNavInput] = useState('');
   const [deleteTargetTx, setDeleteTargetTx] = useState<InvestmentTransactionRow | null>(null);
   const [archiveConfirm, setArchiveConfirm] = useState(false);
+  const [processing, setProcessing] = useState(false);
   const [snackMsg, setSnackMsg] = useState<string | null>(null);
 
   const loadDetail = useCallback(async () => {
-    if (!holdingId) return;
+    if (!holdingId || isNaN(holdingId)) {
+      setLoading(false);
+      return;
+    }
     try {
       const res = await getHoldingDetail(holdingId);
       setHolding(res.holding);
@@ -74,6 +78,9 @@ export default function InvestmentDetailScreen() {
       if (res.holding) {
         setManualPrice(String(res.holding.current_price || ''));
       }
+    } catch (e: any) {
+      console.error('Failed to load investment detail:', e);
+      Alert.alert('Error', e?.message || 'Failed to load holding details.');
     } finally {
       setLoading(false);
     }
@@ -87,54 +94,94 @@ export default function InvestmentDetailScreen() {
 
   const openResolvePending = async (tx: InvestmentTransactionRow) => {
     let defaultNav = holding?.current_price ? String(holding.current_price) : '';
-    if (holding?.symbol_or_code) {
-      const cached = await getCachedNavByCode(holding.symbol_or_code);
-      if (cached && cached.nav > 0) defaultNav = String(cached.nav);
+    try {
+      if (holding?.symbol_or_code) {
+        const cached = await getCachedNavByCode(holding.symbol_or_code);
+        if (cached && cached.nav > 0) defaultNav = String(cached.nav);
+      }
+    } catch (e) {
+      console.error('Failed to look up cached NAV:', e);
     }
     setResolveNavInput(defaultNav);
     setResolvingTx(tx);
   };
 
   const confirmResolvePending = async () => {
-    if (!resolvingTx) return;
+    if (!resolvingTx || processing) return;
     const nav = parseFloat(resolveNavInput);
-    if (!nav || nav <= 0) {
+    if (!Number.isFinite(nav) || nav <= 0) {
       Alert.alert('Invalid NAV', 'Enter a positive NAV or unit price.');
       return;
     }
-    await resolvePendingUnits(resolvingTx.id, nav);
-    await refreshData();
-    setResolvingTx(null);
-    setSnackMsg('Pending units settled');
-    await loadDetail();
+    try {
+      setProcessing(true);
+      await resolvePendingUnits(resolvingTx.id, nav);
+      await refreshData();
+      setResolvingTx(null);
+      setSnackMsg('Pending units settled');
+      await loadDetail();
+    } catch (e: any) {
+      console.error('Failed to resolve pending units:', e);
+      Alert.alert('Error', e?.message || 'Failed to settle pending units.');
+    } finally {
+      setProcessing(false);
+    }
   };
 
   const handleSaveManualPrice = async () => {
+    if (!holding || processing) return;
     const val = parseFloat(manualPrice);
-    if (isNaN(val) || val < 0 || !holding) return;
-    await updateManualCurrentPrice(holding.id, val);
-    await refreshData();
-    setPriceModal(false);
-    setSnackMsg('Price updated');
-    await loadDetail();
+    if (!Number.isFinite(val) || val < 0) {
+      Alert.alert('Invalid Price', 'Please enter a valid non-negative price or NAV.');
+      return;
+    }
+    try {
+      setProcessing(true);
+      await updateManualCurrentPrice(holding.id, val);
+      await refreshData();
+      setPriceModal(false);
+      setSnackMsg('Price updated');
+      await loadDetail();
+    } catch (e: any) {
+      console.error('Failed to update manual price:', e);
+      Alert.alert('Error', e?.message || 'Failed to update price.');
+    } finally {
+      setProcessing(false);
+    }
   };
 
   const handleConfirmDeleteTx = async () => {
-    if (!deleteTargetTx) return;
+    if (!deleteTargetTx || processing) return;
     const target = deleteTargetTx;
     setDeleteTargetTx(null);
-    await deleteInvestmentTransaction(target.id);
-    await refreshData();
-    setSnackMsg('Transaction deleted & balance reversed');
-    await loadDetail();
+    try {
+      setProcessing(true);
+      await deleteInvestmentTransaction(target.id);
+      await refreshData();
+      setSnackMsg('Transaction deleted & balance reversed');
+      await loadDetail();
+    } catch (e: any) {
+      console.error('Failed to delete investment transaction:', e);
+      Alert.alert('Error', e?.message || 'Failed to delete transaction.');
+    } finally {
+      setProcessing(false);
+    }
   };
 
   const handleConfirmArchive = async () => {
-    if (!holding) return;
+    if (!holding || processing) return;
     setArchiveConfirm(false);
-    await archiveHolding(holding.id, true);
-    await refreshData();
-    router.back();
+    try {
+      setProcessing(true);
+      await archiveHolding(holding.id, true);
+      await refreshData();
+      router.back();
+    } catch (e: any) {
+      console.error('Failed to archive holding:', e);
+      Alert.alert('Error', e?.message || 'Failed to archive holding.');
+    } finally {
+      setProcessing(false);
+    }
   };
 
   const pendingList = txs.filter((t) => t.status === 'units_pending');
@@ -455,9 +502,10 @@ export default function InvestmentDetailScreen() {
             />
             <Pressable
               onPress={handleSaveManualPrice}
-              style={({ pressed }) => [styles.modalBtn, { backgroundColor: colors.primary[600], borderRadius: radius.md }, pressed && styles.pressed]}
+              disabled={processing}
+              style={({ pressed }) => [styles.modalBtn, { backgroundColor: colors.primary[600], borderRadius: radius.md, opacity: processing ? 0.6 : 1 }, pressed && styles.pressed]}
             >
-              <Text style={styles.modalBtnText}>Save Valuation</Text>
+              <Text style={styles.modalBtnText}>{processing ? 'Saving...' : 'Save Valuation'}</Text>
             </Pressable>
           </Pressable>
         </Pressable>
@@ -481,9 +529,10 @@ export default function InvestmentDetailScreen() {
             />
             <Pressable
               onPress={confirmResolvePending}
-              style={({ pressed }) => [styles.modalBtn, { backgroundColor: colors.success[600], borderRadius: radius.md }, pressed && styles.pressed]}
+              disabled={processing}
+              style={({ pressed }) => [styles.modalBtn, { backgroundColor: colors.success[600], borderRadius: radius.md, opacity: processing ? 0.6 : 1 }, pressed && styles.pressed]}
             >
-              <Text style={styles.modalBtnText}>Calculate & Settle Units</Text>
+              <Text style={styles.modalBtnText}>{processing ? 'Settling...' : 'Calculate & Settle Units'}</Text>
             </Pressable>
           </Pressable>
         </Pressable>

@@ -10,6 +10,7 @@ import { Calendar as CalendarIcon, Wallet as WalletIcon, Tag as TagIcon, X, Brie
 import { format } from 'date-fns';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { Colors, Layout, Typography } from '../constants/Theme';
+import { useTheme } from '../context/ThemeContext';
 import { commonStyles } from '../theme/commonStyles';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PressableScale } from '../components/ui/PressableScale';
@@ -32,6 +33,7 @@ import { AllocationWizardSheet } from '../components/salary/AllocationWizardShee
 
 export default function AddIncomeScreen() {
     const router = useRouter();
+    const { colors } = useTheme();
     const insets = useSafeAreaInsets();
     const { accounts, refreshData, soundEnabled } = useApp();
 
@@ -157,33 +159,42 @@ export default function AddIncomeScreen() {
     const isSubmittingRef = React.useRef(false);
 
     const handleSave = async () => {
-        let finalAmount = evaluateExpression(display);
-        const newErrors: Record<string, string> = {};
-
-        if (finalAmount <= 0) {
-            newErrors.amount = 'Please enter a valid amount';
-        }
-        if (!selectedAccount) {
-            newErrors.account = 'Please select an account';
-        }
-
-        if (Object.keys(newErrors).length > 0) {
-            setErrors(newErrors);
-            return;
-        }
-        setErrors({});
-
         if (isSubmittingRef.current) return;
+        isSubmittingRef.current = true;
 
-        const duplicate = await checkDuplicate(finalAmount, category, date.toISOString(), 'income');
-        if (duplicate) {
-            setDuplicateTransaction(duplicate);
-            setShowDuplicateWarning(true);
-            pendingSaveDataRef.current = finalAmount;
-            return;
+        try {
+            const finalAmount = evaluateExpression(display);
+            const newErrors: Record<string, string> = {};
+
+            if (finalAmount <= 0) {
+                newErrors.amount = 'Please enter a valid amount';
+            }
+            if (!selectedAccount) {
+                newErrors.account = 'Please select an account';
+            }
+
+            if (Object.keys(newErrors).length > 0) {
+                setErrors(newErrors);
+                isSubmittingRef.current = false;
+                return;
+            }
+            setErrors({});
+
+            const duplicate = await checkDuplicate(finalAmount, category, date.toISOString(), 'income');
+            if (duplicate) {
+                setDuplicateTransaction(duplicate);
+                setShowDuplicateWarning(true);
+                pendingSaveDataRef.current = finalAmount;
+                isSubmittingRef.current = false;
+                return;
+            }
+
+            await executeSave(finalAmount);
+        } catch (error) {
+            console.error('Error in handleSave:', error);
+            isSubmittingRef.current = false;
+            Alert.alert('Error', 'Failed to validate income.');
         }
-
-        await executeSave(finalAmount);
     };
 
     const executeSave = async (finalAmount: number) => {
@@ -239,6 +250,9 @@ export default function AddIncomeScreen() {
             // Sound Feedback
             playIncomeSound(soundEnabled);
 
+            setDisplay('0');
+            setDescription('');
+            setIncomeSubcategory(undefined);
             setShowSuccess(true);
         } catch (_e) {
             Alert.alert('Error', 'Failed to save income.');
@@ -268,8 +282,8 @@ export default function AddIncomeScreen() {
 
     if (initializing) {
         return (
-            <View style={[commonStyles.screenContainer, { paddingTop: insets.top, justifyContent: 'center', alignItems: 'center' }]}>
-                <ActivityIndicator size="large" color={Colors.primary[500]} />
+            <View style={[commonStyles.screenContainer, { backgroundColor: colors.gray[50], paddingTop: insets.top, justifyContent: 'center', alignItems: 'center' }]}>
+                <ActivityIndicator size="large" color={colors.primary[500]} />
             </View>
         );
     }
@@ -322,6 +336,7 @@ export default function AddIncomeScreen() {
                     pendingSaveDataRef.current = null;
                 }}
                 onDuplicateSaveAnyway={() => {
+                    if (isSubmittingRef.current) return;
                     setShowDuplicateWarning(false);
                     if (pendingSaveDataRef.current !== null) {
                         executeSave(pendingSaveDataRef.current);

@@ -4,7 +4,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getDatabase, initDatabase } from '../database';
 import { addMonths, parseDate } from '../../utils/dateUtils';
 import { getCachedNavByCode } from './amfiNavService';
-import { recordBuyOrSip } from './investmentEngine';
+import { recordInvestmentBuyWithinTx, saveValuationSnapshot } from './investmentEngine';
 
 export interface SipPlan {
   id: number;
@@ -125,30 +125,29 @@ export async function deleteSipPlan(sipId: number): Promise<void> {
 }
 
 /**
- * Applies annual step-up if crossing anniversary year boundary.
+ * Computes annual step-up if crossing anniversary year boundary without committing yet.
  */
-async function maybeApplyStepUp(sip: SipPlan): Promise<number> {
-  if (!sip.step_up_percent || sip.step_up_percent <= 0) return sip.amount;
+function computeSteppedUpAmount(sip: SipPlan): { amount: number; steppedUpYear: number | null } {
+  if (!sip.step_up_percent || sip.step_up_percent <= 0) {
+    return { amount: sip.amount, steppedUpYear: sip.last_step_up_year };
+  }
   const start = parseDate(sip.start_date);
   const due = parseDate(sip.next_due_date);
-  if (!start || !due) return sip.amount;
+  if (!start || !due) {
+    return { amount: sip.amount, steppedUpYear: sip.last_step_up_year };
+  }
 
   const currentYear = due.getFullYear();
   const lastAppliedYear = sip.last_step_up_year ?? start.getFullYear();
   if (currentYear > lastAppliedYear && due.getMonth() >= start.getMonth()) {
     const stepped = Math.round(sip.amount * (1 + sip.step_up_percent / 100));
-    const db = getDatabase();
-    await db.runAsync(
-      'UPDATE sip_plans SET amount = ?, last_step_up_year = ?, updated_at = ? WHERE id = ?',
-      [stepped, currentYear, Date.now(), sip.id]
-    );
-    return stepped;
+    return { amount: stepped, steppedUpYear: currentYear };
   }
-  return sip.amount;
+  return { amount: sip.amount, steppedUpYear: sip.last_step_up_year };
 }
 
 /**
- * Headless-safe offline SIP approval (logs amount & deducts account cleanly with status='units_pending' unless NAV cached).
+ * Headless-safe offline SIP approval (logs amount & deducts account atomically in one transaction).
  */
 export async function executeSipInstallment(
   sipId: number,
@@ -156,57 +155,97 @@ export async function executeSipInstallment(
 ): Promise<{ txId: number; status: 'settled' | 'units_pending'; amount: number }> {
   await initDatabase();
   const db = getDatabase();
-  const sip = await db.getFirstAsync<SipPlan>(
+
+  const initialSip = await db.getFirstAsync<SipPlan>(
     `SELECT sp.*, i.symbol_or_code, i.name as investment_name
      FROM sip_plans sp
      JOIN investments i ON sp.investment_id = i.id
      WHERE sp.id = ?`,
     [sipId]
   );
-  if (!sip) throw new Error('SIP plan not found');
+  if (!initialSip) throw new Error('SIP plan not found');
 
-  const dueAmount = await maybeApplyStepUp(sip);
-  let pricePerUnit = 0;
-  let units: number | undefined;
-  let forcePending = options.forcePending ?? false;
-
-  if (!forcePending && options.useCachedNavIfAvailable && sip.symbol_or_code) {
-    const cached = await getCachedNavByCode(sip.symbol_or_code);
+  let cachedNav: number | null = null;
+  if (!options.forcePending && options.useCachedNavIfAvailable && initialSip.symbol_or_code) {
+    const cached = await getCachedNavByCode(initialSip.symbol_or_code);
     if (cached && cached.nav > 0) {
-      pricePerUnit = cached.nav;
-      units = Math.round((dueAmount / cached.nav) * 10000) / 10000;
+      cachedNav = cached.nav;
+    }
+  }
+
+  let txId = 0;
+  let finalStatus: 'settled' | 'units_pending' = 'units_pending';
+  let dueAmount = initialSip.amount;
+  let processedDueDate = initialSip.next_due_date;
+
+  await db.withTransactionAsync(async () => {
+    const sip = await db.getFirstAsync<SipPlan>(
+      `SELECT sp.*, i.symbol_or_code, i.name as investment_name
+       FROM sip_plans sp
+       JOIN investments i ON sp.investment_id = i.id
+       WHERE sp.id = ?`,
+      [sipId]
+    );
+    if (!sip) throw new Error('SIP plan not found');
+
+    processedDueDate = sip.next_due_date;
+    const stepUp = computeSteppedUpAmount(sip);
+    dueAmount = stepUp.amount;
+
+    let pricePerUnit = 0;
+    let units = 0;
+    let forcePending = options.forcePending ?? false;
+
+    if (!forcePending && options.useCachedNavIfAvailable && cachedNav && cachedNav > 0) {
+      pricePerUnit = cachedNav;
+      units = Math.round((dueAmount / cachedNav) * 10000) / 10000;
+      forcePending = false;
     } else {
       forcePending = true;
     }
-  } else if (!options.useCachedNavIfAvailable) {
-    forcePending = true;
-  }
 
-  const txId = await recordBuyOrSip({
-    investmentId: sip.investment_id,
-    amount: dueAmount,
-    units: forcePending ? 0 : units,
-    pricePerUnit,
-    date: sip.next_due_date,
-    sourceAccountId: sip.account_id,
-    type: 'sip',
-    status: forcePending ? 'units_pending' : 'settled',
-    notes: `Scheduled SIP`,
+    finalStatus = forcePending ? 'units_pending' : 'settled';
+
+    txId = await recordInvestmentBuyWithinTx(db, {
+      investmentId: sip.investment_id,
+      amount: dueAmount,
+      units: forcePending ? 0 : units,
+      pricePerUnit,
+      date: sip.next_due_date,
+      sourceAccountId: sip.account_id,
+      type: 'sip',
+      status: finalStatus,
+      notes: 'Scheduled SIP',
+    });
+
+    const nextDue = advanceSipDueDate(sip.next_due_date, sip.frequency, sip.day_of_month);
+    const shouldDeactivate = sip.end_date && nextDue > sip.end_date ? 0 : 1;
+
+    await db.runAsync(
+      `UPDATE sip_plans
+       SET amount = ?, last_step_up_year = ?, last_run_date = ?, next_due_date = ?, is_active = ?, updated_at = ?
+       WHERE id = ?`,
+      [
+        dueAmount,
+        stepUp.steppedUpYear,
+        sip.next_due_date,
+        nextDue,
+        shouldDeactivate,
+        Date.now(),
+        sip.id,
+      ]
+    );
   });
 
-  const nextDue = advanceSipDueDate(sip.next_due_date, sip.frequency, sip.day_of_month);
-  const shouldDeactivate = sip.end_date && nextDue > sip.end_date ? 0 : 1;
-
-  await db.runAsync(
-    `UPDATE sip_plans SET last_run_date = ?, next_due_date = ?, is_active = ?, updated_at = ? WHERE id = ?`,
-    [sip.next_due_date, nextDue, shouldDeactivate, Date.now(), sip.id]
-  );
+  await saveValuationSnapshot();
 
   try {
-    await Notifications.cancelScheduledNotificationAsync(`sip_due_${sip.id}_${sip.next_due_date.replace(/-/g, '')}`);
+    await Notifications.cancelScheduledNotificationAsync(
+      `sip_due_${sipId}_${processedDueDate.replace(/-/g, '')}`
+    );
   } catch {}
 
-  return { txId, status: forcePending ? 'units_pending' : 'settled', amount: dueAmount };
+  return { txId, status: finalStatus, amount: dueAmount };
 }
 
 /**
@@ -229,11 +268,21 @@ export async function skipSipCycle(sipId: number): Promise<void> {
   } catch {}
 }
 
+let _sipCheckPromise: Promise<void> | null = null;
+
 /**
  * Evaluates due SIPs on launch, foreground, or BackgroundFetch.
  * Processes 'auto_nav'/'auto_pending' automatically and notifies 'confirm' plans deterministically.
  */
 export async function checkDueSips(): Promise<void> {
+  if (_sipCheckPromise) return _sipCheckPromise;
+  _sipCheckPromise = runCheckDueSips().finally(() => {
+    _sipCheckPromise = null;
+  });
+  return _sipCheckPromise;
+}
+
+async function runCheckDueSips(): Promise<void> {
   try {
     const sipToggle = await AsyncStorage.getItem('notif_sip_reminders');
     const remindersEnabled = sipToggle !== 'false';

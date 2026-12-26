@@ -265,6 +265,10 @@ export default function ManageIncomeSourcesScreen() {
         keyExtractor={item => item.id.toString()}
         renderItem={renderItem}
         contentContainerStyle={styles.listContent}
+        initialNumToRender={10}
+        maxToRenderPerBatch={10}
+        windowSize={5}
+        removeClippedSubviews={true}
         ListEmptyComponent={
           <Text style={[styles.emptyText, { color: colors.gray[500] }]}>No income sources found.</Text>
         }

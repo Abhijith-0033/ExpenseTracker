@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Colors, Typography } from '../constants/Theme';
-import { ArrowLeft, AlertTriangle, CalendarClock, TrendingUp, TrendingDown, RefreshCw } from 'lucide-react-native';
+import { useTheme } from '../context/ThemeContext';
+import { ArrowLeft, AlertTriangle, CalendarClock, TrendingUp, TrendingDown } from 'lucide-react-native';
 import { router } from 'expo-router';
 import { Card } from '../components/ui/Card';
 import { CashFlowDay, generateCashFlowForecast } from '../services/cashFlow';
@@ -10,8 +11,10 @@ import { formatCurrency } from '../utils/currency';
 import { format, parseISO } from 'date-fns';
 import { LineChart } from 'react-native-gifted-charts';
 export default function CashFlowScreen() {
+    const { colors, radius, isDark } = useTheme();
     const [forecast, setForecast] = useState<CashFlowDay[]>([]);
     const [loading, setLoading] = useState(true);
+    const [error, setError] = useState<string | null>(null);
     const [selectedDay, setSelectedDay] = useState<CashFlowDay | null>(null);
 
     useEffect(() => {
@@ -20,10 +23,19 @@ export default function CashFlowScreen() {
 
     const loadData = async () => {
         setLoading(true);
-        const data = await generateCashFlowForecast(30);
-        setForecast(data);
-        if (data.length > 0) setSelectedDay(data[0]);
-        setLoading(false);
+        setError(null);
+        try {
+            const data = await generateCashFlowForecast(30);
+            setForecast(data);
+            setSelectedDay(data.length > 0 ? data[0] : null);
+        } catch (e: any) {
+            console.error('Failed to load cash flow forecast:', e);
+            const msg = e?.message || 'Failed to load cash flow forecast.';
+            setError(msg);
+            Alert.alert('Error', msg);
+        } finally {
+            setLoading(false);
+        }
     };
 
     const totalIncome = forecast.reduce((sum, d) => sum + d.predictedIncome, 0);
@@ -42,19 +54,26 @@ export default function CashFlowScreen() {
                         <TouchableOpacity 
                             key={i} 
                             style={[
-                                styles.dayCell, 
-                                isSelected && styles.selectedDayCell,
-                                day.isNegative && styles.negativeDayCell
+                                styles.dayCell,
+                                { backgroundColor: colors.white, borderColor: colors.gray[200], borderRadius: radius.md },
+                                day.isNegative && {
+                                    backgroundColor: isDark ? `${colors.danger[500]}1A` : '#FEF2F2',
+                                    borderColor: isDark ? `${colors.danger[500]}55` : Colors.danger[300],
+                                },
+                                isSelected && {
+                                    backgroundColor: colors.primary[600],
+                                    borderColor: colors.primary[600],
+                                },
                             ]}
                             onPress={() => setSelectedDay(day)}
                         >
-                            <Text style={[styles.dayName, isSelected && styles.selectedText]}>{format(dateObj, 'E')}</Text>
-                            <Text style={[styles.dayNum, isSelected && styles.selectedText, day.isNegative && styles.negativeText]}>{format(dateObj, 'd')}</Text>
+                            <Text style={[styles.dayName, { color: colors.gray[500] }, isSelected && styles.selectedText]}>{format(dateObj, 'E')}</Text>
+                            <Text style={[styles.dayNum, { color: colors.gray[900] }, day.isNegative && { color: isDark ? colors.danger[400] : Colors.danger[700] }, isSelected && styles.selectedText]}>{format(dateObj, 'd')}</Text>
                             
                             {hasEvents && (
                                 <View style={styles.dotContainer}>
-                                    {day.predictedIncome > 0 && <View style={[styles.dot, {backgroundColor: Colors.success[500]}]} />}
-                                    {day.predictedExpense > 0 && <View style={[styles.dot, {backgroundColor: Colors.danger[500]}]} />}
+                                    {day.predictedIncome > 0 && <View style={[styles.dot, {backgroundColor: colors.success[500]}]} />}
+                                    {day.predictedExpense > 0 && <View style={[styles.dot, {backgroundColor: colors.danger[500]}]} />}
                                 </View>
                             )}
                         </TouchableOpacity>
@@ -66,28 +85,39 @@ export default function CashFlowScreen() {
 
     if (loading) {
         return (
-            <SafeAreaView style={[styles.container, {justifyContent: 'center', alignItems: 'center'}]}>
-                <ActivityIndicator size="large" color={Colors.primary[500]} />
+            <SafeAreaView style={[styles.container, { backgroundColor: colors.gray[50], justifyContent: 'center', alignItems: 'center'}]}>
+                <ActivityIndicator size="large" color={colors.primary[500]} />
             </SafeAreaView>
         );
     }
 
     return (
-        <SafeAreaView style={styles.container} edges={['top']}>
+        <SafeAreaView style={[styles.container, { backgroundColor: colors.gray[50] }]} edges={['top']}>
             <View style={styles.header}>
                 <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
-                    <ArrowLeft size={24} color={Colors.gray[800]} />
+                    <ArrowLeft size={24} color={colors.gray[800]} />
                 </TouchableOpacity>
-                <Text style={styles.headerTitle}>30-Day Cash Flow</Text>
+                <Text style={[styles.headerTitle, { color: colors.gray[900] }]}>30-Day Cash Flow</Text>
             </View>
 
             <ScrollView contentContainerStyle={styles.content}>
+                {error && forecast.length === 0 ? (
+                    <Card style={styles.errorCard}>
+                        <AlertTriangle size={24} color={colors.danger[600]} style={{ marginBottom: 8 }} />
+                        <Text style={[styles.errorTitle, { color: colors.gray[900] }]}>Unable to load forecast</Text>
+                        <Text style={[styles.errorSub, { color: colors.gray[500] }]}>{error}</Text>
+                        <TouchableOpacity style={[styles.retryBtn, { backgroundColor: colors.primary[600] }]} onPress={loadData}>
+                            <Text style={styles.retryBtnText}>Retry</Text>
+                        </TouchableOpacity>
+                    </Card>
+                ) : (
+                <>
                 {negativeDays > 0 && (
-                    <View style={styles.warningBanner}>
-                        <AlertTriangle size={20} color={Colors.danger[600]} style={{marginRight: 8}} />
+                    <View style={[styles.warningBanner, { backgroundColor: isDark ? `${colors.danger[500]}1A` : '#FEF2F2', borderColor: isDark ? `${colors.danger[500]}44` : Colors.danger[200] }]}>
+                        <AlertTriangle size={20} color={isDark ? colors.danger[400] : Colors.danger[600]} style={{marginRight: 8}} />
                         <View style={{flex: 1}}>
-                            <Text style={styles.warningTitle}>Low Balance Warning</Text>
-                            <Text style={styles.warningText}>Your balance may go negative on {negativeDays} upcoming days.</Text>
+                            <Text style={[styles.warningTitle, { color: isDark ? colors.danger[400] : Colors.danger[800] }]}>Low Balance Warning</Text>
+                            <Text style={[styles.warningText, { color: isDark ? colors.gray[300] : Colors.danger[700] }]}>Your balance may go negative on {negativeDays} upcoming days.</Text>
                         </View>
                     </View>
                 )}
@@ -95,22 +125,22 @@ export default function CashFlowScreen() {
                 <View style={styles.summaryRow}>
                     <Card style={styles.summaryCard}>
                         <View style={{flexDirection: 'row', alignItems: 'center', marginBottom: 4}}>
-                            <TrendingUp size={16} color={Colors.success[600]} style={{marginRight: 4}} />
-                            <Text style={styles.summaryLabel}>Expected In</Text>
+                            <TrendingUp size={16} color={isDark ? colors.success[400] : Colors.success[600]} style={{marginRight: 4}} />
+                            <Text style={[styles.summaryLabel, { color: colors.gray[500] }]}>Expected In</Text>
                         </View>
-                        <Text style={[styles.summaryVal, {color: Colors.success[700]}]}>{formatCurrency(totalIncome)}</Text>
+                        <Text style={[styles.summaryVal, {color: isDark ? colors.success[400] : Colors.success[700]}]}>{formatCurrency(totalIncome)}</Text>
                     </Card>
                     <View style={{width: 12}} />
                     <Card style={styles.summaryCard}>
                         <View style={{flexDirection: 'row', alignItems: 'center', marginBottom: 4}}>
-                            <TrendingDown size={16} color={Colors.danger[600]} style={{marginRight: 4}} />
-                            <Text style={styles.summaryLabel}>Expected Out</Text>
+                            <TrendingDown size={16} color={isDark ? colors.danger[400] : Colors.danger[600]} style={{marginRight: 4}} />
+                            <Text style={[styles.summaryLabel, { color: colors.gray[500] }]}>Expected Out</Text>
                         </View>
-                        <Text style={[styles.summaryVal, {color: Colors.danger[700]}]}>{formatCurrency(totalExpense)}</Text>
+                        <Text style={[styles.summaryVal, {color: isDark ? colors.danger[400] : Colors.danger[700]}]}>{formatCurrency(totalExpense)}</Text>
                     </Card>
                 </View>
 
-                <Text style={styles.sectionTitle}>Balance Trend</Text>
+                <Text style={[styles.sectionTitle, { color: colors.gray[900] }]}>Balance Trend</Text>
                 {forecast.length > 0 && (
                     <Card style={{ padding: 16, marginBottom: 24, paddingRight: 0 }}>
                         <LineChart
@@ -118,58 +148,60 @@ export default function CashFlowScreen() {
                                 value: d.runningBalance,
                                 label: format(parseISO(d.date), 'dd')
                             }))}
-                            color={negativeDays > 0 ? Colors.danger[500] : Colors.success[500]}
+                            color={negativeDays > 0 ? colors.danger[500] : colors.success[500]}
                             thickness={3}
                             hideDataPoints
                             spacing={20}
                             height={120}
                             adjustToWidth
-                            yAxisTextStyle={{ color: Colors.gray[500], fontSize: 10 }}
-                            xAxisLabelTextStyle={{ color: Colors.gray[400], fontSize: 10 }}
+                            yAxisTextStyle={{ color: colors.gray[500], fontSize: 10 }}
+                            xAxisLabelTextStyle={{ color: colors.gray[400], fontSize: 10 }}
                             noOfSections={3}
-                            yAxisColor={Colors.gray[200]}
-                            xAxisColor={Colors.gray[200]}
+                            yAxisColor={colors.gray[200]}
+                            xAxisColor={colors.gray[200]}
                             isAnimated
                         />
                     </Card>
                 )}
 
-                <Text style={styles.sectionTitle}>Forecast Calendar</Text>
+                <Text style={[styles.sectionTitle, { color: colors.gray[900] }]}>Forecast Calendar</Text>
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{paddingRight: 16}}>
                     {renderCalendarGrid()}
                 </ScrollView>
 
                 {selectedDay && (
                     <View style={styles.detailsSection}>
-                        <View style={styles.detailsHeader}>
-                            <Text style={styles.detailsTitle}>{format(parseISO(selectedDay.date), 'EEEE, MMMM d')}</Text>
-                            <View style={[styles.balanceBadge, selectedDay.isNegative && {backgroundColor: Colors.danger[50]}]}>
-                                <Text style={[styles.balanceLabel, selectedDay.isNegative && {color: Colors.danger[700]}]}>End Balance</Text>
-                                <Text style={[styles.balanceVal, selectedDay.isNegative && {color: Colors.danger[700]}]}>{formatCurrency(selectedDay.runningBalance)}</Text>
+                        <View style={[styles.detailsHeader, { borderBottomColor: colors.gray[200] }]}>
+                            <Text style={[styles.detailsTitle, { color: colors.gray[900] }]}>{format(parseISO(selectedDay.date), 'EEEE, MMMM d')}</Text>
+                            <View style={[styles.balanceBadge, { backgroundColor: selectedDay.isNegative ? (isDark ? `${colors.danger[500]}22` : Colors.danger[50]) : colors.gray[100] }]}>
+                                <Text style={[styles.balanceLabel, { color: selectedDay.isNegative ? (isDark ? colors.danger[400] : Colors.danger[700]) : colors.gray[500] }]}>End Balance</Text>
+                                <Text style={[styles.balanceVal, { color: selectedDay.isNegative ? (isDark ? colors.danger[400] : Colors.danger[700]) : colors.gray[900] }]}>{formatCurrency(selectedDay.runningBalance)}</Text>
                             </View>
                         </View>
 
                         {selectedDay.events.length === 0 ? (
-                            <Text style={styles.emptyEvents}>No expected transactions for this day.</Text>
+                            <Text style={[styles.emptyEvents, { color: colors.gray[500] }]}>No expected transactions for this day.</Text>
                         ) : (
                             selectedDay.events.map((event, i) => (
                                 <Card key={i} style={styles.eventCard}>
-                                    <View style={[styles.eventIcon, {backgroundColor: event.type === 'income' ? Colors.success[50] : Colors.danger[50]}]}>
-                                        {event.source === 'scheduled' ? <CalendarClock size={20} color={Colors.danger[600]} /> :
-                                         event.type === 'income' ? <TrendingUp size={20} color={Colors.success[600]} /> :
-                                         <TrendingDown size={20} color={Colors.danger[600]} />}
+                                    <View style={[styles.eventIcon, {backgroundColor: event.type === 'income' ? (isDark ? `${colors.success[500]}22` : Colors.success[50]) : (isDark ? `${colors.danger[500]}22` : Colors.danger[50])}]}>
+                                        {event.source === 'scheduled' ? <CalendarClock size={20} color={colors.danger[600]} /> :
+                                         event.type === 'income' ? <TrendingUp size={20} color={colors.success[600]} /> :
+                                         <TrendingDown size={20} color={colors.danger[600]} />}
                                     </View>
                                     <View style={styles.eventInfo}>
-                                        <Text style={styles.eventName}>{event.description}</Text>
-                                        <Text style={styles.eventSource}>{event.source === 'predicted' ? 'Predicted from history' : event.source === 'scheduled' ? 'Scheduled bill' : 'Recurring bill'}</Text>
+                                        <Text style={[styles.eventName, { color: colors.gray[900] }]}>{event.description}</Text>
+                                        <Text style={[styles.eventSource, { color: colors.gray[500] }]}>{event.source === 'predicted' ? 'Predicted from history' : event.source === 'scheduled' ? 'Scheduled bill' : 'Recurring bill'}</Text>
                                     </View>
-                                    <Text style={[styles.eventAmount, {color: event.type === 'income' ? Colors.success[600] : Colors.gray[900]}]}>
+                                    <Text style={[styles.eventAmount, {color: event.type === 'income' ? (isDark ? colors.success[400] : Colors.success[600]) : colors.gray[900]}]}>
                                         {event.type === 'income' ? '+' : '-'}{formatCurrency(event.amount)}
                                     </Text>
                                 </Card>
                             ))
                         )}
                     </View>
+                )}
+                </>
                 )}
             </ScrollView>
         </SafeAreaView>
@@ -212,5 +244,10 @@ const styles = StyleSheet.create({
     eventInfo: { flex: 1 },
     eventName: { fontSize: Typography.size.md, fontFamily: Typography.family.bold, color: Colors.gray[900] },
     eventSource: { fontSize: Typography.size.xs, color: Colors.gray[500], marginTop: 2 },
-    eventAmount: { fontSize: Typography.size.md, fontFamily: Typography.family.bold }
+    eventAmount: { fontSize: Typography.size.md, fontFamily: Typography.family.bold },
+    errorCard: { padding: 24, alignItems: 'center', marginTop: 24 },
+    errorTitle: { fontSize: Typography.size.md, fontFamily: Typography.family.bold, color: Colors.gray[900], marginBottom: 4 },
+    errorSub: { fontSize: Typography.size.sm, color: Colors.gray[500], textAlign: 'center', marginBottom: 16 },
+    retryBtn: { backgroundColor: Colors.primary[600], paddingHorizontal: 20, paddingVertical: 10, borderRadius: 10 },
+    retryBtnText: { color: Colors.white, fontSize: Typography.size.sm, fontFamily: Typography.family.bold },
 });

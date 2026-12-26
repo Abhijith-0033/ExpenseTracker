@@ -3,8 +3,9 @@ import { getTransactionsForMonth, getTransactionsForDay, Transaction } from '../
 import { getAllUpcomingBills, UpcomingBill } from '../../services/upcomingBills';
 import { ErrorBoundary } from 'react-error-boundary';
 import { TabErrorFallback } from '../../components/ErrorBoundary';
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView, StatusBar } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, StatusBar } from 'react-native';
 import { useApp } from '../../context/AppContext';
+import { useTheme } from '../../context/ThemeContext';
 import { useRouter } from 'expo-router';
 import { TransactionList } from '../../components/TransactionList';
 import { HeatmapCalendar } from '../../components/HeatmapCalendar';
@@ -19,6 +20,7 @@ function CalendarContent() {
     const _insets = useSafeAreaInsets();
     const router = useRouter();
     const { dataVersion } = useApp();
+    const { colors, radius, isDark } = useTheme();
     const [currentMonth, setCurrentMonth] = useState(new Date());
     const [selectedDate, setSelectedDate] = useState(new Date());
     const [txsForMonth, setTxsForMonth] = useState<Transaction[]>([]);
@@ -63,145 +65,156 @@ function CalendarContent() {
         setSelectedDate(date);
     };
 
-    return (
-        <SafeAreaView style={styles.mainContainer} edges={['top']}>
-            <StatusBar barStyle="dark-content" backgroundColor="transparent" translucent />
-            <ScrollView
-                style={styles.container}
-                showsVerticalScrollIndicator={false}
-                contentContainerStyle={{ paddingBottom: 100 }}
-            >
-                <View style={styles.headerCard}>
-                    <LinearGradient
-                        colors={[Colors.white, Colors.gray[50]]}
-                        style={styles.headerGradient}
-                    >
-                        <View style={styles.headerTop}>
-                            <View>
-                                <Text style={styles.headerSubtitle}>Expense Timeline</Text>
-                                <Text style={styles.headerTitle}>Financial Calendar</Text>
-                            </View>
-                            <View style={styles.calendarCircle}>
-                                <CalendarIcon size={22} color={Colors.primary[600]} />
-                            </View>
-                        </View>
-
-                        <View style={styles.monthSelector}>
-                            <TouchableOpacity
-                                onPress={() => navigateMonth(-1)}
-                                style={styles.selectorBtn}
-                                activeOpacity={0.7}
-                            >
-                                <ChevronLeft size={22} color={Colors.gray[800]} />
-                            </TouchableOpacity>
-                            <View style={styles.monthDisplay}>
-                                <Text style={styles.monthText}>{format(currentMonth, 'MMMM yyyy')}</Text>
-                            </View>
-                            <TouchableOpacity
-                                onPress={() => navigateMonth(1)}
-                                style={styles.selectorBtn}
-                                activeOpacity={0.7}
-                            >
-                                <ChevronRight size={22} color={Colors.gray[800]} />
-                            </TouchableOpacity>
-                        </View>
-                    </LinearGradient>
-                </View>
-
-                <View style={styles.calendarWrapper}>
-                    <HeatmapCalendar
-                        month={currentMonth}
-                        transactions={txsForMonth}
-                        onDayPress={handleDayPress}
-                        selectedDate={selectedDate}
-                        upcomingBills={upcomingBills}
-                    />
-                </View>
-
-                <View style={styles.summaryRow}>
-                    <View style={styles.summaryCard}>
-                        <View style={[styles.summaryIndicator, { backgroundColor: Colors.danger[400] }]} />
-                        <Text style={styles.summaryLabel}>Daily Spent</Text>
-                        <Text style={styles.summaryValue}>{formatCurrency(dailyExpense)}</Text>
-                    </View>
-                    <View style={styles.summaryCard}>
-                        <View style={[styles.summaryIndicator, { backgroundColor: Colors.primary[400] }]} />
-                        <Text style={styles.summaryLabel}>Monthly Total</Text>
-                        <Text style={styles.summaryValue}>{formatCurrency(monthlyTotal)}</Text>
-                    </View>
-                </View>
-
-                <View style={styles.listSection}>
-                    <View style={styles.listHeader}>
+    const listHeaderContent = (
+        <View>
+            <View style={[styles.headerCard, { backgroundColor: colors.white, borderRadius: radius.xl }]}>
+                <LinearGradient
+                    colors={[colors.white, colors.gray[50]]}
+                    style={styles.headerGradient}
+                >
+                    <View style={styles.headerTop}>
                         <View>
-                            <Text style={styles.selectedDateText}>{format(selectedDate, 'EEEE, MMM do')}</Text>
-                            <Text style={styles.txCountText}>
-                                {txsForSelectedDate.length} {txsForSelectedDate.length === 1 ? 'Transaction' : 'Transactions'}
-                                {billsForSelectedDate.length > 0 ? ` · ${billsForSelectedDate.length} Due` : ''}
-                            </Text>
+                            <Text style={[styles.headerSubtitle, { color: colors.gray[500] }]}>Expense Timeline</Text>
+                            <Text style={[styles.headerTitle, { color: colors.gray[900] }]}>Financial Calendar</Text>
                         </View>
-                        {dailyIncome > 0 && (
-                            <View style={styles.incomePill}>
-                                <TrendingUp size={12} color={Colors.success[600]} />
-                                <Text style={styles.incomePillText}>+{formatCurrency(dailyIncome)}</Text>
-                            </View>
-                        )}
+                        <View style={[styles.calendarCircle, { backgroundColor: isDark ? `${colors.primary[500]}22` : colors.primary[50] }]}>
+                            <CalendarIcon size={22} color={colors.primary[600]} />
+                        </View>
                     </View>
 
-                    <View style={styles.txListWrapper}>
-                        {/* Upcoming Obligations for Selected Day */}
-                        {billsForSelectedDate.length > 0 && (
-                            <View style={styles.upcomingObligationsCard}>
-                                <View style={styles.upcomingObligationsHeader}>
-                                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                                        <Clock size={14} color={Colors.primary[600]} />
-                                        <Text style={styles.upcomingObligationsTitle}>
-                                            UPCOMING OBLIGATIONS ({billsForSelectedDate.length})
+                    <View style={[styles.monthSelector, { backgroundColor: colors.gray[100], borderRadius: radius.lg }]}>
+                        <TouchableOpacity
+                            onPress={() => navigateMonth(-1)}
+                            style={[styles.selectorBtn, { backgroundColor: colors.white, borderRadius: radius.md }]}
+                            activeOpacity={0.7}
+                        >
+                            <ChevronLeft size={22} color={colors.gray[800]} />
+                        </TouchableOpacity>
+                        <View style={styles.monthDisplay}>
+                            <Text style={[styles.monthText, { color: colors.gray[900] }]}>{format(currentMonth, 'MMMM yyyy')}</Text>
+                        </View>
+                        <TouchableOpacity
+                            onPress={() => navigateMonth(1)}
+                            style={[styles.selectorBtn, { backgroundColor: colors.white, borderRadius: radius.md }]}
+                            activeOpacity={0.7}
+                        >
+                            <ChevronRight size={22} color={colors.gray[800]} />
+                        </TouchableOpacity>
+                    </View>
+                </LinearGradient>
+            </View>
+
+            <View style={[styles.calendarWrapper, { backgroundColor: colors.white, borderRadius: radius.xl }]}>
+                <HeatmapCalendar
+                    month={currentMonth}
+                    transactions={txsForMonth}
+                    onDayPress={handleDayPress}
+                    selectedDate={selectedDate}
+                    upcomingBills={upcomingBills}
+                />
+            </View>
+
+            <View style={styles.summaryRow}>
+                <View style={[styles.summaryCard, { backgroundColor: colors.white, borderColor: colors.gray[200], borderRadius: radius.xl }]}>
+                    <View style={[styles.summaryIndicator, { backgroundColor: colors.danger[400] }]} />
+                    <Text style={[styles.summaryLabel, { color: colors.gray[500] }]}>Daily Spent</Text>
+                    <Text style={[styles.summaryValue, { color: colors.gray[900] }]}>{formatCurrency(dailyExpense)}</Text>
+                </View>
+                <View style={[styles.summaryCard, { backgroundColor: colors.white, borderColor: colors.gray[200], borderRadius: radius.xl }]}>
+                    <View style={[styles.summaryIndicator, { backgroundColor: colors.primary[400] }]} />
+                    <Text style={[styles.summaryLabel, { color: colors.gray[500] }]}>Monthly Total</Text>
+                    <Text style={[styles.summaryValue, { color: colors.gray[900] }]}>{formatCurrency(monthlyTotal)}</Text>
+                </View>
+            </View>
+
+            <View style={styles.listSection}>
+                <View style={styles.listHeader}>
+                    <View>
+                        <Text style={[styles.selectedDateText, { color: colors.gray[900] }]}>{format(selectedDate, 'EEEE, MMM do')}</Text>
+                        <Text style={[styles.txCountText, { color: colors.gray[500] }]}>
+                            {txsForSelectedDate.length} {txsForSelectedDate.length === 1 ? 'Transaction' : 'Transactions'}
+                            {billsForSelectedDate.length > 0 ? ` · ${billsForSelectedDate.length} Due` : ''}
+                        </Text>
+                    </View>
+                    {dailyIncome > 0 && (
+                        <View style={[styles.incomePill, { backgroundColor: isDark ? `${colors.success[500]}22` : colors.success[50] }]}>
+                            <TrendingUp size={12} color={isDark ? colors.success[400] : colors.success[600]} />
+                            <Text style={[styles.incomePillText, { color: isDark ? colors.success[400] : colors.success[600] }]}>+{formatCurrency(dailyIncome)}</Text>
+                        </View>
+                    )}
+                </View>
+
+                {/* Upcoming Obligations for Selected Day */}
+                {billsForSelectedDate.length > 0 && (
+                    <View style={[styles.upcomingObligationsCard, { backgroundColor: colors.white, borderColor: colors.gray[200], borderRadius: radius.xl }]}>
+                        <View style={[styles.upcomingObligationsHeader, { borderBottomColor: colors.gray[100] }]}>
+                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                                <Clock size={14} color={colors.primary[600]} />
+                                <Text style={[styles.upcomingObligationsTitle, { color: colors.gray[500] }]}>
+                                    UPCOMING OBLIGATIONS ({billsForSelectedDate.length})
+                                </Text>
+                            </View>
+                            <TouchableOpacity onPress={() => router.push('/upcoming-bills')}>
+                                <Text style={[styles.upcomingObligationsLink, { color: colors.primary[600] }]}>Manage →</Text>
+                            </TouchableOpacity>
+                        </View>
+
+                        {billsForSelectedDate.map(bill => (
+                            <View key={bill.id} style={styles.upcomingBillItem}>
+                                <View style={[styles.upcomingBillIconBox, { backgroundColor: colors.gray[100] }]}>
+                                    <Text style={{ fontSize: 16 }}>{bill.icon || '📄'}</Text>
+                                </View>
+                                <View style={{ flex: 1, marginHorizontal: 10 }}>
+                                    <Text style={[styles.upcomingBillTitle, { color: colors.gray[900] }]} numberOfLines={1}>{bill.name}</Text>
+                                    <Text style={[styles.upcomingBillSub, { color: colors.gray[400] }]}>
+                                        {bill.category} · {bill.recurrence ? bill.recurrence.toUpperCase() : 'ONCE'}
+                                    </Text>
+                                </View>
+                                <View style={{ alignItems: 'flex-end' }}>
+                                    <Text style={[styles.upcomingBillAmount, { color: colors.gray[900] }]}>{formatCurrency(bill.amount)}</Text>
+                                    <View
+                                        style={[
+                                            styles.upcomingStatusBadge,
+                                            {
+                                                backgroundColor: bill.status === 'overdue'
+                                                    ? (isDark ? `${colors.danger[500]}22` : '#FEE2E2')
+                                                    : (isDark ? `${colors.primary[500]}22` : '#EFF6FF'),
+                                            },
+                                        ]}
+                                    >
+                                        <Text
+                                            style={[
+                                                styles.upcomingStatusText,
+                                                {
+                                                    color: bill.status === 'overdue'
+                                                        ? (isDark ? colors.danger[400] : '#DC2626')
+                                                        : (isDark ? colors.primary[400] : '#2563EB'),
+                                                },
+                                            ]}
+                                        >
+                                            {bill.status === 'overdue' ? 'Overdue' : 'Due Today'}
                                         </Text>
                                     </View>
-                                    <TouchableOpacity onPress={() => router.push('/upcoming-bills')}>
-                                        <Text style={styles.upcomingObligationsLink}>Manage →</Text>
-                                    </TouchableOpacity>
                                 </View>
-
-                                {billsForSelectedDate.map(bill => (
-                                    <View key={bill.id} style={styles.upcomingBillItem}>
-                                        <View style={styles.upcomingBillIconBox}>
-                                            <Text style={{ fontSize: 16 }}>{bill.icon || '📄'}</Text>
-                                        </View>
-                                        <View style={{ flex: 1, marginHorizontal: 10 }}>
-                                            <Text style={styles.upcomingBillTitle} numberOfLines={1}>{bill.name}</Text>
-                                            <Text style={styles.upcomingBillSub}>
-                                                {bill.category} · {bill.recurrence ? bill.recurrence.toUpperCase() : 'ONCE'}
-                                            </Text>
-                                        </View>
-                                        <View style={{ alignItems: 'flex-end' }}>
-                                            <Text style={styles.upcomingBillAmount}>{formatCurrency(bill.amount)}</Text>
-                                            <View style={[styles.upcomingStatusBadge, { backgroundColor: bill.status === 'overdue' ? '#FEE2E2' : '#EFF6FF' }]}>
-                                                <Text style={[styles.upcomingStatusText, { color: bill.status === 'overdue' ? '#DC2626' : '#2563EB' }]}>
-                                                    {bill.status === 'overdue' ? 'Overdue' : 'Due Today'}
-                                                </Text>
-                                            </View>
-                                        </View>
-                                    </View>
-                                ))}
                             </View>
-                        )}
-
-                        {txsForSelectedDate.length > 0 ? (
-                            <TransactionList
-                                transactions={txsForSelectedDate}
-                                showTitle={false}
-                                limit={0}
-                            />
-                        ) : billsForSelectedDate.length === 0 ? (
-                            <View style={styles.emptyState}>
-                                <Text style={styles.emptyText}>No transactions or obligations recorded for this day</Text>
-                            </View>
-                        ) : null}
+                        ))}
                     </View>
-                </View>
-            </ScrollView>
+                )}
+            </View>
+        </View>
+    );
+
+    return (
+        <SafeAreaView style={[styles.mainContainer, { backgroundColor: colors.gray[50] }]} edges={['top']}>
+            <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} backgroundColor="transparent" translucent />
+            <TransactionList
+                transactions={txsForSelectedDate}
+                scrollEnabled={true}
+                showTitle={false}
+                limit={0}
+                ListHeaderComponent={listHeaderContent}
+                contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 100 }}
+            />
         </SafeAreaView>
     );
 }
@@ -215,7 +228,7 @@ const styles = StyleSheet.create({
         flex: 1,
     },
     headerCard: {
-        margin: 16,
+        marginBottom: 16,
         borderRadius: 24,
         overflow: 'hidden',
         backgroundColor: Colors.white,
@@ -277,7 +290,6 @@ const styles = StyleSheet.create({
         color: Colors.gray[900],
     },
     calendarWrapper: {
-        marginHorizontal: 16,
         marginBottom: 16,
         backgroundColor: Colors.white,
         borderRadius: 24,
@@ -286,7 +298,6 @@ const styles = StyleSheet.create({
     },
     summaryRow: {
         flexDirection: 'row',
-        paddingHorizontal: 16,
         gap: 12,
         marginBottom: 20,
     },
@@ -317,7 +328,6 @@ const styles = StyleSheet.create({
         color: Colors.gray[900],
     },
     listSection: {
-        paddingHorizontal: 16,
     },
     listHeader: {
         flexDirection: 'row',

@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator } from 'rea
 import { CategoryTotal, SubcategoryTotal } from '../services/analysis';
 import { formatCurrency } from '../utils/currency';
 import { Colors, Layout } from '../constants/Theme';
+import { useTheme } from '../context/ThemeContext';
 import { IconSymbol } from './ui/icon-symbol';
 
 interface Props {
@@ -22,6 +23,7 @@ export const CategoryBreakdownList: React.FC<Props> = ({
     loadingSubcategories,
     totalAmount
 }) => {
+    const { colors, radius, isDark } = useTheme();
 
     return (
         <View style={styles.container}>
@@ -29,49 +31,52 @@ export const CategoryBreakdownList: React.FC<Props> = ({
                 const isExpanded = selectedCategory === cat.category;
 
                 return (
-                    <View key={cat.category} style={styles.card}>
+                    <View key={cat.category} style={[styles.card, { backgroundColor: colors.white, borderRadius: radius.md }]}>
                         <TouchableOpacity
-                            style={[styles.header, isExpanded && styles.headerExpanded]}
+                            style={[
+                                styles.header,
+                                isExpanded && { backgroundColor: colors.gray[50], borderBottomWidth: 1, borderBottomColor: colors.gray[100] }
+                            ]}
                             onPress={() => onSelectCategory(cat.category)}
                             activeOpacity={0.7}
                         >
                             <View style={styles.headerLeft}>
-                                <View style={[styles.dot, { backgroundColor: Colors.primary[500] }]} />
-                                <Text style={styles.categoryName}>{cat.category}</Text>
+                                <View style={[styles.dot, { backgroundColor: colors.primary[500] }]} />
+                                <Text style={[styles.categoryName, { color: colors.gray[900] }]}>{cat.category}</Text>
                             </View>
                             <View style={styles.headerRight}>
-                                <Text style={styles.categoryTotal}>{formatCurrency(cat.total)}</Text>
+                                <Text style={[styles.categoryTotal, { color: colors.gray[900] }]}>{formatCurrency(cat.total)}</Text>
                                 <IconSymbol
                                     name="chevron.right"
                                     size={20}
-                                    color={Colors.gray[400]}
+                                    color={colors.gray[400]}
                                     style={{ transform: [{ rotate: isExpanded ? '90deg' : '0deg' }] }}
                                 />
                             </View>
                         </TouchableOpacity>
 
                         {isExpanded && (
-                            <View style={styles.content}>
+                            <View style={[styles.content, { backgroundColor: colors.gray[50] }]}>
                                 {loadingSubcategories ? (
-                                    <ActivityIndicator size="small" color={Colors.primary[500]} />
+                                    <ActivityIndicator size="small" color={colors.primary[500]} />
                                 ) : subcategoryData.length > 0 ? (
                                     subcategoryData.map((sub, index) => (
-                                        <View key={index} style={styles.subRow}>
+                                        <View key={index} style={[styles.subRow, { borderBottomColor: colors.gray[200] }]}>
                                             <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4 }}>
-                                                <Text style={styles.subName}>{sub.subcategory}</Text>
-                                                <Text style={styles.subTotal}>{formatCurrency(sub.total)}</Text>
+                                                <Text style={[styles.subName, { color: colors.gray[600] }]}>{sub.subcategory}</Text>
+                                                <Text style={[styles.subTotal, { color: colors.gray[800] }]}>{formatCurrency(sub.total)}</Text>
                                             </View>
                                             {sub.grandTotal !== undefined && (
                                                 <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                                                    <Text style={styles.subDetailLabel}>Grand Total: {formatCurrency(sub.grandTotal)}</Text>
-                                                    <Text style={styles.subDetailLabel}>Avg/Mo: {formatCurrency(sub.monthlyAvg || 0)}</Text>
-                                                    <Text style={styles.subDetailLabel}>Avg/Tx: {formatCurrency(sub.avgPerTx || 0)}</Text>
+                                                    <Text style={[styles.subDetailLabel, { color: colors.gray[500] }]}>Grand Total: {formatCurrency(sub.grandTotal)}</Text>
+                                                    <Text style={[styles.subDetailLabel, { color: colors.gray[500] }]}>Avg/Mo: {formatCurrency(sub.monthlyAvg || 0)}</Text>
+                                                    <Text style={[styles.subDetailLabel, { color: colors.gray[500] }]}>Avg/Tx: {formatCurrency(sub.avgPerTx || 0)}</Text>
                                                 </View>
                                             )}
                                         </View>
                                     ))
                                 ) : (
-                                    <Text style={styles.noData}>No subcategory data</Text>
+                                    <Text style={[styles.noData, { color: colors.gray[400] }]}>No subcategory data</Text>
                                 )}
                             </View>
                         )}
@@ -80,9 +85,16 @@ export const CategoryBreakdownList: React.FC<Props> = ({
             })}
 
             {totalAmount !== undefined && categoryData.length > 0 && (
-                <View style={styles.totalRow}>
-                    <Text style={styles.totalLabel}>Total Insights Amount</Text>
-                    <Text style={styles.totalValue}>{formatCurrency(totalAmount)}</Text>
+                <View style={[
+                    styles.totalRow,
+                    {
+                        backgroundColor: isDark ? `${colors.primary[500]}22` : colors.primary[50],
+                        borderColor: isDark ? `${colors.primary[500]}44` : colors.primary[100],
+                        borderRadius: radius.md,
+                    }
+                ]}>
+                    <Text style={[styles.totalLabel, { color: isDark ? colors.primary[300] : colors.primary[700] }]}>Total Insights Amount</Text>
+                    <Text style={[styles.totalValue, { color: isDark ? colors.primary[200] : colors.primary[800] }]}>{formatCurrency(totalAmount)}</Text>
                 </View>
             )}
         </View>

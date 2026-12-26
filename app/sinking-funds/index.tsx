@@ -4,7 +4,9 @@ import { useRouter, useFocusEffect } from 'expo-router';
 import { ArrowLeft, Plus, Target } from 'lucide-react-native';
 import { Swipeable } from 'react-native-gesture-handler';
 import { Colors, Typography, Layout, SemanticColors } from '../../constants/Theme';
+import { useTheme } from '../../context/ThemeContext';
 import { formatCurrency } from '../../utils/currency';
+import { parseDate } from '../../utils/dateUtils';
 import { getSinkingFunds, deleteSinkingFund, getTotalSaved } from '../../services/sinkingfunds/sinkingFundService';
 import { getFundStatus, SinkingFund } from '../../services/sinkingfunds/SinkingFundEngine';
 import { Snackbar } from '../../components/Snackbar';
@@ -16,9 +18,11 @@ export default function SinkingFundsScreen() {
 
 function SinkingFundsContent() {
   const router = useRouter();
+  const { colors, radius } = useTheme();
   const [funds, setFunds] = useState<(SinkingFund & { totalSaved: number })[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [deletingId, setDeletingId] = useState<number | null>(null);
   const [snackbarVisible, setSnackbarVisible] = useState(false);
   const [snackbarMessage, setSnackbarMessage] = useState('');
   const [confirmSheet, setConfirmSheet] = useState<{
@@ -30,30 +34,46 @@ function SinkingFundsContent() {
   } | null>(null);
 
   const loadFunds = useCallback(async () => {
-    const rawFunds = await getSinkingFunds();
-    const withSaved = await Promise.all(rawFunds.map(async f => ({
-      ...f,
-      totalSaved: await getTotalSaved(f.id),
-    })));
-    setFunds(withSaved);
-    setLoading(false);
-    setRefreshing(false);
+    try {
+      const rawFunds = await getSinkingFunds();
+      const withSaved = await Promise.all(rawFunds.map(async f => ({
+        ...f,
+        totalSaved: await getTotalSaved(f.id),
+      })));
+      setFunds(withSaved);
+    } catch (e: any) {
+      console.error('Failed to load sinking funds:', e);
+      Alert.alert('Error', e?.message || 'Failed to load sinking funds.');
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
   }, []);
 
   useFocusEffect(useCallback(() => { loadFunds(); }, [loadFunds]));
 
   const handleDelete = (fund: SinkingFund) => {
+    if (deletingId !== null) return;
     setConfirmSheet({
       title: 'Delete Fund?',
       description: `Delete "${fund.name}" and all contributions? This action cannot be undone.`,
       confirmLabel: 'Delete',
       actionType: 'delete',
       onConfirm: async () => {
+        if (deletingId !== null) return;
         setConfirmSheet(null);
-        await deleteSinkingFund(fund.id);
-        loadFunds();
-        setSnackbarMessage('Fund deleted');
-        setSnackbarVisible(true);
+        try {
+          setDeletingId(fund.id);
+          await deleteSinkingFund(fund.id);
+          await loadFunds();
+          setSnackbarMessage('Fund deleted');
+          setSnackbarVisible(true);
+        } catch (e: any) {
+          console.error('Failed to delete sinking fund:', e);
+          Alert.alert('Error', e?.message || 'Failed to delete sinking fund.');
+        } finally {
+          setDeletingId(null);
+        }
       }
     });
   };
@@ -61,43 +81,43 @@ function SinkingFundsContent() {
   const totalSavingMonthly = funds.reduce((s, f) => s + f.monthly_contribution, 0);
 
   return (
-    <View style={styles.container}>
-      <View style={styles.header}>
+    <View style={[styles.container, { backgroundColor: colors.gray[50] }]}>
+      <View style={[styles.header, { backgroundColor: colors.white }]}>
         <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
-          <ArrowLeft size={24} color={Colors.gray[900]} />
+          <ArrowLeft size={24} color={colors.gray[900]} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Sinking Funds</Text>
-        <TouchableOpacity onPress={() => router.push('/sinking-funds/add' as any)} style={styles.addBtn}>
-          <Plus size={24} color={Colors.white} />
+        <Text style={[styles.headerTitle, { color: colors.gray[900] }]}>Sinking Funds</Text>
+        <TouchableOpacity onPress={() => router.push('/sinking-funds/add' as any)} style={[styles.addBtn, { backgroundColor: colors.primary[600] }]}>
+          <Plus size={24} color="#FFFFFF" />
         </TouchableOpacity>
       </View>
 
       <ScrollView
         showsVerticalScrollIndicator={false}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); loadFunds(); }} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); loadFunds(); }} tintColor={colors.primary[500]} />}
         contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 100 }}
       >
         {/* Summary card */}
-        <View style={styles.summaryCard}>
+        <View style={[styles.summaryCard, { backgroundColor: colors.white, borderRadius: radius.lg }]}>
           <View style={styles.summaryItem}>
-            <Text style={styles.summaryLabel}>Monthly Saving</Text>
-            <Text style={styles.summaryAmount}>{formatCurrency(totalSavingMonthly)}</Text>
+            <Text style={[styles.summaryLabel, { color: colors.gray[500] }]}>Monthly Saving</Text>
+            <Text style={[styles.summaryAmount, { color: colors.gray[900] }]}>{formatCurrency(totalSavingMonthly)}</Text>
           </View>
-          <View style={styles.divider} />
+          <View style={[styles.divider, { backgroundColor: colors.gray[200] }]} />
           <View style={styles.summaryItem}>
-            <Text style={styles.summaryLabel}>Active Funds</Text>
-            <Text style={styles.summaryAmount}>{funds.length}</Text>
+            <Text style={[styles.summaryLabel, { color: colors.gray[500] }]}>Active Funds</Text>
+            <Text style={[styles.summaryAmount, { color: colors.gray[900] }]}>{funds.length}</Text>
           </View>
         </View>
 
         {funds.length === 0 && !loading ? (
           <View style={styles.emptyState}>
-            <Target size={48} color={Colors.gray[400]} />
-            <Text style={styles.emptyTitle}>No sinking funds yet</Text>
-            <Text style={styles.emptySubtitle}>
+            <Target size={48} color={colors.gray[400]} />
+            <Text style={[styles.emptyTitle, { color: colors.gray[600] }]}>No sinking funds yet</Text>
+            <Text style={[styles.emptySubtitle, { color: colors.gray[500] }]}>
               Create funds for annual insurance, vacation, vehicle service, or any predictable big expense.
             </Text>
-            <TouchableOpacity style={styles.emptyBtn} onPress={() => router.push('/sinking-funds/add' as any)}>
+            <TouchableOpacity style={[styles.emptyBtn, { backgroundColor: colors.primary[600], borderRadius: radius.lg }]} onPress={() => router.push('/sinking-funds/add' as any)}>
               <Text style={styles.emptyBtnText}>Create First Fund</Text>
             </TouchableOpacity>
           </View>
@@ -126,12 +146,15 @@ function SinkingFundsContent() {
                   </TouchableOpacity>
                 )}
               >
-                <TouchableOpacity style={styles.fundCard} activeOpacity={0.7}>
+                <TouchableOpacity style={[styles.fundCard, { backgroundColor: colors.white, borderRadius: radius.lg }]} activeOpacity={0.7}>
                   <View style={styles.fundCardTop}>
                     <View style={{ flex: 1 }}>
-                      <Text style={styles.fundName}>{fund.name}</Text>
-                      <Text style={styles.fundDate}>
-                        Target: {format(new Date(fund.target_date), 'MMM dd, yyyy')}
+                      <Text style={[styles.fundName, { color: colors.gray[900] }]}>{fund.name}</Text>
+                      <Text style={[styles.fundDate, { color: colors.gray[400] }]}>
+                        Target: {(() => {
+                          const parsedTargetDate = parseDate(fund.target_date);
+                          return parsedTargetDate ? format(parsedTargetDate, 'MMM dd, yyyy') : (fund.target_date || 'N/A');
+                        })()}
                       </Text>
                     </View>
                     <View style={[styles.statusChip, { backgroundColor: statusColor + '20' }]}>
@@ -140,24 +163,24 @@ function SinkingFundsContent() {
                   </View>
 
                   {/* Progress bar */}
-                  <View style={styles.progressTrack}>
+                  <View style={[styles.progressTrack, { backgroundColor: colors.gray[200] }]}>
                     <View style={[styles.progressFill, {
                       width: `${pct}%`,
                       backgroundColor: statusColor
                     }]} />
                   </View>
                   <View style={styles.progressRow}>
-                    <Text style={styles.progressSaved}>{formatCurrency(fund.totalSaved)} saved</Text>
-                    <Text style={styles.progressPct}>{pct.toFixed(0)}%</Text>
-                    <Text style={styles.progressTarget}>{formatCurrency(fund.target_amount)} goal</Text>
+                    <Text style={[styles.progressSaved, { color: colors.gray[500] }]}>{formatCurrency(fund.totalSaved)} saved</Text>
+                    <Text style={[styles.progressPct, { color: colors.gray[700] }]}>{pct.toFixed(0)}%</Text>
+                    <Text style={[styles.progressTarget, { color: colors.gray[500] }]}>{formatCurrency(fund.target_amount)} goal</Text>
                   </View>
 
-                  <View style={styles.fundFooter}>
-                    <Text style={styles.fundMonthly}>
+                  <View style={[styles.fundFooter, { borderTopColor: colors.gray[100] }]}>
+                    <Text style={[styles.fundMonthly, { color: colors.primary[600] }]}>
                       {formatCurrency(status.status === 'behind' ? status.catchUpMonthly : fund.monthly_contribution)}/month
                       {status.status === 'behind' ? ' (catch-up)' : ''}
                     </Text>
-                    <Text style={styles.fundMonthsLeft}>
+                    <Text style={[styles.fundMonthsLeft, { color: colors.gray[400] }]}>
                       {status.monthsRemaining > 0 ? `${status.monthsRemaining} months left` : 'Due now'}
                     </Text>
                   </View>

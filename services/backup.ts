@@ -71,6 +71,19 @@ interface BackupData {
         salaryRuleRuns?: any[];
         salaryRuleRunItems?: any[];
         salaryCycles?: any[];
+        // v19 complete backup tables
+        billSettlementPayments?: any[];
+        expenseBookSections?: any[];
+        taxProfile?: any[];
+        taxDeductions?: any[];
+        sinkingFunds?: any[];
+        sinkingFundContributions?: any[];
+        scheduledExpenses?: any[];
+        scheduledExpenseLog?: any[];
+        upcomingBills?: any[];
+        dataDeletionLog?: any[];
+        onboardingState?: any[];
+        growthEvents?: any[];
     };
 }
 
@@ -99,6 +112,7 @@ const TransactionSchema = z.object({
         return Date.now();
     }),
     source: z.string().nullish().transform(val => val ?? 'manual'),
+    expense_book_id: z.number().nullish().transform(val => val ?? null),
     type: z.enum(['expense', 'income', 'transfer', 'debt']).nullish().transform(val => val ?? undefined),
     bucket_override: z.string().nullish().transform(val => val ?? null),
     investment_id: z.number().nullish().transform(val => val ?? null),
@@ -150,6 +164,14 @@ const ExpenseBookSchema = z.object({
     budget: z.number().nullish().transform(val => val ?? 0),
     created_at: z.union([z.number(), z.string()]).nullish().transform(val => typeof val === 'number' ? val : (Date.parse(val || '') || Date.now())),
     last_updated: z.union([z.number(), z.string()]).nullish().transform(val => typeof val === 'number' ? val : (Date.parse(val || '') || Date.now())),
+    status: z.string().nullish().transform(val => val ?? 'draft'),
+    published_at: z.string().nullish().transform(val => val ?? null),
+    total_amount: z.number().nullish().transform(val => val ?? 0),
+    currency: z.string().nullish().transform(val => val ?? 'INR'),
+    cover_emoji: z.string().nullish().transform(val => val ?? '📒'),
+    color: z.string().nullish().transform(val => val ?? '#D66A4E'),
+    is_collaborative: z.number().nullish().transform(val => val ?? 0),
+    members: z.string().nullish().transform(val => val ?? null),
 });
 
 const BookItemSchema = z.object({
@@ -159,14 +181,22 @@ const BookItemSchema = z.object({
     amount: z.number(),
     notes: z.string().nullish().transform(val => val ?? undefined),
     date: z.union([z.number(), z.string()]).nullish().transform(val => typeof val === 'number' ? val : (Date.parse(val || '') || Date.now())),
-    type: z.enum(['expense', 'income'] as const),
+    type: z.enum(['expense', 'income'] as const).nullish().transform(val => val ?? 'expense'),
     income_source_id: z.number().nullish().transform(val => val ?? null),
+    section_name: z.string().nullish().transform(val => val ?? null),
+    paid_by: z.string().nullish().transform(val => val ?? null),
+    split_among: z.string().nullish().transform(val => val ?? null),
+    transaction_id: z.number().nullish().transform(val => val ?? null),
+    account_id: z.number().nullish().transform(val => val ?? null),
+    is_published: z.number().nullish().transform(val => val ?? 0),
+    photo_uri: z.string().nullish().transform(val => val ?? null),
 });
 
 const BillGroupSchema = z.object({
     id: z.number(),
     name: z.string(),
     description: z.string().nullish().transform(val => val ?? undefined),
+    emoji: z.string().nullish().transform(val => val ?? '🧾'),
     created_at: z.union([z.number(), z.string()]).nullish().transform(val => typeof val === 'number' ? val : (Date.parse(val || '') || Date.now())),
     last_updated: z.union([z.number(), z.string()]).nullish().transform(val => typeof val === 'number' ? val : (Date.parse(val || '') || Date.now())),
     is_archived: z.number().nullish().transform(val => val ?? 0),
@@ -176,6 +206,7 @@ const BillGroupMemberSchema = z.object({
     id: z.number(),
     group_id: z.number(),
     name: z.string(),
+    upi_id: z.string().nullish().transform(val => val ?? null),
     created_at: z.union([z.number(), z.string()]).nullish().transform(val => typeof val === 'number' ? val : (Date.parse(val || '') || Date.now())),
 });
 
@@ -185,6 +216,9 @@ const BillExpenseSchema = z.object({
     title: z.string(),
     amount: z.number(),
     paid_by_member_id: z.number(),
+    category: z.string().nullish().transform(val => val ?? 'other'),
+    split_mode: z.string().nullish().transform(val => val ?? 'equal'),
+    multi_payer: z.string().nullish().transform(val => val ?? null),
     date: z.union([z.number(), z.string()]).transform(val => typeof val === 'number' ? val : (Date.parse(val || '') || Date.now())),
     notes: z.string().nullish().transform(val => val ?? undefined),
     created_at: z.union([z.number(), z.string()]).nullish().transform(val => typeof val === 'number' ? val : (Date.parse(val || '') || Date.now())),
@@ -282,7 +316,7 @@ const ChitMonthlyRecordSchema = z.object({
     chit_id: z.number(),
     month_number: z.number(),
     month_date: z.string(),
-    amount_paid: z.number(),
+    amount_paid: z.number().nullable().optional(),
     payment_date: z.string().nullable().optional(),
     payment_status: z.string(),
     winner_name: z.string().nullable().optional(),
@@ -331,10 +365,10 @@ const EmiPaymentSchema = z.object({
     month_number: z.number(),
     due_date: z.string(),
     paid_date: z.string().nullable().optional(),
-    amount_paid: z.number(),
-    principal_component: z.number(),
-    interest_component: z.number(),
-    outstanding_balance: z.number(),
+    amount_paid: z.number().nullable().optional(),
+    principal_component: z.number().nullable().optional(),
+    interest_component: z.number().nullable().optional(),
+    outstanding_balance: z.number().nullable().optional(),
     payment_status: z.string(),
     payment_mode: z.string().nullable().optional(),
     account_id: z.number().nullable().optional(),
@@ -366,7 +400,7 @@ const DailyReportCacheSchema = z.object({
     transaction_count: z.number(),
     month_expense_to_date: z.number(),
     current_balance: z.number(),
-    last_updated: z.string().nullable().optional(),
+    last_updated: z.union([z.number(), z.string()]).nullish(),
 });
 
 const CategorySchema = z.object({
@@ -432,8 +466,25 @@ const BackupDataSchema = z.object({
         salaryRuleRuns: z.array(z.any()).optional().default([]),
         salaryRuleRunItems: z.array(z.any()).optional().default([]),
         salaryCycles: z.array(z.any()).optional().default([]),
+        billSettlementPayments: z.array(z.any()).optional().default([]),
+        expenseBookSections: z.array(z.any()).optional().default([]),
+        taxProfile: z.array(z.any()).optional().default([]),
+        taxDeductions: z.array(z.any()).optional().default([]),
+        sinkingFunds: z.array(z.any()).optional().default([]),
+        sinkingFundContributions: z.array(z.any()).optional().default([]),
+        scheduledExpenses: z.array(z.any()).optional().default([]),
+        scheduledExpenseLog: z.array(z.any()).optional().default([]),
+        upcomingBills: z.array(z.any()).optional().default([]),
+        dataDeletionLog: z.array(z.any()).optional().default([]),
+        onboardingState: z.array(z.any()).optional().default([]),
+        growthEvents: z.array(z.any()).optional().default([]),
     }),
 });
+
+type ValidatedBackupData = z.infer<typeof BackupDataSchema>['data'];
+
+const normalizeBindParams = (params: unknown[]): any[] =>
+    params.map((val) => (val === undefined ? null : val));
 
 // Helper to sanitize filename
 const getSafeFilename = (prefix: string, ext: string) => {
@@ -441,6 +492,26 @@ const getSafeFilename = (prefix: string, ext: string) => {
     const time = new Date().getTime();
     return `${prefix}_${date}_${time}.${ext}`;
 };
+
+export async function createLocalSafetyBackup(): Promise<string | null> {
+    if (Platform.OS === 'web') return null;
+    try {
+        await initDatabase();
+        const db = getDatabase();
+        const [accounts, transactions] = await Promise.all([
+            db.getAllAsync('SELECT * FROM accounts'),
+            db.getAllAsync('SELECT * FROM transactions'),
+        ]);
+        const path = `${cacheDirectory}gastos-safety-backup-${Date.now()}.json`;
+        await writeAsStringAsync(
+            path,
+            JSON.stringify({ timestamp: Date.now(), accounts, transactions })
+        );
+        return path;
+    } catch {
+        return null;
+    }
+}
 
 export const exportData = async () => {
     try {
@@ -486,6 +557,18 @@ export const exportData = async () => {
             salaryRuleRuns,
             salaryRuleRunItems,
             salaryCycles,
+            billSettlementPayments,
+            expenseBookSections,
+            taxProfile,
+            taxDeductions,
+            sinkingFunds,
+            sinkingFundContributions,
+            scheduledExpenses,
+            scheduledExpenseLog,
+            upcomingBills,
+            dataDeletionLog,
+            onboardingState,
+            growthEvents,
         ] = await Promise.all([
             db.getAllAsync<Transaction>('SELECT * FROM transactions'),
             db.getAllAsync<Account>('SELECT * FROM accounts'), // Includes meta & system accounts
@@ -524,6 +607,18 @@ export const exportData = async () => {
             db.getAllAsync<any>('SELECT * FROM salary_rule_runs'),
             db.getAllAsync<any>('SELECT * FROM salary_rule_run_items'),
             db.getAllAsync<any>('SELECT * FROM salary_cycles'),
+            db.getAllAsync<any>('SELECT * FROM bill_settlement_payments'),
+            db.getAllAsync<any>('SELECT * FROM expense_book_sections'),
+            db.getAllAsync<any>('SELECT * FROM tax_profile'),
+            db.getAllAsync<any>('SELECT * FROM tax_deductions'),
+            db.getAllAsync<any>('SELECT * FROM sinking_funds'),
+            db.getAllAsync<any>('SELECT * FROM sinking_fund_contributions'),
+            db.getAllAsync<any>('SELECT * FROM scheduled_expenses'),
+            db.getAllAsync<any>('SELECT * FROM scheduled_expense_log'),
+            db.getAllAsync<any>('SELECT * FROM upcoming_bills'),
+            db.getAllAsync<any>('SELECT * FROM data_deletion_log'),
+            db.getAllAsync<any>('SELECT * FROM onboarding_state'),
+            db.getAllAsync<any>('SELECT * FROM growth_events'),
         ]);
 
         // 2. Construct Backup Object
@@ -573,6 +668,18 @@ export const exportData = async () => {
                 salaryRuleRuns,
                 salaryRuleRunItems,
                 salaryCycles,
+                billSettlementPayments,
+                expenseBookSections,
+                taxProfile,
+                taxDeductions,
+                sinkingFunds,
+                sinkingFundContributions,
+                scheduledExpenses,
+                scheduledExpenseLog,
+                upcomingBills,
+                dataDeletionLog,
+                onboardingState,
+                growthEvents,
             }
         };
 
@@ -642,7 +749,7 @@ export const exportCSV = async () => {
     }
 };
 
-export const restoreData = async () => {
+export const restoreData = async (onRestored?: () => Promise<void>) => {
     try {
         // 1. Pick File
         const result = await DocumentPicker.getDocumentAsync({
@@ -738,7 +845,16 @@ export const restoreData = async () => {
                 {
                     text: "Restore Now",
                     style: "destructive",
-                    onPress: () => performRestore(backup.data)
+                    onPress: async () => {
+                        try {
+                            await performRestore(backup.data);
+                            if (onRestored) {
+                                await onRestored();
+                            }
+                        } catch {
+                            // performRestore already alerted the user
+                        }
+                    }
                 }
             ]
         );
@@ -752,459 +868,166 @@ export const restoreData = async () => {
     }
 };
 
-const performRestore = async (data: BackupData['data']) => {
+const parsePragmaDefault = (col: { type: string; notnull: number; dflt_value: string | null }) => {
+    const raw = col.dflt_value;
+    if (raw !== null && raw !== undefined) {
+        const trimmed = String(raw).trim();
+        if (/^'([^']*)'$/.test(trimmed)) return trimmed.slice(1, -1);
+        if (/^-?\d+(\.\d+)?$/.test(trimmed)) return Number(trimmed);
+        if (/^datetime\('now'\)$/i.test(trimmed)) return new Date().toISOString().replace('T', ' ').slice(0, 19);
+    }
+    if (col.notnull) {
+        if (/INT|REAL|NUM|FLOAT|DOUBLE/i.test(col.type || '')) return 0;
+        return '';
+    }
+    return null;
+};
+
+/**
+ * Column-aware SQLite row inserter for JSON backup restore.
+ * Reads PRAGMA table_info so older/newer backups never fail on added/removed columns
+ * (e.g. salary_rule_items.is_daily_allowance, sync_id, updated_at_ms).
+ */
+const insertRowsColumnAware = async (
+    db: ReturnType<typeof getDatabase>,
+    tableName: string,
+    rows: any[] | undefined
+) => {
+    if (!rows || rows.length === 0) return;
+    const colsInfo = await db.getAllAsync<{
+        name: string;
+        type: string;
+        notnull: number;
+        dflt_value: string | null;
+        pk: number;
+    }>(`PRAGMA table_info("${tableName}");`);
+    if (colsInfo.length === 0) return;
+
+    const validCols = colsInfo.filter((c) => c.name !== 'sync_id' && c.name !== 'updated_at_ms');
+    const colNamesSql = validCols.map((c) => `"${c.name}"`).join(', ');
+    const placeholdersSql = validCols.map(() => '?').join(', ');
+    const insertSql = `INSERT OR REPLACE INTO "${tableName}" (${colNamesSql}) VALUES (${placeholdersSql})`;
+
+    for (const row of rows) {
+        const values = validCols.map((col) => {
+            const v = row?.[col.name];
+            if (v === undefined || (v === null && col.notnull)) {
+                return parsePragmaDefault(col);
+            }
+            return v;
+        });
+        await db.runAsync(insertSql, normalizeBindParams(values));
+    }
+};
+
+const performRestore = async (data: ValidatedBackupData) => {
     try {
         await initDatabase();
         const db = getDatabase();
+        await db.runAsync('UPDATE sync_control SET is_applying_remote = 1 WHERE id = 1').catch(() => {});
 
-        await db.withTransactionAsync(async () => {
-            // 1. Wipe All Tables (Reverse Sequence respecting PRAGMA foreign_keys = ON)
-            await db.runAsync('DELETE FROM salary_rule_run_items');
-            await db.runAsync('DELETE FROM salary_rule_runs');
-            await db.runAsync('DELETE FROM salary_cycles');
-            await db.runAsync('DELETE FROM salary_rule_items');
-            await db.runAsync('DELETE FROM salary_rule_sets');
-            await db.runAsync('DELETE FROM salary_profile');
-            await db.runAsync('DELETE FROM sip_plans');
-            await db.runAsync('DELETE FROM investment_transactions');
-            await db.runAsync('DELETE FROM investment_valuations');
-            await db.runAsync('DELETE FROM bill_expense_splits');
-            await db.runAsync('DELETE FROM bill_expenses');
-            await db.runAsync('DELETE FROM bill_group_members');
-            await db.runAsync('DELETE FROM bill_groups');
-            await db.runAsync('DELETE FROM expense_book_items');
-            await db.runAsync('DELETE FROM expense_books');
-            await db.runAsync('DELETE FROM debt_history');
-            await db.runAsync('DELETE FROM debts');
-            await db.runAsync('DELETE FROM income_source_subcategories');
-            await db.runAsync('DELETE FROM income_sources');
-            await db.runAsync('DELETE FROM category_budgets');
-            await db.runAsync('DELETE FROM recharge_meta');
-            await db.runAsync('DELETE FROM savings_contributions');
-            await db.runAsync('DELETE FROM savings_goals');
-            await db.runAsync('DELETE FROM emi_payments');
-            await db.runAsync('DELETE FROM emi_records');
-            await db.runAsync('DELETE FROM chit_monthly_records');
-            await db.runAsync('DELETE FROM chit_members');
-            await db.runAsync('DELETE FROM chit_funds');
-            await db.runAsync('DELETE FROM debt_repayments');
-            await db.runAsync('DELETE FROM debt_records');
-            await db.runAsync('DELETE FROM notification_schedules');
-            await db.runAsync('DELETE FROM daily_report_cache');
-            await db.runAsync('DELETE FROM transactions');
-            await db.runAsync('DELETE FROM investments');
-            await db.runAsync('DELETE FROM category_subcategories');
-            await db.runAsync('DELETE FROM categories');
-            await db.runAsync('DELETE FROM accounts');
+        try {
+            await db.withTransactionAsync(async () => {
+                // 1. Wipe All Tables (Strict child-to-parent FK order BEFORE DELETE FROM accounts)
+                const wipeOrder = [
+                    'salary_rule_run_items', 'salary_rule_runs', 'salary_cycles', 'salary_rule_items',
+                    'salary_rule_sets', 'salary_profile', 'sip_plans', 'investment_transactions',
+                    'investment_valuations', 'bill_settlement_payments', 'bill_expense_splits',
+                    'bill_expenses', 'bill_group_members', 'bill_groups', 'expense_book_items',
+                    'expense_book_sections', 'expense_books', 'debt_history', 'debts',
+                    'income_source_subcategories', 'income_sources', 'category_budgets', 'recharge_meta',
+                    'savings_contributions', 'savings_goals', 'sinking_fund_contributions', 'sinking_funds',
+                    'scheduled_expense_log', 'scheduled_expenses', 'upcoming_bills', 'tax_deductions',
+                    'tax_profile', 'emi_payments', 'emi_records', 'chit_monthly_records', 'chit_members',
+                    'chit_funds', 'debt_repayments', 'debt_records', 'notification_schedules',
+                    'daily_report_cache', 'data_deletion_log', 'onboarding_state', 'growth_events',
+                    'transactions', 'investments', 'category_subcategories', 'categories', 'accounts',
+                ];
+                for (const t of wipeOrder) {
+                    await db.runAsync(`DELETE FROM "${t}"`);
+                }
 
-            // 2. Insert Data (Strict Order)
+                // 2. Column-aware insert in strict parent-to-child FK order
+                await insertRowsColumnAware(db, 'accounts', data.accounts);
 
-            // Accounts (restore IDs & new purpose/system columns)
-            for (const acc of data.accounts) {
-                await db.runAsync(
-                    'INSERT INTO accounts (id, name, balance, type, purpose, exclude_from_main_balance, target_amount, is_system) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-                    [
-                        acc.id,
-                        acc.name,
-                        acc.balance,
-                        acc.type,
-                        acc.purpose ?? 'general',
-                        acc.exclude_from_main_balance ?? 0,
-                        acc.target_amount ?? null,
-                        acc.is_system ?? 0,
-                    ]
+                const sysExists = await db.getFirstAsync<{ id: number }>(
+                    "SELECT id FROM accounts WHERE is_system = 1 AND name = 'Investment Portfolio' LIMIT 1"
                 );
-            }
-
-            // Ensure hidden Investment Portfolio system account exists when restoring pre-v3 backups
-            const sysExists = await db.getFirstAsync<{ id: number }>(
-                `SELECT id FROM accounts WHERE is_system = 1 AND name = 'Investment Portfolio' LIMIT 1`
-            );
-            if (!sysExists) {
-                await db.runAsync(
-                    `INSERT INTO accounts (name, balance, type, purpose, exclude_from_main_balance, target_amount, is_system)
-                     VALUES ('Investment Portfolio', 0, 'investment', 'investment', 1, NULL, 1)`
-                );
-            }
-
-            // Categories
-            if (data.categories) {
-                for (const cat of data.categories) {
+                if (!sysExists) {
                     await db.runAsync(
-                        'INSERT INTO categories (id, name, is_recurring, default_validity, sort_order, bucket_type) VALUES (?, ?, ?, ?, ?, ?)',
-                        [cat.id, cat.name, cat.is_recurring, cat.default_validity, cat.sort_order, cat.bucket_type ?? null]
+                        "INSERT INTO accounts (name, balance, type, purpose, exclude_from_main_balance, target_amount, is_system) VALUES ('Investment Portfolio', 0, 'investment', 'investment', 1, NULL, 1)"
                     );
                 }
-            }
 
-            // Category Subcategories
-            if (data.categorySubcategories) {
-                for (const subcat of data.categorySubcategories) {
-                    await db.runAsync(
-                        'INSERT INTO category_subcategories (id, category_id, name, is_recurring, default_validity, bucket_type) VALUES (?, ?, ?, ?, ?, ?)',
-                        [subcat.id, subcat.category_id, subcat.name, subcat.is_recurring, subcat.default_validity, subcat.bucket_type ?? null]
-                    );
+                const insertOrder: Array<[string, any[] | undefined]> = [
+                    ['categories', data.categories],
+                    ['category_subcategories', data.categorySubcategories],
+                    ['investments', data.investments],
+                    ['income_sources', data.incomeSources],
+                    ['income_source_subcategories', data.incomeSourceSubcategories],
+                    ['expense_books', data.expenseBooks],
+                    ['expense_book_sections', data.expenseBookSections],
+                    ['transactions', data.transactions],
+                    ['expense_book_items', data.expenseBookItems],
+                    ['category_budgets', data.categoryBudgets],
+                    ['debts', data.debts],
+                    ['debt_history', data.debtHistory],
+                    ['bill_groups', data.billGroups],
+                    ['bill_group_members', data.billGroupMembers],
+                    ['bill_expenses', data.billExpenses],
+                    ['bill_expense_splits', data.billExpenseSplits],
+                    ['bill_settlement_payments', data.billSettlementPayments],
+                    ['recharge_meta', data.rechargeMeta],
+                    ['savings_goals', data.savingsGoals],
+                    ['savings_contributions', data.savingsContributions],
+                    ['debt_records', data.debtRecords],
+                    ['debt_repayments', data.debtRepayments],
+                    ['chit_funds', data.chitFunds],
+                    ['chit_members', data.chitMembers],
+                    ['chit_monthly_records', data.chitMonthlyRecords],
+                    ['emi_records', data.emiRecords],
+                    ['emi_payments', data.emiPayments],
+                    ['tax_profile', data.taxProfile],
+                    ['tax_deductions', data.taxDeductions],
+                    ['sinking_funds', data.sinkingFunds],
+                    ['sinking_fund_contributions', data.sinkingFundContributions],
+                    ['scheduled_expenses', data.scheduledExpenses],
+                    ['scheduled_expense_log', data.scheduledExpenseLog],
+                    ['upcoming_bills', data.upcomingBills],
+                    ['notification_schedules', data.notificationSchedules],
+                    ['daily_report_cache', data.dailyReportCache],
+                    ['data_deletion_log', data.dataDeletionLog],
+                    ['onboarding_state', data.onboardingState],
+                    ['growth_events', data.growthEvents],
+                    ['investment_transactions', data.investmentTransactions],
+                    ['sip_plans', data.sipPlans],
+                    ['investment_valuations', data.investmentValuations],
+                    ['salary_profile', data.salaryProfile],
+                    ['salary_rule_sets', data.salaryRuleSets],
+                    ['salary_rule_items', data.salaryRuleItems],
+                    ['salary_rule_runs', data.salaryRuleRuns],
+                    ['salary_rule_run_items', data.salaryRuleRunItems],
+                    ['salary_cycles', data.salaryCycles],
+                ];
+                for (const [tbl, rows] of insertOrder) {
+                    await insertRowsColumnAware(db, tbl, rows);
                 }
-            }
+            });
+        } finally {
+            await db.runAsync('UPDATE sync_control SET is_applying_remote = 0 WHERE id = 1').catch(() => {});
+        }
 
-            // Investments (insert before transactions because transactions.investment_id references investments)
-            if (data.investments) {
-                for (const inv of data.investments) {
-                    await db.runAsync(
-                        `INSERT INTO investments
-                         (id, name, type, asset_class, symbol_or_code, isin, scheme_category, folio_number, account_id,
-                          total_units, avg_buy_price, invested_amount, current_price, current_value,
-                          interest_rate, compounding_freq, monthly_installment, start_date, maturity_date, last_nav_date,
-                          tax_section, notes, is_archived, created_at, updated_at)
-                         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-                        [
-                            inv.id, inv.name, inv.type, inv.asset_class ?? 'equity', inv.symbol_or_code ?? null,
-                            inv.isin ?? null, inv.scheme_category ?? null, inv.folio_number ?? null, inv.account_id ?? null,
-                            inv.total_units ?? 0, inv.avg_buy_price ?? 0, inv.invested_amount ?? 0, inv.current_price ?? 0, inv.current_value ?? 0,
-                            inv.interest_rate ?? null, inv.compounding_freq ?? 'quarterly', inv.monthly_installment ?? null,
-                            inv.start_date ?? null, inv.maturity_date ?? null, inv.last_nav_date ?? null,
-                            inv.tax_section ?? null, inv.notes ?? null, inv.is_archived ?? 0, inv.created_at ?? Date.now(), inv.updated_at ?? Date.now()
-                        ]
-                    );
-                }
-            }
+        try {
+            const { installSqliteSyncLayer } = await import('./sync/syncSchema');
+            await installSqliteSyncLayer(db);
+        } catch (syncErr) {
+            console.warn('Post-restore sync schema backfill warning:', syncErr);
+        }
 
-            // Income Sources
-            for (const inc of data.incomeSources) {
-                await db.runAsync(
-                    'INSERT INTO income_sources (id, name, icon) VALUES (?, ?, ?)',
-                    [inc.id, inc.name, inc.icon]
-                );
-            }
-
-            // Income Source Subcategories
-            if (data.incomeSourceSubcategories) {
-                for (const sub of data.incomeSourceSubcategories) {
-                    await db.runAsync(
-                        'INSERT INTO income_source_subcategories (id, income_source_id, name) VALUES (?, ?, ?)',
-                        [sub.id, sub.income_source_id, sub.name]
-                    );
-                }
-            }
-
-            // Category Budgets
-            if (data.categoryBudgets) {
-                for (const cb of data.categoryBudgets) {
-                    await db.runAsync(
-                        'INSERT INTO category_budgets (id, category, amount, month, created_at) VALUES (?, ?, ?, ?, ?)',
-                        [cb.id, cb.category, cb.amount, cb.month, cb.created_at]
-                    );
-                }
-            }
-
-            // Transactions
-            for (const tx of data.transactions) {
-                const resolvedType = tx.type ?? (tx.category === 'Income' ? 'income' : tx.category === 'Transfer' ? 'transfer' : tx.category === 'Debt/Credit' ? 'debt' : 'expense');
-                await db.runAsync(
-                    'INSERT INTO transactions (id, amount, category, subcategory, account_id, date, description, created_at, source, type, bucket_override, investment_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-                    [
-                        tx.id,
-                        tx.amount,
-                        tx.category,
-                        tx.subcategory,
-                        tx.account_id,
-                        tx.date,
-                        tx.description,
-                        tx.created_at,
-                        tx.source ?? 'manual',
-                        resolvedType,
-                        tx.bucket_override ?? null,
-                        tx.investment_id ?? null,
-                    ]
-                );
-            }
-
-            // Debts
-            for (const debt of data.debts) {
-                await db.runAsync(
-                    'INSERT INTO debts (id, name, type, amount, notes, created_at, last_updated) VALUES (?, ?, ?, ?, ?, ?, ?)',
-                    [debt.id, debt.name, debt.type, debt.amount, debt.notes, debt.created_at, debt.last_updated]
-                );
-            }
-
-            // Debt History
-            for (const dh of data.debtHistory) {
-                await db.runAsync(
-                    'INSERT INTO debt_history (id, debt_id, change_amount, action, notes, date) VALUES (?, ?, ?, ?, ?, ?)',
-                    [dh.id, dh.debt_id, dh.change_amount, dh.action, dh.notes, dh.date]
-                );
-            }
-
-            // Expense Books
-            for (const book of data.expenseBooks) {
-                await db.runAsync(
-                    'INSERT INTO expense_books (id, name, description, budget, created_at, last_updated) VALUES (?, ?, ?, ?, ?, ?)',
-                    [book.id, book.name, book.description ?? null, book.budget, book.created_at, book.last_updated]
-                );
-            }
-
-            // Expense Book Items
-            for (const item of data.expenseBookItems) {
-                await db.runAsync(
-                    'INSERT INTO expense_book_items (id, book_id, name, amount, notes, date, type, income_source_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-                    [item.id, item.book_id, item.name, item.amount, item.notes ?? null, item.date, item.type ?? 'expense', item.income_source_id ?? null]
-                );
-            }
-
-            // Bill Groups
-            if (data.billGroups) {
-                for (const g of data.billGroups) {
-                    await db.runAsync(
-                        'INSERT INTO bill_groups (id, name, description, created_at, last_updated, is_archived) VALUES (?, ?, ?, ?, ?, ?)',
-                        [g.id, g.name, g.description ?? null, g.created_at, g.last_updated, g.is_archived]
-                    );
-                }
-            }
-
-            // Bill Group Members
-            if (data.billGroupMembers) {
-                for (const m of data.billGroupMembers) {
-                    await db.runAsync(
-                        'INSERT INTO bill_group_members (id, group_id, name, created_at) VALUES (?, ?, ?, ?)',
-                        [m.id, m.group_id, m.name, m.created_at]
-                    );
-                }
-            }
-
-            // Bill Expenses
-            if (data.billExpenses) {
-                for (const e of data.billExpenses) {
-                    await db.runAsync(
-                        'INSERT INTO bill_expenses (id, group_id, title, amount, paid_by_member_id, date, notes, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-                        [e.id, e.group_id, e.title, e.amount, e.paid_by_member_id, e.date, e.notes ?? null, e.created_at]
-                    );
-                }
-            }
-
-            // Bill Expense Splits
-            if (data.billExpenseSplits) {
-                for (const s of data.billExpenseSplits) {
-                    await db.runAsync(
-                        'INSERT INTO bill_expense_splits (id, expense_id, member_id, amount, created_at) VALUES (?, ?, ?, ?, ?)',
-                        [s.id, s.expense_id, s.member_id, s.amount, s.created_at]
-                    );
-                }
-            }
-
-            // Recharge Meta (Restore after transactions)
-            if (data.rechargeMeta) {
-                for (const rm of data.rechargeMeta) {
-                    await db.runAsync(
-                        'INSERT INTO recharge_meta (id, expense_id, validity_days, expiry_date, reminder_date, notification_id) VALUES (?, ?, ?, ?, ?, ?)',
-                        [rm.id, rm.expense_id, rm.validity_days, rm.expiry_date, rm.reminder_date, rm.notification_id]
-                    );
-                }
-            }
-
-            if (data.savingsGoals) {
-                for (const g of data.savingsGoals) {
-                    await db.runAsync(
-                        'INSERT INTO savings_goals (id, name, target_amount, current_amount, deadline, linked_account_id, icon, color, created_at, last_updated, is_completed) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-                        [g.id, g.name, g.target_amount, g.current_amount, g.deadline, g.linked_account_id, g.icon, g.color, g.created_at, g.last_updated, g.is_completed]
-                    );
-                }
-            }
-
-            if (data.savingsContributions) {
-                for (const c of data.savingsContributions) {
-                    await db.runAsync(
-                        'INSERT INTO savings_contributions (id, goal_id, amount, date, notes, auto_detected, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
-                        [c.id, c.goal_id, c.amount, c.date, c.notes, c.auto_detected, c.created_at]
-                    );
-                }
-            }
-
-
-
-            // --- New Modules Restore ---
-
-            if (data.debtRecords) {
-                for (const d of data.debtRecords) {
-                    await db.runAsync(
-                        'INSERT INTO debt_records (id, name, description, principal, interest_rate, interest_type, repayment_freq, custom_freq_days, start_date, expected_end_date, status, direction, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-                        [d.id, d.name, d.description ?? null, d.principal, d.interest_rate, d.interest_type, d.repayment_freq, d.custom_freq_days, d.start_date, d.expected_end_date, d.status, d.direction, d.created_at, d.updated_at]
-                    );
-                }
-            }
-
-            if (data.debtRepayments) {
-                for (const dr of data.debtRepayments) {
-                    await db.runAsync(
-                        'INSERT INTO debt_repayments (id, debt_id, amount, payment_date, payment_type, note, account_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-                        [dr.id, dr.debt_id, dr.amount, dr.payment_date, dr.payment_type, dr.note ?? null, dr.account_id, dr.created_at]
-                    );
-                }
-            }
-
-            if (data.chitFunds) {
-                for (const cf of data.chitFunds) {
-                    await db.runAsync(
-                        'INSERT INTO chit_funds (id, name, total_members, monthly_amount, total_pot, duration_months, start_date, foreman_commission, status, my_turn_month, notes, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-                        [cf.id, cf.name, cf.total_members, cf.monthly_amount, cf.total_pot, cf.duration_months, cf.start_date, cf.foreman_commission, cf.status, cf.my_turn_month, cf.notes ?? null, cf.created_at]
-                    );
-                }
-            }
-
-            if (data.chitMonthlyRecords) {
-                for (const cm of data.chitMonthlyRecords) {
-                    await db.runAsync(
-                        'INSERT INTO chit_monthly_records (id, chit_id, month_number, month_date, amount_paid, payment_date, payment_status, winner_name, winner_is_me, bid_amount, pot_amount, commission_deducted, net_received, dividend_received, account_id, notes, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-                        [cm.id, cm.chit_id, cm.month_number, cm.month_date, cm.amount_paid, cm.payment_date, cm.payment_status, cm.winner_name, cm.winner_is_me, cm.bid_amount, cm.pot_amount, cm.commission_deducted, cm.net_received, cm.dividend_received, cm.account_id, cm.notes ?? null, cm.created_at]
-                    );
-                }
-            }
-
-            if (data.chitMembers) {
-                for (const mb of data.chitMembers) {
-                    await db.runAsync(
-                        'INSERT INTO chit_members (id, chit_id, member_name, member_turn_month, notes) VALUES (?, ?, ?, ?, ?)',
-                        [mb.id, mb.chit_id, mb.member_name, mb.member_turn_month, mb.notes ?? null]
-                    );
-                }
-            }
-
-            if (data.emiRecords) {
-                for (const er of data.emiRecords) {
-                    await db.runAsync(
-                        'INSERT INTO emi_records (id, name, lender_name, principal, total_amount, emi_amount, interest_rate, tenure_months, start_date, due_day, is_autopay, autopay_account_id, status, category, notes, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-                        [er.id, er.name, er.lender_name ?? null, er.principal, er.total_amount, er.emi_amount, er.interest_rate, er.tenure_months, er.start_date, er.due_day, er.is_autopay, er.autopay_account_id, er.status, er.category, er.notes ?? null, er.created_at, er.updated_at]
-                    );
-                }
-            }
-
-            if (data.emiPayments) {
-                for (const ep of data.emiPayments) {
-                    await db.runAsync(
-                        'INSERT INTO emi_payments (id, emi_id, month_number, due_date, paid_date, amount_paid, principal_component, interest_component, outstanding_balance, payment_status, payment_mode, account_id, transaction_id, notes, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-                        [ep.id, ep.emi_id, ep.month_number, ep.due_date, ep.paid_date, ep.amount_paid, ep.principal_component, ep.interest_component, ep.outstanding_balance, ep.payment_status, ep.payment_mode, ep.account_id, ep.transaction_id, ep.notes ?? null, ep.created_at]
-                    );
-                }
-            }
-
-            if (data.notificationSchedules) {
-                for (const ns of data.notificationSchedules) {
-                    await db.runAsync(
-                        'INSERT INTO notification_schedules (id, item_type, item_id, notification_id, trigger_type, scheduled_for, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
-                        [ns.id, ns.item_type, ns.item_id, ns.notification_id, ns.trigger_type, ns.scheduled_for, ns.created_at]
-                    );
-                }
-            }
-
-            if (data.dailyReportCache) {
-                for (const dr of data.dailyReportCache) {
-                    await db.runAsync(
-                        'INSERT INTO daily_report_cache (id, report_date, total_expense, total_income, top_category, top_category_amount, transaction_count, month_expense_to_date, current_balance, last_updated) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-                        [dr.id, dr.report_date, dr.total_expense, dr.total_income, dr.top_category, dr.top_category_amount, dr.transaction_count, dr.month_expense_to_date, dr.current_balance, dr.last_updated]
-                    );
-                }
-            }
-
-            // --- v4.2.0 Restore: Investments & Salary Hub ---
-            if (data.investmentTransactions) {
-                for (const it of data.investmentTransactions) {
-                    await db.runAsync(
-                        `INSERT INTO investment_transactions
-                         (id, investment_id, type, units, price_per_unit, amount, fees, date, account_id, transaction_id, paired_tx_id, status, realized_gain, tax_deduction_id, notes, created_at)
-                         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-                        [it.id, it.investment_id, it.type, it.units ?? 0, it.price_per_unit ?? 0, it.amount, it.fees ?? 0, it.date, it.account_id ?? null, it.transaction_id ?? null, it.paired_tx_id ?? null, it.status ?? 'settled', it.realized_gain ?? null, it.tax_deduction_id ?? null, it.notes ?? null, it.created_at ?? Date.now()]
-                    );
-                }
-            }
-
-            if (data.sipPlans) {
-                for (const sp of data.sipPlans) {
-                    await db.runAsync(
-                        `INSERT INTO sip_plans
-                         (id, investment_id, amount, frequency, day_of_month, start_date, end_date, step_up_percent, last_step_up_year, account_id, auto_mode, last_run_date, next_due_date, is_active, created_at, updated_at)
-                         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-                        [sp.id, sp.investment_id, sp.amount, sp.frequency ?? 'monthly', sp.day_of_month ?? 5, sp.start_date, sp.end_date ?? null, sp.step_up_percent ?? 0, sp.last_step_up_year ?? null, sp.account_id ?? null, sp.auto_mode ?? 'confirm', sp.last_run_date ?? null, sp.next_due_date, sp.is_active ?? 1, sp.created_at ?? Date.now(), sp.updated_at ?? Date.now()]
-                    );
-                }
-            }
-
-            if (data.investmentValuations) {
-                for (const iv of data.investmentValuations) {
-                    await db.runAsync(
-                        'INSERT INTO investment_valuations (id, date, total_invested, total_value, created_at) VALUES (?, ?, ?, ?, ?)',
-                        [iv.id, iv.date, iv.total_invested, iv.total_value, iv.created_at ?? Date.now()]
-                    );
-                }
-            }
-
-            if (data.salaryProfile) {
-                for (const sp of data.salaryProfile) {
-                    await db.runAsync(
-                        `INSERT INTO salary_profile
-                         (id, monthly_salary, salary_day, income_source_ids, primary_account_id, auto_detect_enabled, min_salary_amount, last_known_salary, is_setup_complete, created_at, updated_at)
-                         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-                        [sp.id, sp.monthly_salary ?? 0, sp.salary_day ?? 1, sp.income_source_ids ?? '[]', sp.primary_account_id ?? null, sp.auto_detect_enabled ?? 1, sp.min_salary_amount ?? 5000, sp.last_known_salary ?? 0, sp.is_setup_complete ?? 0, sp.created_at ?? Date.now(), sp.updated_at ?? Date.now()]
-                    );
-                }
-            }
-
-            if (data.salaryRuleSets) {
-                for (const rs of data.salaryRuleSets) {
-                    await db.runAsync(
-                        `INSERT INTO salary_rule_sets
-                         (id, name, template_key, is_active, income_basis, manual_income, income_category_ids, trigger_min_amount, created_at, updated_at)
-                         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-                        [rs.id, rs.name, rs.template_key ?? 'custom', rs.is_active ?? 0, rs.income_basis ?? 'received', rs.manual_income ?? 0, rs.income_category_ids ?? '[]', rs.trigger_min_amount ?? 5000, rs.created_at ?? Date.now(), rs.updated_at ?? Date.now()]
-                    );
-                }
-            }
-
-            if (data.salaryRuleItems) {
-                for (const ri of data.salaryRuleItems) {
-                    await db.runAsync(
-                        `INSERT INTO salary_rule_items (id, rule_set_id, bucket_type, label, mode, value, dest_type, dest_id, order_index)
-                         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-                        [ri.id, ri.rule_set_id, ri.bucket_type, ri.label, ri.mode ?? 'percent', ri.value ?? 0, ri.dest_type ?? 'none', ri.dest_id ?? null, ri.order_index ?? 0]
-                    );
-                }
-            }
-
-            if (data.salaryRuleRuns) {
-                for (const rr of data.salaryRuleRuns) {
-                    await db.runAsync(
-                        `INSERT INTO salary_rule_runs (id, rule_set_id, cycle_start, cycle_end, income_amount, status, created_at)
-                         VALUES (?, ?, ?, ?, ?, ?, ?)`,
-                        [rr.id, rr.rule_set_id, rr.cycle_start, rr.cycle_end, rr.income_amount, rr.status ?? 'pending', rr.created_at ?? Date.now()]
-                    );
-                }
-            }
-
-            if (data.salaryRuleRunItems) {
-                for (const rri of data.salaryRuleRunItems) {
-                    await db.runAsync(
-                        `INSERT INTO salary_rule_run_items (id, run_id, rule_item_id, planned_amount, moved_amount, transaction_id)
-                         VALUES (?, ?, ?, ?, ?, ?)`,
-                        [rri.id, rri.run_id, rri.rule_item_id, rri.planned_amount, rri.moved_amount ?? 0, rri.transaction_id ?? null]
-                    );
-                }
-            }
-
-            if (data.salaryCycles) {
-                for (const sc of data.salaryCycles) {
-                    await db.runAsync(
-                        `INSERT INTO salary_cycles
-                         (id, cycle_start, cycle_end, expected_salary, actual_salary, income_transaction_id, rule_set_id, run_id, planned_allocation_json, actual_allocation_json, adherence_score, surplus_amount, surplus_swept, status, created_at, updated_at)
-                         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-                        [sc.id, sc.cycle_start, sc.cycle_end, sc.expected_salary ?? 0, sc.actual_salary ?? 0, sc.income_transaction_id ?? null, sc.rule_set_id ?? null, sc.run_id ?? null, sc.planned_allocation_json ?? null, sc.actual_allocation_json ?? null, sc.adherence_score ?? null, sc.surplus_amount ?? 0, sc.surplus_swept ?? 0, sc.status ?? 'active', sc.created_at ?? Date.now(), sc.updated_at ?? Date.now()]
-                    );
-                }
-            }
-        });
-
-        Alert.alert("Success", "Data restored successfully! The app will reload to apply changes.");
-
+        Alert.alert('Success', 'Data restored successfully! The app will reload to apply changes.');
     } catch (e) {
-        console.error("Restore Transaction Failed", e);
-        Alert.alert("Restore Failed", "Database error during restore. No changes were applied.");
-        throw e; // trigger rollback
+        console.error('Restore Transaction Failed', e);
+        Alert.alert('Restore Failed', `Database error during restore: ${e instanceof Error ? e.message : String(e)}. No changes were applied.`);
+        throw e;
     }
 };

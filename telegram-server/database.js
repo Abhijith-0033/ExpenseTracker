@@ -1,3 +1,5 @@
+'use strict';
+
 const Database = require('better-sqlite3');
 const path = require('path');
 const fs = require('fs');
@@ -61,8 +63,7 @@ function initTables() {
     );
   `);
 
-  // ── Safe migration: add subcategory + account columns if missing ──────────
-  // This handles databases that were created before this upgrade.
+  // Safe migration: add subcategory + account columns if missing
   const ptCols = db.prepare("PRAGMA table_info(pending_transactions)").all().map(r => r.name);
   if (!ptCols.includes('subcategory')) {
     db.exec("ALTER TABLE pending_transactions ADD COLUMN subcategory TEXT DEFAULT NULL;");
@@ -126,6 +127,20 @@ function updateTransactionStatus(id, status, processedAt = null) {
   }
 }
 
+function updateTransactionStatusIfPending(id, appUserId, nextStatus) {
+  const info = getDb().prepare(
+    "UPDATE pending_transactions SET status = ? WHERE id = ? AND app_user_id = ? AND status = 'pending'"
+  ).run(nextStatus, id, appUserId);
+  return info.changes > 0;
+}
+
+function updatePendingAccount(id, appUserId, accountName) {
+  const info = getDb().prepare(
+    "UPDATE pending_transactions SET account = ? WHERE id = ? AND app_user_id = ? AND status = 'pending'"
+  ).run(accountName, id, appUserId);
+  return info.changes > 0;
+}
+
 function getTransactionById(id) {
   return getDb().prepare('SELECT * FROM pending_transactions WHERE id = ?').get(id);
 }
@@ -157,13 +172,24 @@ function updateCommandResult(id, result) {
   getDb().prepare('UPDATE command_log SET result = ? WHERE id = ?').run(result, id);
 }
 
+function updateCommandResultOwned(id, appUserId, result) {
+  const info = getDb().prepare(
+    'UPDATE command_log SET result = ? WHERE id = ? AND app_user_id = ?'
+  ).run(result, id, appUserId);
+  return info.changes > 0;
+}
+
 // --- Category sync ---
 function syncCategories(appUserId, categories) {
-  getDb().prepare('DELETE FROM user_categories WHERE app_user_id = ?').run(appUserId);
-  const insert = getDb().prepare('INSERT INTO user_categories (app_user_id, category) VALUES (?, ?)');
-  for (const cat of categories) {
-    insert.run(appUserId, cat);
-  }
+  const database = getDb();
+  const runSync = database.transaction((userId, cats) => {
+    database.prepare('DELETE FROM user_categories WHERE app_user_id = ?').run(userId);
+    const insert = database.prepare('INSERT INTO user_categories (app_user_id, category) VALUES (?, ?)');
+    for (const cat of cats) {
+      insert.run(userId, cat);
+    }
+  });
+  runSync(appUserId, categories);
 }
 
 function getUserCategories(appUserId) {
@@ -180,11 +206,14 @@ module.exports = {
   insertPendingTransaction,
   getPendingTransactions,
   updateTransactionStatus,
+  updateTransactionStatusIfPending,
+  updatePendingAccount,
   getTransactionById,
   getLastProcessedTransaction,
   insertCommandLog,
   getPendingCommands,
   updateCommandResult,
+  updateCommandResultOwned,
   syncCategories,
   getUserCategories,
 };

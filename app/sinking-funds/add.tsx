@@ -1,22 +1,35 @@
-import React, { useState, useMemo } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, Switch } from 'react-native';
+import React, { useState, useMemo, useRef, useEffect } from 'react';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, Switch, Alert, ActivityIndicator } from 'react-native';
 import { useRouter } from 'expo-router';
 import { ArrowLeft } from 'lucide-react-native';
+import { format } from 'date-fns';
 import { Colors, Typography, Layout } from '../../constants/Theme';
+import { useTheme } from '../../context/ThemeContext';
 import { formatCurrency } from '../../utils/currency';
+import { parseDate } from '../../utils/dateUtils';
 import { addSinkingFund } from '../../services/sinkingfunds/sinkingFundService';
 import { calculateMonthlyContribution } from '../../services/sinkingfunds/SinkingFundEngine';
 import { Snackbar } from '../../components/Snackbar';
 export default function AddSinkingFundScreen() {
   const router = useRouter();
-  const today = new Date().toISOString().split('T')[0];
+  const { colors, radius, isDark } = useTheme();
+  const today = format(new Date(), 'yyyy-MM-dd');
   const [name, setName] = useState('');
   const [targetAmount, setTargetAmount] = useState('');
   const [targetDate, setTargetDate] = useState('');
   const [startDate, setStartDate] = useState(today);
   const [notes, setNotes] = useState('');
   const [isRecurring, setIsRecurring] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
   const [snackbarVisible, setSnackbarVisible] = useState(false);
+  const navTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (navTimerRef.current) clearTimeout(navTimerRef.current);
+    };
+  }, []);
 
   const monthlyContrib = useMemo(() => {
     const ta = parseFloat(targetAmount);
@@ -25,70 +38,113 @@ export default function AddSinkingFundScreen() {
   }, [targetAmount, targetDate, startDate]);
 
   const handleSave = async () => {
-    const ta = parseFloat(targetAmount);
-    if (!name.trim()) { return; }
-    if (!ta || ta <= 0) { return; }
-    if (!targetDate) { return; }
+    if (saving || submitted) return;
 
-    await addSinkingFund({
-      name: name.trim(),
-      target_amount: ta,
-      target_date: targetDate,
-      start_date: startDate,
-      monthly_contribution: monthlyContrib,
-      current_saved: 0,
-      status: 'active',
-      is_recurring_annual: isRecurring ? 1 : 0,
-      notes: notes || undefined,
-    } as any);
-    setSnackbarVisible(true);
-    setTimeout(() => router.back(), 800);
+    const trimmedName = name.trim();
+    if (!trimmedName) {
+      Alert.alert('Validation Error', 'Please enter a fund name.');
+      return;
+    }
+
+    const ta = parseFloat(targetAmount);
+    if (!Number.isFinite(ta) || ta <= 0) {
+      Alert.alert('Validation Error', 'Please enter a valid positive target amount.');
+      return;
+    }
+
+    const trimmedTargetDate = targetDate.trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(trimmedTargetDate) || !parseDate(trimmedTargetDate)) {
+      Alert.alert('Validation Error', 'Please enter a valid target date in YYYY-MM-DD format.');
+      return;
+    }
+
+    const trimmedStartDate = startDate.trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(trimmedStartDate) || !parseDate(trimmedStartDate)) {
+      Alert.alert('Validation Error', 'Please enter a valid start date in YYYY-MM-DD format.');
+      return;
+    }
+
+    if (trimmedTargetDate < trimmedStartDate) {
+      Alert.alert('Validation Error', 'Target date must be on or after the start date.');
+      return;
+    }
+
+    try {
+      setSaving(true);
+      await addSinkingFund({
+        name: trimmedName,
+        target_amount: ta,
+        target_date: trimmedTargetDate,
+        start_date: trimmedStartDate,
+        monthly_contribution: monthlyContrib,
+        current_saved: 0,
+        status: 'active',
+        is_recurring_annual: isRecurring ? 1 : 0,
+        notes: notes.trim() || undefined,
+      } as any);
+      setSubmitted(true);
+      setSnackbarVisible(true);
+      navTimerRef.current = setTimeout(() => router.back(), 800);
+    } catch (e: any) {
+      console.error('Failed to add sinking fund:', e);
+      Alert.alert('Error', e?.message || 'Failed to create sinking fund.');
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
-    <View style={styles.container}>
-      <View style={styles.header}>
+    <View style={[styles.container, { backgroundColor: colors.gray[50] }]}>
+      <View style={[styles.header, { backgroundColor: colors.white }]}>
         <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
-          <ArrowLeft size={24} color={Colors.gray[900]} />
+          <ArrowLeft size={24} color={colors.gray[900]} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>New Sinking Fund</Text>
+        <Text style={[styles.headerTitle, { color: colors.gray[900] }]}>New Sinking Fund</Text>
         <View style={{ width: 40 }} />
       </View>
 
       <ScrollView style={styles.scroll} showsVerticalScrollIndicator={false}>
-        <View style={styles.card}>
-          <Text style={styles.label}>Fund Name *</Text>
-          <TextInput style={styles.input} value={name} onChangeText={setName} placeholder="e.g. Annual Insurance, Diwali Shopping" />
+        <View style={[styles.card, { backgroundColor: colors.white, borderRadius: radius.lg }]}>
+          <Text style={[styles.label, { color: colors.gray[700] }]}>Fund Name *</Text>
+          <TextInput style={[styles.input, { backgroundColor: colors.gray[50], borderColor: colors.gray[200], borderRadius: radius.lg, color: colors.gray[900] }]} value={name} onChangeText={setName} placeholder="e.g. Annual Insurance, Diwali Shopping" placeholderTextColor={colors.gray[400]} />
 
-          <Text style={styles.label}>Target Amount (₹) *</Text>
-          <TextInput style={styles.input} keyboardType="numeric" value={targetAmount} onChangeText={setTargetAmount} placeholder="e.g. 50000" />
+          <Text style={[styles.label, { color: colors.gray[700] }]}>Target Amount (₹) *</Text>
+          <TextInput style={[styles.input, { backgroundColor: colors.gray[50], borderColor: colors.gray[200], borderRadius: radius.lg, color: colors.gray[900] }]} keyboardType="numeric" value={targetAmount} onChangeText={setTargetAmount} placeholder="e.g. 50000" placeholderTextColor={colors.gray[400]} />
 
-          <Text style={styles.label}>Target Date *</Text>
-          <TextInput style={styles.input} value={targetDate} onChangeText={setTargetDate} placeholder="YYYY-MM-DD" />
+          <Text style={[styles.label, { color: colors.gray[700] }]}>Target Date *</Text>
+          <TextInput style={[styles.input, { backgroundColor: colors.gray[50], borderColor: colors.gray[200], borderRadius: radius.lg, color: colors.gray[900] }]} value={targetDate} onChangeText={setTargetDate} placeholder="YYYY-MM-DD" placeholderTextColor={colors.gray[400]} />
 
-          <Text style={styles.label}>Start Date</Text>
-          <TextInput style={styles.input} value={startDate} onChangeText={setStartDate} placeholder="YYYY-MM-DD" />
+          <Text style={[styles.label, { color: colors.gray[700] }]}>Start Date</Text>
+          <TextInput style={[styles.input, { backgroundColor: colors.gray[50], borderColor: colors.gray[200], borderRadius: radius.lg, color: colors.gray[900] }]} value={startDate} onChangeText={setStartDate} placeholder="YYYY-MM-DD" placeholderTextColor={colors.gray[400]} />
 
           {monthlyContrib > 0 && (
-            <View style={styles.contributionPreview}>
-              <Text style={styles.contributionLabel}>Monthly Contribution Required</Text>
-              <Text style={styles.contributionAmount}>{formatCurrency(monthlyContrib)}/month</Text>
+            <View style={[styles.contributionPreview, { backgroundColor: isDark ? `${colors.primary[500]}1A` : Colors.primary[50], borderRadius: radius.md }]}>
+              <Text style={[styles.contributionLabel, { color: colors.primary[600] }]}>Monthly Contribution Required</Text>
+              <Text style={[styles.contributionAmount, { color: isDark ? colors.primary[400] : Colors.primary[700] }]}>{formatCurrency(monthlyContrib)}/month</Text>
             </View>
           )}
 
-          <Text style={styles.label}>Notes (Optional)</Text>
-          <TextInput style={[styles.input, styles.textArea]} value={notes} onChangeText={setNotes} multiline placeholder="e.g. LIC renewal, school fees..." />
+          <Text style={[styles.label, { color: colors.gray[700] }]}>Notes (Optional)</Text>
+          <TextInput style={[styles.input, styles.textArea, { backgroundColor: colors.gray[50], borderColor: colors.gray[200], borderRadius: radius.lg, color: colors.gray[900] }]} value={notes} onChangeText={setNotes} multiline placeholder="e.g. LIC renewal, school fees..." placeholderTextColor={colors.gray[400]} />
 
           <View style={styles.toggleRow}>
             <View style={{ flex: 1 }}>
-              <Text style={styles.label}>Recurring Annual?</Text>
-              <Text style={styles.toggleSub}>Auto-recreate next year after target date</Text>
+              <Text style={[styles.label, { color: colors.gray[700] }]}>Recurring Annual?</Text>
+              <Text style={[styles.toggleSub, { color: colors.gray[400] }]}>Auto-recreate next year after target date</Text>
             </View>
-            <Switch value={isRecurring} onValueChange={setIsRecurring} trackColor={{ true: Colors.primary[500], false: Colors.gray[200] }} thumbColor={Colors.white} />
+            <Switch value={isRecurring} onValueChange={setIsRecurring} trackColor={{ true: colors.primary[500], false: colors.gray[200] }} thumbColor="#FFFFFF" />
           </View>
 
-          <TouchableOpacity style={styles.saveBtn} onPress={handleSave}>
-            <Text style={styles.saveBtnText}>Create Fund</Text>
+          <TouchableOpacity
+            style={[styles.saveBtn, { backgroundColor: colors.primary[600], borderRadius: radius.lg }, (saving || submitted) && { opacity: 0.7 }]}
+            onPress={handleSave}
+            disabled={saving || submitted}
+          >
+            {saving ? (
+              <ActivityIndicator size="small" color="#FFFFFF" />
+            ) : (
+              <Text style={styles.saveBtnText}>Create Fund</Text>
+            )}
           </TouchableOpacity>
         </View>
         <View style={{ height: 60 }} />

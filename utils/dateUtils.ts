@@ -1,11 +1,36 @@
-import { format, parse, isValid, addMonths as dateFnsAddMonths, startOfMonth, endOfMonth, isSameDay as dateFnsIsSameDay, differenceInDays } from 'date-fns';
+import { format, isValid, startOfMonth, endOfMonth, isSameDay as dateFnsIsSameDay, differenceInCalendarDays } from 'date-fns';
+
+const BARE_DATE_REGEX = /^(\d{4})-(\d{2})-(\d{2})$/;
 
 /**
  * Parses a string into a Date object safely.
+ * Bare YYYY-MM-DD strings are constructed in local time with calendar validity checks.
  */
 export function parseDate(dateString: string | null | undefined): Date | null {
-    if (!dateString) return null;
-    const date = new Date(dateString);
+    if (!dateString || typeof dateString !== 'string') return null;
+    const trimmed = dateString.trim();
+    if (!trimmed) return null;
+
+    const bareMatch = BARE_DATE_REGEX.exec(trimmed);
+    if (bareMatch) {
+        const year = Number(bareMatch[1]);
+        const month = Number(bareMatch[2]);
+        const day = Number(bareMatch[3]);
+        if (month < 1 || month > 12 || day < 1 || day > 31) {
+            return null;
+        }
+        const localDate = new Date(year, month - 1, day);
+        if (
+            localDate.getFullYear() !== year ||
+            localDate.getMonth() !== month - 1 ||
+            localDate.getDate() !== day
+        ) {
+            return null;
+        }
+        return localDate;
+    }
+
+    const date = new Date(trimmed);
     if (!isValid(date) || isNaN(date.getTime())) {
         return null;
     }
@@ -16,19 +41,23 @@ export function parseDate(dateString: string | null | undefined): Date | null {
  * Returns a consistent formatted date display.
  */
 export function formatDate(dateInput: string | Date | number, formatStr: string = 'dd MMM yyyy'): string {
-    const date = typeof dateInput === 'string' || typeof dateInput === 'number' ? new Date(dateInput) : dateInput;
-    if (!isValid(date)) return '';
+    const date = typeof dateInput === 'string'
+        ? parseDate(dateInput)
+        : typeof dateInput === 'number'
+            ? new Date(dateInput)
+            : dateInput;
+    if (!date || !isValid(date)) return '';
     return format(date, formatStr);
 }
 
 /**
- * Calculates days between two dates.
+ * Calculates calendar days between two dates safely.
  */
 export function daysBetween(date1: Date | string, date2: Date | string): number {
     const d1 = typeof date1 === 'string' ? parseDate(date1) : date1;
     const d2 = typeof date2 === 'string' ? parseDate(date2) : date2;
-    if (!d1 || !d2) return 0;
-    return differenceInDays(d1, d2);
+    if (!d1 || !d2 || !isValid(d1) || !isValid(d2)) return 0;
+    return differenceInCalendarDays(d1, d2);
 }
 
 /**

@@ -1,7 +1,8 @@
 import React, { useEffect, useRef } from 'react';
 import { View, StyleSheet, Modal, Text } from 'react-native';
 import LottieView from 'lottie-react-native';
-import { Colors, Typography } from '../constants/Theme';
+import { Typography } from '../constants/Theme';
+import { useTheme } from '../context/ThemeContext';
 
 interface SuccessAnimationProps {
   visible: boolean;
@@ -10,6 +11,7 @@ interface SuccessAnimationProps {
 }
 
 export const SuccessAnimation = ({ visible, onAnimationFinish, message = "Success!" }: SuccessAnimationProps) => {
+  const { colors } = useTheme();
   const animationRef = useRef<LottieView>(null);
 
   useEffect(() => {
@@ -33,7 +35,7 @@ export const SuccessAnimation = ({ visible, onAnimationFinish, message = "Succes
       statusBarTranslucent={true}
     >
       <View style={styles.overlay}>
-        <View style={styles.container}>
+        <View style={[styles.container, { backgroundColor: colors.white }]}>
           <LottieView
             ref={animationRef}
             source={require('../assets/animations/check-mark.json')}
@@ -43,7 +45,7 @@ export const SuccessAnimation = ({ visible, onAnimationFinish, message = "Succes
             style={styles.lottie}
             resizeMode="contain"
           />
-          <Text style={styles.message}>{message}</Text>
+          <Text style={[styles.message, { color: colors.gray[900] }]}>{message}</Text>
         </View>
       </View>
     </Modal>
@@ -62,7 +64,6 @@ const styles = StyleSheet.create({
     minHeight: 200,
     paddingHorizontal: 20,
     paddingVertical: 24,
-    backgroundColor: Colors.white,
     borderRadius: 28,
     justifyContent: 'center',
     alignItems: 'center',
@@ -79,7 +80,6 @@ const styles = StyleSheet.create({
   message: {
     fontSize: Typography.size.md,
     fontFamily: Typography.family.bold,
-    color: Colors.gray[900],
     textAlign: 'center',
     marginTop: 8,
   }

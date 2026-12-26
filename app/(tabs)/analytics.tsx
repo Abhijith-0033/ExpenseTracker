@@ -7,6 +7,7 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 
 import { Colors, Layout, Typography } from '../../constants/Theme';
+import { useTheme } from '../../context/ThemeContext';
 import { Card } from '../../components/ui/Card';
 import {
     CategoryTotal,
@@ -48,6 +49,7 @@ const screenWidth = Dimensions.get('window').width;
 
 function AnalyticsContent() {
     const router = useRouter();
+    const { colors, radius, isDark } = useTheme();
 
     const [loading, setLoading] = useState(true);
     const [loadingSubcats, setLoadingSubcats] = useState(false);
@@ -165,56 +167,59 @@ function AnalyticsContent() {
     const renderHeader = () => (
         <View style={styles.header}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-                <Text style={styles.headerTitle}>Analytics</Text>
-                <TouchableOpacity onPress={() => router.push('/budgets' as any)} style={styles.budgetBtn}>
-                    <Text style={styles.budgetBtnText}>Manage Budgets</Text>
+                <Text style={[styles.headerTitle, { color: colors.gray[900] }]}>Analytics</Text>
+                <TouchableOpacity
+                    onPress={() => router.push('/budgets' as any)}
+                    style={[styles.budgetBtn, { backgroundColor: isDark ? `${colors.primary[500]}28` : colors.primary[100] }]}
+                >
+                    <Text style={[styles.budgetBtnText, { color: isDark ? colors.primary[400] : colors.primary[700] }]}>Manage Budgets</Text>
                 </TouchableOpacity>
             </View>
 
             <View style={styles.controlsRow}>
-                <View style={styles.toggleContainer}>
+                <View style={[styles.toggleContainer, { backgroundColor: colors.gray[200] }]}>
                     <TouchableOpacity
-                        style={[styles.toggleBtn, viewMode === 'month' && styles.toggleBtnActive]}
+                        style={[styles.toggleBtn, viewMode === 'month' && [styles.toggleBtnActive, { backgroundColor: colors.white }]]}
                         onPress={() => setViewMode('month')}
                     >
-                        <Text style={[styles.toggleText, viewMode === 'month' && styles.toggleTextActive]}>Month</Text>
+                        <Text style={[styles.toggleText, { color: colors.gray[500] }, viewMode === 'month' && { color: colors.gray[900] }]}>Month</Text>
                     </TouchableOpacity>
                     <TouchableOpacity
-                        style={[styles.toggleBtn, viewMode === 'custom' && styles.toggleBtnActive]}
+                        style={[styles.toggleBtn, viewMode === 'custom' && [styles.toggleBtnActive, { backgroundColor: colors.white }]]}
                         onPress={() => setViewMode('custom')}
                     >
-                        <Text style={[styles.toggleText, viewMode === 'custom' && styles.toggleTextActive]}>Custom</Text>
+                        <Text style={[styles.toggleText, { color: colors.gray[500] }, viewMode === 'custom' && { color: colors.gray[900] }]}>Custom</Text>
                     </TouchableOpacity>
                     <TouchableOpacity
-                        style={[styles.toggleBtn, viewMode === 'all' && styles.toggleBtnActive]}
+                        style={[styles.toggleBtn, viewMode === 'all' && [styles.toggleBtnActive, { backgroundColor: colors.white }]]}
                         onPress={() => setViewMode('all')}
                     >
-                        <Text style={[styles.toggleText, viewMode === 'all' && styles.toggleTextActive]}>All</Text>
+                        <Text style={[styles.toggleText, { color: colors.gray[500] }, viewMode === 'all' && { color: colors.gray[900] }]}>All</Text>
                     </TouchableOpacity>
                 </View>
 
                 {viewMode === 'month' && (
-                    <View style={styles.monthSelector}>
+                    <View style={[styles.monthSelector, { backgroundColor: colors.white, borderColor: colors.gray[200] }]}>
                         <TouchableOpacity onPress={() => navigateMonth(-1)} style={styles.arrowBtn}>
-                            <ChevronLeft size={20} color={Colors.gray[700]} />
+                            <ChevronLeft size={20} color={colors.gray[700]} />
                         </TouchableOpacity>
-                        <Text style={styles.monthTitle}>{format(selectedMonth, 'MMM yyyy')}</Text>
+                        <Text style={[styles.monthTitle, { color: colors.gray[800] }]}>{format(selectedMonth, 'MMM yyyy')}</Text>
                         <TouchableOpacity onPress={() => navigateMonth(1)} style={styles.arrowBtn}>
-                            <ChevronRight size={20} color={Colors.gray[700]} />
+                            <ChevronRight size={20} color={colors.gray[700]} />
                         </TouchableOpacity>
                     </View>
                 )}
 
                 {viewMode === 'custom' && (
-                    <View style={styles.customRangeSelector}>
+                    <View style={[styles.customRangeSelector, { backgroundColor: colors.white, borderColor: colors.gray[200] }]}>
                         <TouchableOpacity onPress={() => setShowStartPicker(true)} style={styles.rangePart}>
-                            <Text style={styles.rangeText}>{format(customRange.start, 'MMM dd')}</Text>
+                            <Text style={[styles.rangeText, { color: colors.primary[600] }]}>{format(customRange.start, 'MMM dd')}</Text>
                         </TouchableOpacity>
-                        <Text style={styles.rangeDivider}>-</Text>
+                        <Text style={[styles.rangeDivider, { color: colors.gray[400] }]}>-</Text>
                         <TouchableOpacity onPress={() => setShowEndPicker(true)} style={styles.rangePart}>
-                            <Text style={styles.rangeText}>{format(customRange.end, 'MMM dd')}</Text>
+                            <Text style={[styles.rangeText, { color: colors.primary[600] }]}>{format(customRange.end, 'MMM dd')}</Text>
                         </TouchableOpacity>
-                        <Filter size={14} color={Colors.primary[600]} style={{ marginLeft: 6 }} />
+                        <Filter size={14} color={colors.primary[600]} style={{ marginLeft: 6 }} />
                     </View>
                 )}
             </View>
@@ -243,52 +248,52 @@ function AnalyticsContent() {
     );
 
     const renderChartTabs = () => (
-        <View style={styles.chartTabs}>
+        <View style={[styles.chartTabs, { backgroundColor: colors.gray[100] }]}>
             <TouchableOpacity
-                style={[styles.tab, activeChart === 'trend' && styles.activeTab]}
+                style={[styles.tab, activeChart === 'trend' && [styles.activeTab, { backgroundColor: colors.white }]]}
                 onPress={() => setActiveChart('trend')}
             >
-                <Text style={[styles.tabText, activeChart === 'trend' && styles.activeTabText]}>Trend</Text>
+                <Text style={[styles.tabText, { color: colors.gray[500] }, activeChart === 'trend' && { color: colors.primary[600] }]}>Trend</Text>
             </TouchableOpacity>
             <TouchableOpacity
-                style={[styles.tab, activeChart === 'distribution' && styles.activeTab]}
+                style={[styles.tab, activeChart === 'distribution' && [styles.activeTab, { backgroundColor: colors.white }]]}
                 onPress={() => setActiveChart('distribution')}
             >
-                <Text style={[styles.tabText, activeChart === 'distribution' && styles.activeTabText]}>Dist</Text>
+                <Text style={[styles.tabText, { color: colors.gray[500] }, activeChart === 'distribution' && { color: colors.primary[600] }]}>Dist</Text>
             </TouchableOpacity>
             <TouchableOpacity
-                style={[styles.tab, activeChart === 'stacked' && styles.activeTab]}
+                style={[styles.tab, activeChart === 'stacked' && [styles.activeTab, { backgroundColor: colors.white }]]}
                 onPress={() => setActiveChart('stacked')}
             >
-                <Text style={[styles.tabText, activeChart === 'stacked' && styles.activeTabText]}>Compare</Text>
+                <Text style={[styles.tabText, { color: colors.gray[500] }, activeChart === 'stacked' && { color: colors.primary[600] }]}>Compare</Text>
             </TouchableOpacity>
         </View>
     );
 
     if (loading && categoryTotals.length === 0) {
         return (
-            <View style={[styles.container, { justifyContent: 'center', alignItems: 'center' }]}>
-                <ActivityIndicator size="large" color={Colors.primary[500]} />
+            <View style={[styles.container, { backgroundColor: colors.gray[50], justifyContent: 'center', alignItems: 'center' }]}>
+                <ActivityIndicator size="large" color={colors.primary[500]} />
             </View>
         );
     }
 
     return (
-        <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-            <StatusBar barStyle="dark-content" backgroundColor="transparent" translucent />
+        <ScrollView style={[styles.container, { backgroundColor: colors.gray[50] }]} contentContainerStyle={styles.content}>
+            <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} backgroundColor="transparent" translucent />
 
             {renderHeader()}
 
             <MonthlyTrendSection />
 
             {/* Total Summary Card */}
-                    <Card style={styles.summaryCard}>
-                <Text style={styles.summaryLabel}>
+                    <Card style={[styles.summaryCard, { backgroundColor: isDark ? `${colors.primary[500]}1A` : colors.primary[50], borderColor: isDark ? `${colors.primary[500]}40` : colors.primary[100] }]}>
+                <Text style={[styles.summaryLabel, { color: isDark ? colors.primary[400] : colors.primary[700] }]}>
                     {viewMode === 'month' ? `Total Expense (${format(selectedMonth, 'MMM yyyy')})` : 
                      viewMode === 'custom' ? `Total (${format(customRange.start, 'MMM dd')} - ${format(customRange.end, 'MMM dd')})` :
                      'All Time Total Expense'}
                 </Text>
-                <Text style={styles.summaryValue}>{formatCurrency(totalExpense)}</Text>
+                <Text style={[styles.summaryValue, { color: isDark ? colors.primary[300] : colors.primary[900] }]}>{formatCurrency(totalExpense)}</Text>
             </Card>
 
             {/* Premium Forecast Section */}
@@ -337,7 +342,7 @@ function AnalyticsContent() {
 
             {/* Category Breakdown Section */}
             <View style={styles.sectionContainer}>
-                <Text style={styles.sectionTitle}>Detailed Breakdown</Text>
+                <Text style={[styles.sectionTitle, { color: colors.gray[900] }]}>Detailed Breakdown</Text>
                 {categoryTotals.length > 0 ? (
                     <CategoryBreakdownList
                         categoryData={categoryTotals}
@@ -348,21 +353,21 @@ function AnalyticsContent() {
                         totalAmount={totalExpense}
                     />
                 ) : (
-                    <Text style={styles.noData}>No data for this period</Text>
+                    <Text style={[styles.noData, { color: colors.gray[400] }]}>No data for this period</Text>
                 )}
             </View>
 
             {/* Advanced Visualizations */}
             <Card style={styles.sectionCard}>
                 <View style={styles.chartHeaderRow}>
-                    <Text style={styles.sectionTitle}>Visual Insights</Text>
+                    <Text style={[styles.sectionTitle, { color: colors.gray[900] }]}>Visual Insights</Text>
                 </View>
                 {renderChartTabs()}
 
                 <View style={styles.chartContent}>
                     {activeChart === 'trend' && (
                         <>
-                            <Text style={styles.chartSubtitle}>
+                            <Text style={[styles.chartSubtitle, { color: colors.gray[500] }]}>
                                 {viewMode === 'month' ? 'Daily Spending Trend' : 'Monthly Spending Trend'}
                             </Text>
                             <TrendLineChart
@@ -374,14 +379,14 @@ function AnalyticsContent() {
 
                     {activeChart === 'distribution' && (
                         <>
-                            <Text style={styles.chartSubtitle}>Expense Amount Distribution</Text>
+                            <Text style={[styles.chartSubtitle, { color: colors.gray[500] }]}>Expense Amount Distribution</Text>
                             <ExpenseHistogram data={distribution} />
                         </>
                     )}
 
                     {activeChart === 'stacked' && (
                         <>
-                            <Text style={styles.chartSubtitle}>Category Composition (Yearly)</Text>
+                            <Text style={[styles.chartSubtitle, { color: colors.gray[500] }]}>Category Composition (Yearly)</Text>
                             <MonthlyStackedBarChart data={stackedData} />
                         </>
                     )}
@@ -390,8 +395,8 @@ function AnalyticsContent() {
 
             {/* Weekly Expense Trend Section */}
             <Card style={styles.sectionCard}>
-                <Text style={styles.sectionTitle}>Weekly Expense Trend</Text>
-                <Text style={styles.chartSubtitle}>
+                <Text style={[styles.sectionTitle, { color: colors.gray[900] }]}>Weekly Expense Trend</Text>
+                <Text style={[styles.chartSubtitle, { color: colors.gray[500] }]}>
                     {format(selectedMonth, 'MMMM yyyy')}
                 </Text>
                 <WeeklyBarChart
@@ -401,8 +406,8 @@ function AnalyticsContent() {
 
             {/* Monthly Income vs Expense Section */}
             <Card style={styles.sectionCard}>
-                <Text style={styles.sectionTitle}>Monthly Income vs Expense</Text>
-                <Text style={styles.chartSubtitle}>
+                <Text style={[styles.sectionTitle, { color: colors.gray[900] }]}>Monthly Income vs Expense</Text>
+                <Text style={[styles.chartSubtitle, { color: colors.gray[500] }]}>
                     {selectedMonth.getFullYear()}
                 </Text>
                 <IncomeExpenseLineChart
@@ -419,29 +424,29 @@ function AnalyticsContent() {
             <View style={{ height: 80 }} />
 
             {/* Forecast Modal */}
-            <Modal visible={showForecastModal} transparent animationType="slide">
+            <Modal visible={showForecastModal} transparent animationType="slide" onRequestClose={() => setShowForecastModal(false)}>
                 <View style={styles.modalOverlay}>
-                    <View style={styles.modalContent}>
+                    <View style={[styles.modalContent, { backgroundColor: colors.white }]}>
                         <View style={styles.modalHeader}>
-                            <Text style={styles.modalTitle}>AI Forecast Analysis</Text>
+                            <Text style={[styles.modalTitle, { color: colors.gray[900] }]}>AI Forecast Analysis</Text>
                             <TouchableOpacity onPress={() => setShowForecastModal(false)}>
-                                <X size={24} color={Colors.gray[500]} />
+                                <X size={24} color={colors.gray[500]} />
                             </TouchableOpacity>
                         </View>
                         
                         {forecast && (
                             <ScrollView showsVerticalScrollIndicator={false}>
-                                <View style={styles.forecastModalTop}>
-                                    <Text style={styles.forecastModalLabel}>Predicted for {forecast.nextMonthName}</Text>
-                                    <Text style={styles.forecastModalAmount}>{formatCurrency(forecast.predictedTotal)}</Text>
-                                    <View style={[styles.confidenceBadge, { alignSelf: 'flex-start', marginTop: 8, backgroundColor: Colors.primary[100] }]}>
-                                        <Text style={[styles.confidenceText, { color: Colors.primary[700] }]}>{forecast.confidence.toUpperCase()} CONFIDENCE</Text>
+                                <View style={[styles.forecastModalTop, { backgroundColor: isDark ? `${colors.primary[500]}1A` : colors.primary[50], borderColor: isDark ? `${colors.primary[500]}40` : colors.primary[100] }]}>
+                                    <Text style={[styles.forecastModalLabel, { color: isDark ? colors.primary[400] : colors.primary[700] }]}>Predicted for {forecast.nextMonthName}</Text>
+                                    <Text style={[styles.forecastModalAmount, { color: isDark ? colors.primary[300] : colors.primary[900] }]}>{formatCurrency(forecast.predictedTotal)}</Text>
+                                    <View style={[styles.confidenceBadge, { alignSelf: 'flex-start', marginTop: 8, backgroundColor: isDark ? `${colors.primary[500]}30` : colors.primary[100] }]}>
+                                        <Text style={[styles.confidenceText, { color: isDark ? colors.primary[300] : colors.primary[700] }]}>{forecast.confidence.toUpperCase()} CONFIDENCE</Text>
                                     </View>
                                 </View>
 
                                 <View style={styles.forecastModalSection}>
-                                    <Text style={styles.forecastModalSectionTitle}>Historical Trend</Text>
-                                    <Text style={styles.chartSubtitle}>Past months vs prediction</Text>
+                                    <Text style={[styles.forecastModalSectionTitle, { color: colors.gray[900] }]}>Historical Trend</Text>
+                                    <Text style={[styles.chartSubtitle, { color: colors.gray[500] }]}>Past months vs prediction</Text>
                                     <View style={{ alignItems: 'center', marginVertical: 10 }}>
                                         <TrendLineChart 
                                             data={monthlyTrend} 
@@ -453,21 +458,21 @@ function AnalyticsContent() {
                                 </View>
 
                                 <View style={styles.forecastModalSection}>
-                                    <Text style={styles.forecastModalSectionTitle}>Expected Categories</Text>
+                                    <Text style={[styles.forecastModalSectionTitle, { color: colors.gray[900] }]}>Expected Categories</Text>
                                     {forecast.topCategories.map((c: any, i: number) => (
-                                        <View key={i} style={styles.forecastModalCatRow}>
+                                        <View key={i} style={[styles.forecastModalCatRow, { borderBottomColor: colors.gray[100] }]}>
                                             <View style={styles.forecastModalCatLeft}>
                                                 <View style={[styles.catColorDot, { backgroundColor: getValueColor(i) }]} />
-                                                <Text style={styles.forecastModalCatName}>{c.category}</Text>
+                                                <Text style={[styles.forecastModalCatName, { color: colors.gray[800] }]}>{c.category}</Text>
                                             </View>
-                                            <Text style={styles.forecastModalCatAmount}>{formatCurrency(c.predicted)}</Text>
+                                            <Text style={[styles.forecastModalCatAmount, { color: colors.gray[900] }]}>{formatCurrency(c.predicted)}</Text>
                                         </View>
                                     ))}
                                 </View>
                                 
-                                <View style={styles.forecastModalInfo}>
-                                    <Info size={16} color={Colors.gray[500]} style={{ marginTop: 2 }} />
-                                    <Text style={styles.forecastModalInfoText}>
+                                <View style={[styles.forecastModalInfo, { backgroundColor: colors.gray[50] }]}>
+                                    <Info size={16} color={colors.gray[500]} style={{ marginTop: 2 }} />
+                                    <Text style={[styles.forecastModalInfoText, { color: colors.gray[600] }]}>
                                         Predictions are based on your past spending habits. The more you use the app, the better the AI gets.
                                     </Text>
                                 </View>

@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { View, Text, StyleSheet, Animated } from 'react-native';
-import { Colors, Typography } from '../../constants/Theme';
+import { Typography } from '../../constants/Theme';
+import { useTheme } from '../../context/ThemeContext';
 
 export interface AmountDisplayProps {
   display: string;
@@ -17,6 +18,7 @@ export const AmountDisplay: React.FC<AmountDisplayProps> = ({
   hasError = false,
   errorMessage,
 }) => {
+  const { colors } = useTheme();
   const cursorOpacity = useRef(new Animated.Value(1)).current;
 
   useEffect(() => {
@@ -42,23 +44,23 @@ export const AmountDisplay: React.FC<AmountDisplayProps> = ({
 
   let amountColor = typeColor;
   if (hasError) {
-    amountColor = Colors.danger[600];
+    amountColor = colors.danger[600];
   } else if (isZero) {
-    amountColor = Colors.gray[300];
+    amountColor = colors.gray[300];
   }
 
   return (
     <View style={styles.container}>
       {/* Expression Line (e.g., "100 + 50") */}
       {!!expressionText && (
-        <Text style={styles.expressionText} numberOfLines={1}>
+        <Text style={[styles.expressionText, { color: colors.gray[400] }]} numberOfLines={1}>
           {expressionText}
         </Text>
       )}
 
       {/* Hero Amount Row */}
       <View style={styles.amountRow}>
-        <Text style={styles.currencySymbol}>₹</Text>
+        <Text style={[styles.currencySymbol, { color: colors.gray[400] }]}>₹</Text>
         <Text
           style={[styles.amountText, { color: amountColor }]}
           numberOfLines={1}
@@ -79,7 +81,7 @@ export const AmountDisplay: React.FC<AmountDisplayProps> = ({
 
       {/* Error Message */}
       {hasError && !!errorMessage && (
-        <Text style={styles.errorText}>{errorMessage}</Text>
+        <Text style={[styles.errorText, { color: colors.danger[600] }]}>{errorMessage}</Text>
       )}
     </View>
   );
@@ -95,7 +97,6 @@ const styles = StyleSheet.create({
   expressionText: {
     fontSize: Typography.size.sm,
     fontFamily: Typography.family.medium,
-    color: Colors.gray[400],
     marginBottom: 4,
   },
   amountRow: {
@@ -106,7 +107,6 @@ const styles = StyleSheet.create({
   currencySymbol: {
     fontSize: 28,
     fontFamily: Typography.family.regular,
-    color: Colors.gray[400],
     marginRight: 4,
     marginBottom: 8,
   },
@@ -125,7 +125,6 @@ const styles = StyleSheet.create({
   errorText: {
     fontSize: Typography.size.xs,
     fontFamily: Typography.family.medium,
-    color: Colors.danger[600],
     marginTop: 6,
   },
 });

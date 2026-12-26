@@ -3,7 +3,8 @@ import { View, Text, StyleSheet, TouchableOpacity, Modal, Linking, Alert } from 
 import { ArrowRight, CheckCircle2, QrCode, Banknote, Trash2, X } from 'lucide-react-native';
 import { BalancePaise, SettlementPaise, formatPaise } from '../../services/billSplitterEngine';
 import { BillGroupMember, SettlementPayment } from '../../services/billSplitter';
-import { Colors, Layout, Typography } from '../../constants/Theme';
+import { Layout, Typography } from '../../constants/Theme';
+import { useTheme } from '../../context/ThemeContext';
 
 interface BalancesTabProps {
   settlements: SettlementPaise[];
@@ -29,6 +30,7 @@ export const BalancesTab: React.FC<BalancesTabProps> = ({
   onSettle,
   onDeletePayment,
 }) => {
+  const { colors, isDark } = useTheme();
   const [selectedSettlement, setSelectedSettlement] = useState<SettlementPaise | null>(null);
 
   const getMemberUpi = (memberId: number): string | undefined => {
@@ -64,8 +66,8 @@ export const BalancesTab: React.FC<BalancesTabProps> = ({
     <View style={styles.container}>
       {/* 1. Who Owes Whom (Settlement Plan) */}
       <View style={styles.sectionHeader}>
-        <Text style={styles.sectionTitle}>Who Owes Whom</Text>
-        <Text style={styles.sectionSubtitle}>Simplified minimal transactions</Text>
+        <Text style={[styles.sectionTitle, { color: colors.gray[900] }]}>Who Owes Whom</Text>
+        <Text style={[styles.sectionSubtitle, { color: colors.gray[500] }]}>Simplified minimal transactions</Text>
       </View>
 
       {settlements.length > 0 ? (
@@ -76,37 +78,37 @@ export const BalancesTab: React.FC<BalancesTabProps> = ({
             const isMeCreditor = myMemberId === s.toId;
 
             return (
-              <View key={`settlement-${s.fromId}-${s.toId}-${index}`} style={styles.settlementCard}>
+              <View key={`settlement-${s.fromId}-${s.toId}-${index}`} style={[styles.settlementCard, { backgroundColor: colors.white, borderColor: colors.gray[200] }]}>
                 <View style={styles.settlementRow}>
                   {/* From Member */}
                   <View style={styles.memberCol}>
-                    <View style={[styles.avatar, styles.debtorAvatar]}>
-                      <Text style={styles.avatarText}>{s.fromName.charAt(0).toUpperCase()}</Text>
+                    <View style={[styles.avatar, { backgroundColor: isDark ? `${colors.danger[500]}22` : colors.danger[50] }]}>
+                      <Text style={[styles.avatarText, { color: colors.gray[800] }]}>{s.fromName.charAt(0).toUpperCase()}</Text>
                     </View>
-                    <Text style={styles.memberName} numberOfLines={1}>
+                    <Text style={[styles.memberName, { color: colors.gray[900] }]} numberOfLines={1}>
                       {s.fromName} {isMeDebtor ? '(You)' : ''}
                     </Text>
                   </View>
 
                   {/* Arrow & Amount */}
                   <View style={styles.transferCol}>
-                    <Text style={styles.settlementAmount}>{formatPaise(s.amountPaise)}</Text>
+                    <Text style={[styles.settlementAmount, { color: colors.gray[900] }]}>{formatPaise(s.amountPaise)}</Text>
                     <View style={styles.arrowRow}>
-                      <View style={styles.arrowLine} />
-                      <ArrowRight size={16} color={Colors.primary[600]} />
+                      <View style={[styles.arrowLine, { backgroundColor: colors.primary[200] }]} />
+                      <ArrowRight size={16} color={colors.primary[600]} />
                     </View>
                   </View>
 
                   {/* To Member */}
                   <View style={styles.memberCol}>
-                    <View style={[styles.avatar, styles.creditorAvatar]}>
-                      <Text style={styles.avatarText}>{s.toName.charAt(0).toUpperCase()}</Text>
+                    <View style={[styles.avatar, { backgroundColor: isDark ? `${colors.success[500]}22` : colors.success[50] }]}>
+                      <Text style={[styles.avatarText, { color: colors.gray[800] }]}>{s.toName.charAt(0).toUpperCase()}</Text>
                     </View>
-                    <Text style={styles.memberName} numberOfLines={1}>
+                    <Text style={[styles.memberName, { color: colors.gray[900] }]} numberOfLines={1}>
                       {s.toName} {isMeCreditor ? '(You)' : ''}
                     </Text>
                     {creditorUpi ? (
-                      <Text style={styles.upiChip} numberOfLines={1}>
+                      <Text style={[styles.upiChip, { color: colors.primary[600] }]} numberOfLines={1}>
                         UPI: {creditorUpi}
                       </Text>
                     ) : null}
@@ -115,31 +117,31 @@ export const BalancesTab: React.FC<BalancesTabProps> = ({
 
                 {/* Settle Action Button */}
                 <TouchableOpacity
-                  style={styles.settleBtn}
+                  style={[styles.settleBtn, { backgroundColor: isDark ? `${colors.primary[500]}1A` : colors.primary[50], borderColor: colors.primary[200] }]}
                   onPress={() => setSelectedSettlement(s)}
                   activeOpacity={0.8}
                 >
-                  <CheckCircle2 size={16} color={Colors.primary[600]} />
-                  <Text style={styles.settleBtnText}>Settle Up</Text>
+                  <CheckCircle2 size={16} color={colors.primary[600]} />
+                  <Text style={[styles.settleBtnText, { color: colors.primary[700] }]}>Settle Up</Text>
                 </TouchableOpacity>
               </View>
             );
           })}
         </View>
       ) : (
-        <View style={styles.settledBanner}>
-          <CheckCircle2 size={24} color={Colors.success[600]} />
-          <Text style={styles.settledBannerText}>All debts are settled! No one owes anything.</Text>
+        <View style={[styles.settledBanner, { backgroundColor: isDark ? `${colors.success[500]}1A` : colors.success[50], borderColor: colors.success[200] }]}>
+          <CheckCircle2 size={24} color={colors.success[600]} />
+          <Text style={[styles.settledBannerText, { color: colors.success[700] }]}>All debts are settled! No one owes anything.</Text>
         </View>
       )}
 
       {/* 2. Individual Net Balances */}
       <View style={[styles.sectionHeader, { marginTop: Layout.spacing.lg }]}>
-        <Text style={styles.sectionTitle}>Net Balances</Text>
-        <Text style={styles.sectionSubtitle}>Overall standing in this group</Text>
+        <Text style={[styles.sectionTitle, { color: colors.gray[900] }]}>Net Balances</Text>
+        <Text style={[styles.sectionSubtitle, { color: colors.gray[500] }]}>Overall standing in this group</Text>
       </View>
 
-      <View style={styles.balancesList}>
+      <View style={[styles.balancesList, { backgroundColor: colors.white, borderColor: colors.gray[200] }]}>
         {balances.map(b => {
           const isPositive = b.netPaise > 50;
           const isNegative = b.netPaise < -50;
@@ -147,17 +149,28 @@ export const BalancesTab: React.FC<BalancesTabProps> = ({
           const upi = getMemberUpi(b.memberId);
 
           return (
-            <View key={`balance-${b.memberId}`} style={styles.balanceRow}>
-              <View style={[styles.avatar, isPositive ? styles.creditorAvatar : isNegative ? styles.debtorAvatar : styles.neutralAvatar]}>
-                <Text style={styles.avatarText}>{b.memberName.charAt(0).toUpperCase()}</Text>
+            <View key={`balance-${b.memberId}`} style={[styles.balanceRow, { borderBottomColor: colors.gray[100] }]}>
+              <View style={[
+                styles.avatar,
+                isPositive
+                  ? { backgroundColor: isDark ? `${colors.success[500]}22` : colors.success[50] }
+                  : isNegative
+                    ? { backgroundColor: isDark ? `${colors.danger[500]}22` : colors.danger[50] }
+                    : { backgroundColor: colors.gray[100] },
+              ]}>
+                <Text style={[styles.avatarText, { color: colors.gray[800] }]}>{b.memberName.charAt(0).toUpperCase()}</Text>
               </View>
 
               <View style={styles.balanceInfo}>
                 <View style={styles.nameRow}>
-                  <Text style={styles.balanceName}>{b.memberName}</Text>
-                  {isMe && <View style={styles.youBadge}><Text style={styles.youBadgeText}>YOU</Text></View>}
+                  <Text style={[styles.balanceName, { color: colors.gray[900] }]}>{b.memberName}</Text>
+                  {isMe && (
+                    <View style={[styles.youBadge, { backgroundColor: isDark ? `${colors.primary[500]}26` : colors.primary[100] }]}>
+                      <Text style={[styles.youBadgeText, { color: colors.primary[700] }]}>YOU</Text>
+                    </View>
+                  )}
                 </View>
-                <Text style={styles.balanceBreakdown}>
+                <Text style={[styles.balanceBreakdown, { color: colors.gray[500] }]}>
                   Paid: {formatPaise(b.paidPaise)} • Share: {formatPaise(b.sharePaise)}
                   {upi ? ` • UPI: ${upi}` : ''}
                 </Text>
@@ -167,14 +180,14 @@ export const BalancesTab: React.FC<BalancesTabProps> = ({
                 <Text
                   style={[
                     styles.netAmountText,
-                    isPositive && styles.positiveText,
-                    isNegative && styles.negativeText,
-                    !isPositive && !isNegative && styles.neutralText,
+                    isPositive && { color: colors.success[600] },
+                    isNegative && { color: colors.danger[600] },
+                    !isPositive && !isNegative && { color: colors.gray[500] },
                   ]}
                 >
                   {isPositive ? `+${formatPaise(b.netPaise)}` : isNegative ? `-${formatPaise(Math.abs(b.netPaise))}` : '₹0'}
                 </Text>
-                <Text style={styles.netStatusText}>
+                <Text style={[styles.netStatusText, { color: colors.gray[400] }]}>
                   {isPositive ? 'gets back' : isNegative ? 'owes' : 'settled'}
                 </Text>
               </View>
@@ -187,18 +200,18 @@ export const BalancesTab: React.FC<BalancesTabProps> = ({
       {settledPayments.length > 0 && (
         <>
           <View style={[styles.sectionHeader, { marginTop: Layout.spacing.lg }]}>
-            <Text style={styles.sectionTitle}>Settlement History</Text>
-            <Text style={styles.sectionSubtitle}>Past recorded settlements</Text>
+            <Text style={[styles.sectionTitle, { color: colors.gray[900] }]}>Settlement History</Text>
+            <Text style={[styles.sectionSubtitle, { color: colors.gray[500] }]}>Past recorded settlements</Text>
           </View>
 
           <View style={styles.historyList}>
             {settledPayments.map(p => (
-              <View key={`payment-${p.id}`} style={styles.historyCard}>
+              <View key={`payment-${p.id}`} style={[styles.historyCard, { backgroundColor: colors.white, borderColor: colors.gray[200] }]}>
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.historyTitle}>
+                  <Text style={[styles.historyTitle, { color: colors.gray[900] }]}>
                     {p.from_member_name || 'Member'} paid {p.to_member_name || 'Member'}
                   </Text>
-                  <Text style={styles.historyMeta}>
+                  <Text style={[styles.historyMeta, { color: colors.gray[500] }]}>
                     {formatPaise(p.amount_paise)} • via {p.method.toUpperCase()} • {new Date(p.date).toLocaleDateString('en-IN', { month: 'short', day: 'numeric' })}
                   </Text>
                 </View>
@@ -207,7 +220,7 @@ export const BalancesTab: React.FC<BalancesTabProps> = ({
                     style={styles.deletePaymentBtn}
                     onPress={() => onDeletePayment(p.id)}
                   >
-                    <Trash2 size={16} color={Colors.gray[400]} />
+                    <Trash2 size={16} color={colors.gray[400]} />
                   </TouchableOpacity>
                 )}
               </View>
@@ -225,30 +238,30 @@ export const BalancesTab: React.FC<BalancesTabProps> = ({
           onRequestClose={() => setSelectedSettlement(null)}
         >
           <View style={styles.modalOverlay}>
-            <View style={styles.modalContent}>
+            <View style={[styles.modalContent, { backgroundColor: colors.white }]}>
               <View style={styles.modalHeader}>
-                <Text style={styles.modalTitle}>Record Settlement</Text>
+                <Text style={[styles.modalTitle, { color: colors.gray[900] }]}>Record Settlement</Text>
                 <TouchableOpacity onPress={() => setSelectedSettlement(null)}>
-                  <X size={20} color={Colors.gray[500]} />
+                  <X size={20} color={colors.gray[500]} />
                 </TouchableOpacity>
               </View>
 
-              <Text style={styles.modalDescription}>
-                Confirm that <Text style={{ fontWeight: '700' }}>{selectedSettlement.fromName}</Text> paid{' '}
-                <Text style={{ fontWeight: '700' }}>{selectedSettlement.toName}</Text>{' '}
-                <Text style={{ fontWeight: '700', color: Colors.primary[600] }}>
+              <Text style={[styles.modalDescription, { color: colors.gray[600] }]}>
+                Confirm that <Text style={{ fontWeight: '700', color: colors.gray[900] }}>{selectedSettlement.fromName}</Text> paid{' '}
+                <Text style={{ fontWeight: '700', color: colors.gray[900] }}>{selectedSettlement.toName}</Text>{' '}
+                <Text style={{ fontWeight: '700', color: colors.primary[600] }}>
                   {formatPaise(selectedSettlement.amountPaise)}
                 </Text>
               </Text>
 
               {getMemberUpi(selectedSettlement.toId) && (
                 <TouchableOpacity
-                  style={styles.upiPayActionBtn}
+                  style={[styles.upiPayActionBtn, { backgroundColor: isDark ? `${colors.primary[500]}1A` : colors.primary[50], borderColor: colors.primary[200] }]}
                   onPress={() => handleOpenUpiApp(selectedSettlement)}
                   activeOpacity={0.8}
                 >
-                  <QrCode size={18} color={Colors.primary[600]} />
-                  <Text style={styles.upiPayActionText}>
+                  <QrCode size={18} color={colors.primary[600]} />
+                  <Text style={[styles.upiPayActionText, { color: colors.primary[700] }]}>
                     Open UPI App to pay {selectedSettlement.toName}
                   </Text>
                 </TouchableOpacity>
@@ -256,18 +269,18 @@ export const BalancesTab: React.FC<BalancesTabProps> = ({
 
               <View style={styles.methodButtonsRow}>
                 <TouchableOpacity
-                  style={[styles.methodBtn, styles.cashBtn]}
+                  style={[styles.methodBtn, styles.cashBtn, { backgroundColor: colors.gray[100], borderColor: colors.gray[300] }]}
                   onPress={() => {
                     onSettle(selectedSettlement, 'cash');
                     setSelectedSettlement(null);
                   }}
                 >
-                  <Banknote size={18} color={Colors.gray[800]} />
-                  <Text style={styles.methodBtnText}>Paid in Cash</Text>
+                  <Banknote size={18} color={colors.gray[800]} />
+                  <Text style={[styles.methodBtnText, { color: colors.gray[800] }]}>Paid in Cash</Text>
                 </TouchableOpacity>
 
                 <TouchableOpacity
-                  style={[styles.methodBtn, styles.upiBtn]}
+                  style={[styles.methodBtn, { backgroundColor: colors.primary[600] }]}
                   onPress={() => {
                     onSettle(selectedSettlement, 'upi');
                     setSelectedSettlement(null);
@@ -295,22 +308,18 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontSize: Typography.size.md,
     fontWeight: '700',
-    color: Colors.gray[900],
   },
   sectionSubtitle: {
     fontSize: Typography.size.xs,
-    color: Colors.gray[500],
     marginTop: 2,
   },
   settlementsList: {
     gap: Layout.spacing.sm,
   },
   settlementCard: {
-    backgroundColor: Colors.white,
     borderRadius: Layout.radius.lg,
     padding: Layout.spacing.md,
     borderWidth: 1,
-    borderColor: Colors.gray[200],
     ...Layout.shadows.sm,
   },
   settlementRow: {
@@ -336,35 +345,28 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   debtorAvatar: {
-    backgroundColor: Colors.danger[50],
   },
   creditorAvatar: {
-    backgroundColor: Colors.success[50],
   },
   neutralAvatar: {
-    backgroundColor: Colors.gray[100],
   },
   avatarText: {
     fontSize: 16,
     fontWeight: '700',
-    color: Colors.gray[800],
   },
   memberName: {
     fontSize: Typography.size.xs,
     fontWeight: '600',
-    color: Colors.gray[900],
     textAlign: 'center',
   },
   upiChip: {
     fontSize: 10,
-    color: Colors.primary[600],
     marginTop: 2,
     maxWidth: 90,
   },
   settlementAmount: {
     fontSize: Typography.size.md,
     fontWeight: '800',
-    color: Colors.gray[900],
     marginBottom: 4,
   },
   arrowRow: {
@@ -374,7 +376,6 @@ const styles = StyleSheet.create({
   arrowLine: {
     width: 24,
     height: 2,
-    backgroundColor: Colors.primary[200],
     marginRight: -2,
   },
   settleBtn: {
@@ -383,37 +384,29 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingVertical: 10,
     borderRadius: Layout.radius.md,
-    backgroundColor: Colors.primary[50],
     borderWidth: 1,
-    borderColor: Colors.primary[200],
     gap: 6,
   },
   settleBtnText: {
     fontSize: Typography.size.xs,
     fontWeight: '700',
-    color: Colors.primary[700],
   },
   settledBanner: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: Colors.success[50],
     padding: Layout.spacing.md,
     borderRadius: Layout.radius.lg,
     borderWidth: 1,
-    borderColor: Colors.success[200],
     gap: Layout.spacing.sm,
   },
   settledBannerText: {
     flex: 1,
     fontSize: Typography.size.sm,
     fontWeight: '600',
-    color: Colors.success[700],
   },
   balancesList: {
-    backgroundColor: Colors.white,
     borderRadius: Layout.radius.lg,
     borderWidth: 1,
-    borderColor: Colors.gray[200],
     overflow: 'hidden',
   },
   balanceRow: {
@@ -421,7 +414,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     padding: Layout.spacing.md,
     borderBottomWidth: 1,
-    borderBottomColor: Colors.gray[100],
   },
   balanceInfo: {
     flex: 1,
@@ -435,10 +427,8 @@ const styles = StyleSheet.create({
   balanceName: {
     fontSize: Typography.size.sm,
     fontWeight: '700',
-    color: Colors.gray[900],
   },
   youBadge: {
-    backgroundColor: Colors.primary[100],
     paddingHorizontal: 6,
     paddingVertical: 1,
     borderRadius: 4,
@@ -446,11 +436,9 @@ const styles = StyleSheet.create({
   youBadgeText: {
     fontSize: 9,
     fontWeight: '800',
-    color: Colors.primary[700],
   },
   balanceBreakdown: {
     fontSize: Typography.size.xs,
-    color: Colors.gray[500],
     marginTop: 2,
   },
   netAmountContainer: {
@@ -461,18 +449,14 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   positiveText: {
-    color: Colors.success[600],
   },
   negativeText: {
-    color: Colors.danger[600],
   },
   neutralText: {
-    color: Colors.gray[500],
   },
   netStatusText: {
     fontSize: 10,
     fontWeight: '600',
-    color: Colors.gray[400],
     marginTop: 1,
   },
   historyList: {
@@ -481,20 +465,16 @@ const styles = StyleSheet.create({
   historyCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: Colors.white,
     padding: Layout.spacing.md,
     borderRadius: Layout.radius.md,
     borderWidth: 1,
-    borderColor: Colors.gray[200],
   },
   historyTitle: {
     fontSize: Typography.size.xs,
     fontWeight: '700',
-    color: Colors.gray[900],
   },
   historyMeta: {
     fontSize: 11,
-    color: Colors.gray[500],
     marginTop: 2,
   },
   deletePaymentBtn: {
@@ -509,7 +489,6 @@ const styles = StyleSheet.create({
   },
   modalContent: {
     width: '100%',
-    backgroundColor: Colors.white,
     borderRadius: Layout.radius.xl,
     padding: Layout.spacing.lg,
     ...Layout.shadows.lg,
@@ -523,11 +502,9 @@ const styles = StyleSheet.create({
   modalTitle: {
     fontSize: Typography.size.lg,
     fontWeight: '800',
-    color: Colors.gray[900],
   },
   modalDescription: {
     fontSize: Typography.size.sm,
-    color: Colors.gray[600],
     lineHeight: 20,
     marginBottom: Layout.spacing.md,
   },
@@ -535,9 +512,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: Colors.primary[50],
     borderWidth: 1,
-    borderColor: Colors.primary[200],
     paddingVertical: 12,
     borderRadius: Layout.radius.md,
     marginBottom: Layout.spacing.md,
@@ -546,7 +521,6 @@ const styles = StyleSheet.create({
   upiPayActionText: {
     fontSize: Typography.size.xs,
     fontWeight: '700',
-    color: Colors.primary[700],
   },
   methodButtonsRow: {
     flexDirection: 'row',
@@ -562,16 +536,12 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   cashBtn: {
-    backgroundColor: Colors.gray[100],
     borderWidth: 1,
-    borderColor: Colors.gray[300],
   },
   upiBtn: {
-    backgroundColor: Colors.primary[600],
   },
   methodBtnText: {
     fontSize: Typography.size.xs,
     fontWeight: '700',
-    color: Colors.gray[800],
   },
 });

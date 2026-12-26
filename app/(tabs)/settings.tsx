@@ -3,7 +3,7 @@ import { ErrorBoundary } from 'react-error-boundary';
 import { TabErrorFallback } from '../../components/ErrorBoundary';
 import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Alert, Switch, Linking } from 'react-native';
 import { useRouter, Link } from 'expo-router';
-import { ChevronRight, Wallet, Tag, Database, Bell, FileUp, FileDown, FileText, Info, Calendar, Users, Target, CalendarClock, RefreshCw, FileBarChart, Send, Lock, PiggyBank, Trash2, Palette, Mail, Briefcase, TrendingUp, Sparkles } from 'lucide-react-native';
+import { ChevronRight, Wallet, Tag, Database, Bell, FileUp, FileDown, FileText, Info, Calendar, Users, Target, CalendarClock, RefreshCw, FileBarChart, Send, Lock, PiggyBank, Trash2, Palette, Mail, Briefcase, TrendingUp, Smartphone, Cloud } from 'lucide-react-native';
 import { useApp } from '../../context/AppContext';
 import { useTheme } from '../../context/ThemeContext';
 import { Colors, Typography, Layout } from '../../constants/Theme';
@@ -14,7 +14,7 @@ import { exportData, exportCSV, restoreData } from '../../services/backup';
 
 function SettingsContent() {
     const router = useRouter();
-    const { soundEnabled, setSoundEnabled } = useApp();
+    const { soundEnabled, setSoundEnabled, refreshData } = useApp();
     const [reminderEnabled, setReminderEnabled] = useState(true);
     const [salaryDay, setSalaryDay] = useState(1);
 
@@ -37,7 +37,7 @@ function SettingsContent() {
     };
 
     const handleRestore = () => {
-        restoreData();
+        restoreData(refreshData);
     };
 
     useEffect(() => {
@@ -68,6 +68,20 @@ function SettingsContent() {
 
                 <TouchableOpacity
                     style={styles.row}
+                    onPress={() => router.push('/cloud-sync-settings' as any)}
+                >
+                    <View style={[styles.rowIcon, { backgroundColor: '#ECFDF5' }]}>
+                        <Cloud size={20} color="#059669" />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                        <Text style={styles.rowText}>Cloud Sync & Account</Text>
+                        <Text style={styles.rowSubtext}>Multi-device sync, status, backup & sign out</Text>
+                    </View>
+                    <ChevronRight size={20} color="#9ca3af" />
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                    style={styles.row}
                     onPress={() => router.push('/theme-settings' as any)}
                 >
                     <View style={[styles.rowIcon, { backgroundColor: 'rgba(232, 145, 122, 0.15)' }]}>
@@ -76,6 +90,20 @@ function SettingsContent() {
                     <View style={{ flex: 1 }}>
                         <Text style={styles.rowText}>Appearance & Dashboard</Text>
                         <Text style={styles.rowSubtext}>Themes, dark mode, colors & widget layout</Text>
+                    </View>
+                    <ChevronRight size={20} color="#9ca3af" />
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                    style={styles.row}
+                    onPress={() => router.push('/widget-settings' as any)}
+                >
+                    <View style={[styles.rowIcon, { backgroundColor: '#E0F2FE' }]}>
+                        <Smartphone size={20} color="#0284C7" />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                        <Text style={styles.rowText}>Home Screen Widgets</Text>
+                        <Text style={styles.rowSubtext}>Customize Safe to Spend, Quick Add & Savings Goal</Text>
                     </View>
                     <ChevronRight size={20} color="#9ca3af" />
                 </TouchableOpacity>
@@ -184,17 +212,6 @@ function SettingsContent() {
                     <View style={{ flex: 1 }}>
                         <Text style={styles.rowText}>Investment Tracker</Text>
                         <Text style={styles.rowSubtext}>Mutual funds (AMFI), stocks, FD/RD & SIPs</Text>
-                    </View>
-                    <ChevronRight size={20} color="#9ca3af" />
-                </TouchableOpacity>
-
-                <TouchableOpacity style={styles.row} onPress={() => router.push(ROUTES.REVIEW_BUCKETS as any)}>
-                    <View style={[styles.rowIcon, { backgroundColor: Colors.primary[50] }]}>
-                        <Sparkles size={20} color={Colors.primary[600]} />
-                    </View>
-                    <View style={{ flex: 1 }}>
-                        <Text style={styles.rowText}>Review Category Types</Text>
-                        <Text style={styles.rowSubtext}>Assign Needs, Wants, Investing & Savings buckets</Text>
                     </View>
                     <ChevronRight size={20} color="#9ca3af" />
                 </TouchableOpacity>

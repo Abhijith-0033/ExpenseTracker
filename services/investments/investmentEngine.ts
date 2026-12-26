@@ -224,7 +224,7 @@ export async function recordInvestmentBuyWithinTx(
           ? roundToDecimal(input.amount / pricePerUnit, 4)
           : 0;
   const status: 'settled' | 'units_pending' =
-    input.status === 'units_pending' || units <= 0 ? 'units_pending' : 'settled';
+    input.status ?? (units > 0 ? 'settled' : 'units_pending');
 
   let transactionId: number | null = null;
   let pairedTxId: number | null = null;
@@ -625,7 +625,8 @@ export async function resolvePendingUnits(invTxId: number, navPrice: number): Pr
 
 async function reverseLedgerEffectsWithinTx(
   db: SQLite.SQLiteDatabase,
-  row: InvestmentTransactionRow
+  row: InvestmentTransactionRow,
+  options?: { skipTaxDelete?: boolean }
 ): Promise<void> {
   const txIds = [row.transaction_id, row.paired_tx_id].filter((x): x is number => x !== null);
   for (const tid of txIds) {
@@ -646,7 +647,7 @@ async function reverseLedgerEffectsWithinTx(
       await db.runAsync('DELETE FROM transactions WHERE id = ?', [tx.id]);
     }
   }
-  if (row.tax_deduction_id) {
+  if (row.tax_deduction_id && !options?.skipTaxDelete) {
     await db.runAsync('DELETE FROM tax_deductions WHERE id = ?', [row.tax_deduction_id]);
   }
 }
@@ -696,7 +697,7 @@ export async function editInvestmentTransaction(
     );
     if (!existing) throw new Error('Transaction not found');
 
-    await reverseLedgerEffectsWithinTx(db, existing);
+    await reverseLedgerEffectsWithinTx(db, existing, { skipTaxDelete: true });
 
     let newTxId: number | null = null;
     let newPairedTxId: number | null = null;
@@ -754,7 +755,22 @@ export async function editInvestmentTransaction(
       }
     }
 
-    const status = updates.units > 0 || ['dividend', 'interest', 'bonus'].includes(existing.type) ? 'settled' : 'units_pending';
+    if (existing.tax_deduction_id) {
+      await db.runAsync(
+        `UPDATE tax_deductions
+         SET amount = ?, date_invested = ?, linked_transaction_id = ?
+         WHERE id = ?`,
+        [updates.amount, updates.date, newTxId, existing.tax_deduction_id]
+      );
+    }
+
+    const nonUnitSettledTypes: InvestmentType[] = ['fd', 'rd', 'ppf', 'epf', 'ssy'];
+    const isNonUnitSettled =
+      ['dividend', 'interest', 'bonus', 'sell', 'maturity'].includes(existing.type) ||
+      (holding ? nonUnitSettledTypes.includes(holding.type) : false) ||
+      (existing.status === 'settled' && existing.units <= 0 && updates.units <= 0);
+    const status: 'settled' | 'units_pending' =
+      updates.units > 0 || isNonUnitSettled ? 'settled' : 'units_pending';
 
     await db.runAsync(
       `UPDATE investment_transactions

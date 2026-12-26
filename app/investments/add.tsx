@@ -200,7 +200,12 @@ export default function AddInvestmentScreen() {
 
         {type === 'mutual_fund' && (
           <Pressable
-            onPress={() => router.push(ROUTES.INVESTMENT_AMFI_SEARCH as any)}
+            onPress={() =>
+              router.push({
+                pathname: ROUTES.INVESTMENT_AMFI_SEARCH as any,
+                params: { from: 'add' },
+              })
+            }
             style={({ pressed }) => [
               styles.amfiSearchBtn,
               { backgroundColor: colors.primary[50], borderColor: colors.primary[200], borderRadius: radius.lg },

@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useMemo } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Modal, Dimensions, Alert, ActivityIndicator } from 'react-native';
 import { FlashList, ListRenderItem } from '@shopify/flash-list';
 import { Transaction, deleteTransaction, getTransactionsPaginated } from '../services/database';
@@ -64,11 +64,11 @@ export const TransactionList: React.FC<TransactionListProps> = ({
     const { colors, themeConfig, radius } = useTheme();
     const density = themeConfig.transactionDensity || 'comfortable';
 
-    const densityStyles = {
+    const densityStyles = useMemo(() => ({
         comfortable: { paddingV: 18, paddingH: 20, iconSize: 40, iconRadius: 14, showSub: true },
         compact:     { paddingV: 12, paddingH: 16, iconSize: 34, iconRadius: 10, showSub: true },
         ultra:       { paddingV: 8,  paddingH: 12, iconSize: 28, iconRadius: 8,  showSub: false },
-    }[density];
+    }[density]), [density]);
 
     const [selectedTx, setSelectedTx] = useState<Transaction | null>(null);
     const [pendingDeleteTx, setPendingDeleteTx] = useState<Transaction | null>(null);
@@ -134,7 +134,7 @@ export const TransactionList: React.FC<TransactionListProps> = ({
         }
     };
 
-    const handleDelete = (item: Transaction) => {
+    const handleDelete = useCallback((item: Transaction) => {
         setConfirmSheet({
             title: 'Delete Transaction?',
             description: 'Are you sure you want to delete this transaction? This action cannot be undone.',
@@ -150,7 +150,7 @@ export const TransactionList: React.FC<TransactionListProps> = ({
                 }
             }
         });
-    };
+    }, [refreshData]);
 
     const commitDelete = async () => {
         if (!pendingDeleteTx) return;
@@ -169,6 +169,8 @@ export const TransactionList: React.FC<TransactionListProps> = ({
     const renderItem: ListRenderItem<Transaction> = useCallback(({ item, index }) => {
         const amtType = item.category === 'Income' ? 'income' : item.category === 'Transfer' ? 'transfer' : 'expense';
         const { text: amtText, color: amtColor } = formatAmount(item.amount, amtType as any);
+        const parsedDate = item.date ? new Date(item.date) : null;
+        const formattedDate = parsedDate && !isNaN(parsedDate.getTime()) ? format(parsedDate, 'MMM dd') : '';
 
         return (
             <AnimatedItem index={index}>
@@ -215,19 +217,21 @@ export const TransactionList: React.FC<TransactionListProps> = ({
                                 <Text style={[styles.amount, { color: amtColor }]}>
                                     {amtText}
                                 </Text>
-                                <Text style={[styles.date, { color: colors.gray[400] }]}>{format(new Date(item.date), 'MMM dd')}</Text>
+                                <Text style={[styles.date, { color: colors.gray[400] }]}>{formattedDate}</Text>
                             </View>
                         </TouchableOpacity>
                     </View>
                 </SwipeableRow>
             </AnimatedItem>
         );
-    }, [router]);
+    }, [router, handleDelete, colors, radius, densityStyles]);
 
     const validTransactions = activeList;
     const displayedTransactions = limit ? validTransactions.slice(0, limit) : validTransactions;
 
     const accountName = selectedTx ? accounts.find(a => a.id === selectedTx.account_id)?.name || 'Default Account' : '';
+    const selectedDate = selectedTx?.date ? new Date(selectedTx.date) : null;
+    const isValidSelectedDate = Boolean(selectedDate && !isNaN(selectedDate.getTime()));
 
     return (
         <View style={[styles.container, scrollEnabled && { flex: 1 }]}>
@@ -315,8 +319,8 @@ export const TransactionList: React.FC<TransactionListProps> = ({
                             <DetailRow label="Sub Category" value={selectedTx?.subcategory || 'N/A'} />
                             <DetailRow label="Account" value={accountName} />
                             <DetailRow label="Description" value={selectedTx?.description || 'No description provided'} />
-                            <DetailRow label="Date" value={selectedTx ? format(new Date(selectedTx.date), 'EEEE, dd MMMM yyyy') : ''} />
-                            <DetailRow label="Time" value={selectedTx ? format(new Date(selectedTx.date), 'hh:mm a') : ''} />
+                            <DetailRow label="Date" value={isValidSelectedDate && selectedDate ? format(selectedDate, 'EEEE, dd MMMM yyyy') : 'N/A'} />
+                            <DetailRow label="Time" value={isValidSelectedDate && selectedDate ? format(selectedDate, 'hh:mm a') : 'N/A'} />
                         </View>
 
                         <TouchableOpacity

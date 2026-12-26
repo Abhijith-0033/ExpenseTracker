@@ -3,7 +3,7 @@ import { ErrorBoundary } from 'react-error-boundary';
 import { TabErrorFallback } from '../../components/ErrorBoundary';
 import { 
   View, Text, StyleSheet, ScrollView, RefreshControl, StatusBar, 
-  TouchableOpacity, Dimensions, Modal 
+  TouchableOpacity, Dimensions, Modal, useWindowDimensions 
 } from 'react-native';
 import LottieView from 'lottie-react-native';
 import { useRouter } from 'expo-router';
@@ -27,6 +27,8 @@ import { getBudgetStatus, BudgetStatus } from '../../services/budgets';
 import { getEMISummary } from '../../services/emitracker/EMIEngine';
 import { getTransactionsPaginated, Transaction } from '../../services/database';
 import { getOnboardingState } from '../../services/onboardingState';
+import { getCurrentCycleSnapshot } from '../../services/salary/salaryEngine';
+import { formatWidgetCompactCurrency, getSpendStatusPalette } from '../../widgets/widgetConfig';
 import { UpcomingBillsWidget } from '../../components/UpcomingBillsWidget';
 import { MonthlyExpensePieChart } from '../../components/MonthlyExpensePieChart';
 import { SavingsRateGauge } from '../../components/SavingsRateGauge';
@@ -39,7 +41,6 @@ import Animated, {
   interpolate, 
   Extrapolate 
 } from 'react-native-reanimated';
-import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { PressableScale } from '../../components/ui/PressableScale';
 import SatisfactionCard from '../../satisfaction/SatisfactionCard';
 import { formatAmount } from '../../utils/formatAmount';
@@ -64,9 +65,26 @@ function DashboardContent() {
   // Privacy & Presentation State (balances hidden by default on app launch)
   const [hideBalance, setHideBalance] = useState(true);
   const [userName, setUserName] = useState('');
+  const [dailySpendPulse, setDailySpendPulse] = useState<{
+    leftToday: number;
+    dailyLimitToday: number;
+    spentToday: number;
+    remainingCycle: number;
+    plannedTotal: number;
+    spentCycle: number;
+    overCycleAmount: number;
+    daysRemaining: number;
+    elapsedDays: number;
+    totalDays: number;
+    cycleLabel: string;
+    label: string;
+    isOverToday: boolean;
+    isOverCycle: boolean;
+  } | null>(null);
 
   // 3D Obsidian Flip State
   const [isFlipped, setIsFlipped] = useState(false);
+  const [frontCardHeight, setFrontCardHeight] = useState(256);
   const rotateY = useSharedValue(0);
 
   const flipCard = () => {
@@ -146,7 +164,7 @@ function DashboardContent() {
   const fetchSummaries = async () => {
     try {
       const now = new Date();
-      const [books, debts, emiSum, dStats, wStats, mStats, yStats, bStatus, recentTxs, onboarding] = await Promise.all([
+      const [books, debts, emiSum, dStats, wStats, mStats, yStats, bStatus, recentTxs, onboarding, salarySnap] = await Promise.all([
         getBooks().catch(() => []),
         getDebtSummary().catch(() => ({ totalDebt: 0, totalReceivable: 0, netPosition: 0 })),
         getEMISummary().catch(() => ({ total_active: 0, total_paid: 0, total_pending: 0, total_overdue: 0, total_emi_amount: 0, total_paid_amount: 0 })),
@@ -157,6 +175,7 @@ function DashboardContent() {
         getBudgetStatus(now).catch(() => []),
         getTransactionsPaginated(5, 0).catch(() => []),
         getOnboardingState().catch(() => null),
+        getCurrentCycleSnapshot().catch(() => null),
       ]);
 
       const booksTotal = books.reduce((sum, b) => sum + (b.total_spent || 0), 0);
@@ -174,6 +193,28 @@ function DashboardContent() {
 
       if (onboarding?.user_name) {
         setUserName(onboarding.user_name);
+      }
+
+      if (salarySnap?.profile?.is_setup_complete && salarySnap.dailyAllowance) {
+        const da = salarySnap.dailyAllowance;
+        setDailySpendPulse({
+          leftToday: da.leftToday,
+          dailyLimitToday: da.dailyLimitToday,
+          spentToday: da.spentToday,
+          remainingCycle: da.remainingCycle,
+          plannedTotal: da.plannedTotal,
+          spentCycle: da.spentCycle,
+          overCycleAmount: da.overCycleAmount,
+          daysRemaining: salarySnap.cycleRange.daysRemaining,
+          elapsedDays: salarySnap.cycleRange.elapsedDays,
+          totalDays: salarySnap.cycleRange.totalDays,
+          cycleLabel: salarySnap.cycleRange.label,
+          label: da.bucketLabels.length > 0 ? da.bucketLabels.join(' + ') : 'Lifestyle',
+          isOverToday: da.isOverToday,
+          isOverCycle: da.isOverCycle,
+        });
+      } else {
+        setDailySpendPulse(null);
       }
     } catch (e) {
       console.error("Failed to fetch dashboard summaries", e);
@@ -215,8 +256,17 @@ function DashboardContent() {
   // Obsidian 3D Flippable Bank Card
   const renderObsidianBankCard = () => (
     <View style={styles.obsidianFlipContainer}>
-      {/* Front Face: Obsidian Premier Wealth Card */}
-      <Animated.View style={[styles.obsidianCardWrapper, frontAnimatedStyle]}>
+      {/* Front Face: Obsidian Premier Wealth Card (auto-sizes dynamically to content) */}
+      <Animated.View
+        pointerEvents={isFlipped ? 'none' : 'auto'}
+        onLayout={(e) => {
+          const h = Math.round(e.nativeEvent.layout.height);
+          if (h > 0 && Math.abs(h - frontCardHeight) > 1) {
+            setFrontCardHeight(h);
+          }
+        }}
+        style={[styles.obsidianCardFrontWrapper, frontAnimatedStyle]}
+      >
         <LinearGradient
           colors={['#0F172A', '#1E293B', '#090D16']}
           start={{ x: 0, y: 0 }}
@@ -263,15 +313,9 @@ function DashboardContent() {
               activeOpacity={0.7}
             >
               {hideBalance ? (
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-                  <EyeOff size={16} color="rgba(255,255,255,0.75)" />
-                  <Text style={styles.privacyToggleText}>Show</Text>
-                </View>
+                <EyeOff size={16} color="rgba(255,255,255,0.75)" />
               ) : (
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-                  <Eye size={16} color="rgba(255,255,255,0.75)" />
-                  <Text style={styles.privacyToggleText}>Hide</Text>
-                </View>
+                <Eye size={16} color="rgba(255,255,255,0.75)" />
               )}
             </TouchableOpacity>
           </View>
@@ -294,7 +338,12 @@ function DashboardContent() {
             <View style={styles.flowPillIncome}>
               <ArrowDownLeft size={13} color="#4ADE80" />
               <Text style={styles.flowPillLabel}>Inflow</Text>
-              <Text style={styles.flowPillIncomeValue}>
+              <Text
+                style={styles.flowPillIncomeValue}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.75}
+              >
                 {formatCurrency(monthlyStats.income)}
               </Text>
             </View>
@@ -302,7 +351,12 @@ function DashboardContent() {
             <View style={styles.flowPillExpense}>
               <ArrowUpRight size={13} color="#F87171" />
               <Text style={styles.flowPillLabel}>Outflow</Text>
-              <Text style={styles.flowPillExpenseValue}>
+              <Text
+                style={styles.flowPillExpenseValue}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.75}
+              >
                 {formatCurrency(monthlyStats.expense)}
               </Text>
             </View>
@@ -311,12 +365,20 @@ function DashboardContent() {
       </Animated.View>
 
       {/* Back Face: Obsidian Accounts Breakdown */}
-      <Animated.View style={[styles.obsidianCardWrapper, styles.cardBackFace, backAnimatedStyle]}>
+      <Animated.View
+        pointerEvents={isFlipped ? 'auto' : 'none'}
+        style={[
+          styles.obsidianCardWrapper,
+          styles.cardBackFace,
+          { height: Math.max(frontCardHeight, 256) },
+          backAnimatedStyle,
+        ]}
+      >
         <LinearGradient
           colors={['#0F172A', '#1E293B', '#090D16']}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
-          style={[styles.obsidianCard, styles.obsidianCardBack, { borderRadius: radius.xl }]}
+          style={[styles.obsidianCard, styles.obsidianCardBack, { borderRadius: radius.xl, flex: 1 }]}
         >
           <View style={styles.cardGlowTop} />
           
@@ -472,11 +534,11 @@ function DashboardContent() {
                 <Text 
                   style={[
                     styles.accountBalanceText, 
-                    { color: isNegative ? colors.danger[600] : colors.gray[900] }
+                    { color: !hideBalance && isNegative ? colors.danger[600] : colors.gray[900] }
                   ]}
                   numberOfLines={1}
                 >
-                  {formatCurrency(acc.balance)}
+                  {hideBalance ? '••••••' : formatCurrency(acc.balance)}
                 </Text>
               </PressableScale>
             );
@@ -568,12 +630,199 @@ function DashboardContent() {
     </View>
   );
 
+  const safeToSpendWidget = dashboardWidgets.find(w => w.id === 'safe_to_spend');
+  const isSafeToSpendDefault = Boolean(safeToSpendWidget?.visible && safeToSpendWidget?.order === 1);
+
+  const { width: windowWidth } = useWindowDimensions();
+  const isNarrowPhone = windowWidth < 400;
+
+  const renderSafeToSpendCard = () => {
+    if (!dailySpendPulse) {
+      return (
+        <PressableScale
+          key="safe_to_spend"
+          onPress={() => router.push('/salary-hub/setup' as any)}
+          style={{ marginTop: 14, marginBottom: 4 }}
+        >
+          <View
+            style={[
+              styles.safeSpendCard,
+              {
+                backgroundColor: colors.white,
+                borderRadius: radius.xl,
+                borderWidth: 1,
+                borderColor: colors.gray[200],
+              },
+            ]}
+          >
+            <View style={styles.safeSpendTopRow}>
+              <Text style={[styles.safeSpendOverline, { color: colors.gray[500] }]}>
+                SAFE TO SPEND TODAY
+              </Text>
+              <ArrowRight size={15} color={colors.gray[400]} />
+            </View>
+            <Text style={[styles.safeSpendSetupTitle, { color: colors.gray[900] }]}>
+              Set up your payday rule
+            </Text>
+            <Text style={[styles.safeSpendSub, { color: colors.gray[500] }]}>
+              Configure your salary split and pick a spending pocket (like Lifestyle) to track what you can spend today.
+            </Text>
+          </View>
+        </PressableScale>
+      );
+    }
+
+    const progressPct =
+      dailySpendPulse.dailyLimitToday > 0
+        ? Math.min(100, Math.round((dailySpendPulse.spentToday / dailySpendPulse.dailyLimitToday) * 100))
+        : dailySpendPulse.spentToday > 0
+          ? 100
+          : 0;
+    const cycleUsedPct =
+      dailySpendPulse.plannedTotal > 0
+        ? Math.min(100, Math.round((dailySpendPulse.spentCycle / dailySpendPulse.plannedTotal) * 100))
+        : dailySpendPulse.spentCycle > 0
+          ? 100
+          : 0;
+    const palette = getSpendStatusPalette({
+      spentToday: dailySpendPulse.spentToday,
+      dailyLimitToday: dailySpendPulse.dailyLimitToday,
+      isOverToday: dailySpendPulse.isOverToday,
+      isOverCycle: dailySpendPulse.isOverCycle,
+      spentCycle: dailySpendPulse.spentCycle,
+      plannedTotal: dailySpendPulse.plannedTotal,
+      elapsedDays: dailySpendPulse.elapsedDays,
+      totalDays: dailySpendPulse.totalDays,
+    });
+    const baselineDailyLimit =
+      dailySpendPulse.totalDays > 0
+        ? Math.round(dailySpendPulse.plannedTotal / dailySpendPulse.totalDays)
+        : 0;
+    const dailyDelta = dailySpendPulse.dailyLimitToday - baselineDailyLimit;
+
+    const lightStatusColors: Record<
+      typeof palette.tone,
+      { amount: string; pillBg: string; pillText: string; track: string }
+    > = {
+      safe: { amount: '#059669', pillBg: '#ECFDF5', pillText: '#047857', track: '#E2E8F0' },
+      caution: { amount: '#D97706', pillBg: '#FFFBEB', pillText: '#B45309', track: '#E2E8F0' },
+      warning: { amount: '#EA580C', pillBg: '#FFF7ED', pillText: '#C2410C', track: '#E2E8F0' },
+      danger: { amount: '#DC2626', pillBg: '#FEF2F2', pillText: '#B91C1C', track: '#F1F5F9' },
+    };
+    const statusTheme = lightStatusColors[palette.tone];
+    const fmtStat = (val: number) =>
+      isNarrowPhone ? formatWidgetCompactCurrency(val) : formatCurrency(val);
+    const stats = [
+      { label: isNarrowPhone ? 'Limit' : "Today's Limit", value: fmtStat(dailySpendPulse.dailyLimitToday), color: colors.gray[900] },
+      { label: isNarrowPhone ? 'Spent' : 'Spent Today', value: fmtStat(dailySpendPulse.spentToday), color: colors.gray[900] },
+      { label: isNarrowPhone ? 'Left' : 'Pocket Left', value: fmtStat(dailySpendPulse.remainingCycle), color: colors.gray[900] },
+      { label: 'Allowed', value: fmtStat(dailySpendPulse.plannedTotal), color: colors.gray[900] },
+      { label: isNarrowPhone ? 'Total' : 'Total Spent', value: fmtStat(dailySpendPulse.spentCycle), color: colors.gray[900] },
+      { label: isNarrowPhone ? 'Used' : 'Cycle Used', value: `${cycleUsedPct}%`, color: statusTheme.amount },
+    ];
+
+    return (
+      <PressableScale
+        key="safe_to_spend"
+        onPress={() => router.push('/salary-hub' as any)}
+        style={{ marginTop: 14, marginBottom: 4 }}
+      >
+        <View
+          style={[
+            styles.safeSpendCard,
+            {
+              backgroundColor: colors.white,
+              borderRadius: radius.xl,
+              borderWidth: 1,
+              borderColor: colors.gray[200],
+            },
+          ]}
+        >
+          <View style={styles.safeSpendTopRow}>
+            <Text style={[styles.safeSpendOverline, { color: colors.gray[500] }]} numberOfLines={1}>
+              {`SAFE TO SPEND · ${dailySpendPulse.label.toUpperCase()}`}
+            </Text>
+            <View style={styles.safeSpendPillsRow}>
+              <View style={[styles.safeSpendStatusPill, { backgroundColor: statusTheme.pillBg }]}>
+                <Text style={[styles.safeSpendPillText, { color: statusTheme.pillText }]}>{palette.label}</Text>
+              </View>
+              <View style={[styles.safeSpendPill, { backgroundColor: colors.gray[100] }]}>
+                <Text style={[styles.safeSpendPillText, { color: colors.gray[700] }]}>{`${dailySpendPulse.daysRemaining}d left`}</Text>
+              </View>
+            </View>
+          </View>
+
+          <View style={styles.safeSpendValueRow}>
+            <Text
+              style={[styles.safeSpendValue, { color: statusTheme.amount }]}
+              numberOfLines={1}
+            >
+              {formatCurrency(Math.max(0, dailySpendPulse.leftToday))}
+            </Text>
+            <ArrowRight size={16} color={colors.gray[400]} />
+          </View>
+
+          <Text style={[styles.safeSpendSub, { color: colors.gray[500] }]}>
+            {dailySpendPulse.isOverCycle
+              ? `Over ${dailySpendPulse.label} plan by ${formatCurrency(dailySpendPulse.overCycleAmount)}`
+              : dailySpendPulse.isOverToday
+                ? `Over today's limit by ${formatCurrency(Math.abs(dailySpendPulse.leftToday))}`
+                : `Left to spend today (${progressPct}% used) · ${dailySpendPulse.cycleLabel}`}
+          </Text>
+
+          <View style={[styles.safeSpendTrack, { backgroundColor: statusTheme.track }]}>
+            <View style={[styles.safeSpendFill, { width: `${progressPct}%`, backgroundColor: statusTheme.amount }]} />
+          </View>
+
+          {baselineDailyLimit > 0 && Math.abs(dailyDelta) >= 1 && (
+            <Text style={[styles.safeSpendRollover, { color: statusTheme.pillText }]}>
+              {dailyDelta > 0
+                ? `↑ ${formatCurrency(dailyDelta)}/day boost from underspending`
+                : `↓ ${formatCurrency(Math.abs(dailyDelta))}/day adjusted after overspend`}
+            </Text>
+          )}
+
+          <View style={[styles.safeSpendDivider, { backgroundColor: colors.gray[100] }]} />
+
+          <View style={styles.safeSpendSingleRow}>
+            {stats.map((item, idx) => (
+              <React.Fragment key={item.label}>
+                <View style={styles.safeSpendStatCell}>
+                  <Text
+                    style={[styles.safeSpendMetaLabel, { color: colors.gray[500] }]}
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.75}
+                  >
+                    {item.label}
+                  </Text>
+                  <Text
+                    style={[styles.safeSpendMetaVal, { color: item.color }]}
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.72}
+                  >
+                    {item.value}
+                  </Text>
+                </View>
+                {idx < stats.length - 1 && (
+                  <View style={[styles.safeSpendStatSep, { backgroundColor: colors.gray[200] }]} />
+                )}
+              </React.Fragment>
+            ))}
+          </View>
+        </View>
+      </PressableScale>
+    );
+  };
+
   // Widget Renderers Map
   const renderers: Record<string, () => React.ReactNode> = {
     balance_card: () => (
       <View key="balance_card" style={{ marginBottom: 20 }}>
         {renderObsidianBankCard()}
         {renderQuickBankingBar()}
+        {isSafeToSpendDefault && renderSafeToSpendCard()}
         {renderAccountsCarousel()}
       </View>
     ),
@@ -1004,29 +1253,7 @@ function DashboardContent() {
         </View>
       </View>
     ),
-    salary_cycle_pulse: () => (
-      <PressableScale
-        key="salary_cycle_pulse"
-        style={[styles.proDebtCard, { backgroundColor: colors.white, borderRadius: radius.xl, marginBottom: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }]}
-        onPress={() => router.push('/salary-hub' as any)}
-      >
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 }}>
-          <View style={[styles.debtIconBox, { backgroundColor: '#ECFDF5' }]}>
-            <TrendingUp size={18} color="#059669" />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={[styles.debtTypeCaps, { color: colors.gray[400] }]}>SALARY HUB & RULES</Text>
-            <Text style={[{ fontSize: 15, fontFamily: Typography.family.bold, color: colors.gray[900] }]}>
-              Payday Journey & Adherence
-            </Text>
-            <Text style={[styles.debtStatusSub, { color: colors.gray[500] }]}>
-              Tap to view Safe-to-Spend & bucket tracking
-            </Text>
-          </View>
-        </View>
-        <ArrowRight size={16} color={colors.gray[400]} />
-      </PressableScale>
-    ),
+    safe_to_spend: () => (isSafeToSpendDefault ? null : renderSafeToSpendCard()),
     investments_snapshot: () => (
       <PressableScale
         key="investments_snapshot"
@@ -1057,7 +1284,7 @@ function DashboardContent() {
     .sort((a, b) => a.order - b.order);
 
   return (
-    <GestureHandlerRootView style={{ flex: 1, backgroundColor: colors.gray[50] }}>
+    <View style={{ flex: 1, backgroundColor: colors.gray[50] }}>
       <SafeAreaView style={[styles.mainContainer, { backgroundColor: colors.gray[50] }]} edges={['top']}>
         <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} backgroundColor="transparent" translucent />
 
@@ -1149,7 +1376,7 @@ function DashboardContent() {
           onNavigate={(route) => router.push(`/${route}` as any)}
         />
       </SafeAreaView>
-    </GestureHandlerRootView>
+    </View>
   );
 }
 
@@ -1210,23 +1437,27 @@ const styles = StyleSheet.create({
 
   // Obsidian Executive Card Styles
   obsidianFlipContainer: {
-    height: 236,
+    minHeight: 236,
     marginBottom: 16,
     position: 'relative',
+  },
+  obsidianCardFrontWrapper: {
+    position: 'relative',
+    width: '100%',
+    backfaceVisibility: 'hidden',
   },
   obsidianCardWrapper: {
     position: 'absolute',
     top: 0,
     left: 0,
     right: 0,
-    bottom: 0,
     backfaceVisibility: 'hidden',
   },
   cardBackFace: {
     backfaceVisibility: 'hidden',
   },
   obsidianCard: {
-    flex: 1,
+    minHeight: 236,
     padding: 20,
     position: 'relative',
     overflow: 'hidden',
@@ -1472,6 +1703,7 @@ const styles = StyleSheet.create({
   },
   flowPillIncome: {
     flex: 1,
+    minWidth: 0,
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: 'rgba(74, 222, 128, 0.12)',
@@ -1484,6 +1716,7 @@ const styles = StyleSheet.create({
   },
   flowPillExpense: {
     flex: 1,
+    minWidth: 0,
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: 'rgba(248, 113, 113, 0.12)',
@@ -1500,12 +1733,14 @@ const styles = StyleSheet.create({
     fontFamily: Typography.family.medium,
   },
   flowPillIncomeValue: {
+    flexShrink: 1,
     color: '#4ADE80',
     fontSize: 12,
     fontFamily: Typography.family.bold,
     marginLeft: 'auto',
   },
   flowPillExpenseValue: {
+    flexShrink: 1,
     color: '#F87171',
     fontSize: 12,
     fontFamily: Typography.family.bold,
@@ -1981,6 +2216,112 @@ const styles = StyleSheet.create({
   debtStatusSub: {
     fontSize: 10,
     fontFamily: Typography.family.regular,
+  },
+
+  // Safe to Spend Today Widget
+  safeSpendCard: {
+    padding: 16,
+    ...Layout.shadows.sm,
+  },
+  safeSpendTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    marginBottom: 4,
+  },
+  safeSpendOverline: {
+    flex: 1,
+    color: 'rgba(255,255,255,0.65)',
+    fontSize: 10.5,
+    fontFamily: Typography.family.bold,
+    letterSpacing: 0.7,
+  },
+  safeSpendPillsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  safeSpendStatusPill: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 999,
+  },
+  safeSpendPill: {
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+    borderRadius: 999,
+  },
+  safeSpendDivider: {
+    height: 1,
+    marginVertical: 10,
+  },
+  safeSpendPillText: {
+    fontSize: 10,
+    fontFamily: Typography.family.bold,
+  },
+  safeSpendValueRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  safeSpendValue: {
+    fontSize: 30,
+    fontFamily: Typography.family.bold,
+    fontVariant: ['tabular-nums'],
+    marginBottom: 2,
+  },
+  safeSpendSetupTitle: {
+    color: '#FFFFFF',
+    fontSize: 18,
+    fontFamily: Typography.family.bold,
+    marginBottom: 4,
+  },
+  safeSpendSub: {
+    color: 'rgba(255,255,255,0.72)',
+    fontSize: 12,
+    fontFamily: Typography.family.regular,
+  },
+  safeSpendTrack: {
+    height: 6,
+    borderRadius: 999,
+    overflow: 'hidden',
+    marginTop: 10,
+    marginBottom: 8,
+  },
+  safeSpendFill: {
+    height: '100%',
+    borderRadius: 999,
+  },
+  safeSpendRollover: {
+    fontSize: 11,
+    fontFamily: Typography.family.medium,
+    marginBottom: 2,
+  },
+  safeSpendSingleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  safeSpendStatCell: {
+    flex: 1,
+    alignItems: 'center',
+    paddingHorizontal: 2,
+  },
+  safeSpendStatSep: {
+    width: 1,
+    height: 24,
+  },
+  safeSpendMetaLabel: {
+    fontSize: 9.5,
+    fontFamily: Typography.family.medium,
+  },
+  safeSpendMetaVal: {
+    fontSize: 12.5,
+    fontFamily: Typography.family.bold,
+    fontVariant: ['tabular-nums'],
+    marginTop: 2,
   },
 
   // Modal

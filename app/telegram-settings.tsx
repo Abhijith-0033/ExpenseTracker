@@ -6,28 +6,78 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
 import { ArrowLeft, Send, CheckCircle, AlertCircle, RefreshCw, LogOut } from 'lucide-react-native';
 import { Colors, Typography, Layout } from '../constants/Theme';
+import { useTheme } from '../context/ThemeContext';
 import { getCategories } from '../services/database';
 import { getRecentTelegramTransactions } from '../services/transactionQueries';
-import { TELEGRAM_KEYS, checkServerHealth, syncCategories } from '../telegram/TelegramService';
-import { startPolling, stopPolling, unregisterBackgroundTask } from '../telegram/TelegramPoller';
+import {
+  TELEGRAM_KEYS,
+  checkServerHealth,
+  syncCategories,
+  setAppSecret,
+} from '../telegram/TelegramService';
+import {
+  startPolling,
+  stopPolling,
+  registerBackgroundTask,
+  unregisterBackgroundTask,
+} from '../telegram/TelegramPoller';
+
+const LOCAL_HTTP_HOSTS = new Set(['localhost', '127.0.0.1', '10.0.2.2']);
+
+function validateServerUrl(rawInput: string): {
+  valid: boolean;
+  normalized?: string;
+  error?: string;
+} {
+  let formatted = rawInput.trim();
+  if (!formatted) {
+    return { valid: false, error: 'Please enter your Telegram server URL.' };
+  }
+  if (!formatted.startsWith('http://') && !formatted.startsWith('https://')) {
+    formatted = 'https://' + formatted;
+  }
+  formatted = formatted.replace(/\/+$/, '');
+
+  let parsed: URL;
+  try {
+    parsed = new URL(formatted);
+  } catch {
+    return { valid: false, error: 'Please enter a valid server URL.' };
+  }
+
+  const host = parsed.hostname.toLowerCase();
+  if (parsed.protocol === 'http:' && !LOCAL_HTTP_HOSTS.has(host)) {
+    return {
+      valid: false,
+      error: 'Remote servers must use HTTPS (http:// is only allowed for localhost, 127.0.0.1, or 10.0.2.2).',
+    };
+  }
+  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+    return { valid: false, error: 'Server URL must use https://.' };
+  }
+
+  return { valid: true, normalized: formatted };
+}
 
 export default function TelegramSettingsScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { colors, radius, isDark } = useTheme();
 
   const [isLinked, setIsLinked] = useState(false);
   const [serverUrl, setServerUrl] = useState('');
   const [connectionCode, setConnectionCode] = useState('');
+  const [appSecretInput, setAppSecretInput] = useState('');
   const [isConnecting, setIsConnecting] = useState(false);
   const [connectError, setConnectError] = useState('');
-  
+
   const [isEnabled, setIsEnabled] = useState(true);
   const [lastPoll, setLastPoll] = useState<string | null>(null);
   const [storedUserId, setStoredUserId] = useState<string | null>(null);
   const [storedServerUrl, setStoredServerUrl] = useState<string | null>(null);
-  
+
   const [recentTelegramTx, setRecentTelegramTx] = useState<any[]>([]);
-  
+
   const [isTesting, setIsTesting] = useState(false);
   const [testResult, setTestResult] = useState<'idle' | 'success' | 'fail'>('idle');
 
@@ -52,7 +102,6 @@ export default function TelegramSettingsScreen() {
       setLastPoll(last);
 
       if (linked) {
-        // Load recent Telegram transactions
         const txs = await getRecentTelegramTransactions(5);
         setRecentTelegramTx(txs || []);
       }
@@ -62,8 +111,9 @@ export default function TelegramSettingsScreen() {
   };
 
   const handleConnect = async () => {
-    if (!serverUrl.trim()) {
-      setConnectError('Please enter your Telegram server URL.');
+    const urlCheck = validateServerUrl(serverUrl);
+    if (!urlCheck.valid || !urlCheck.normalized) {
+      setConnectError(urlCheck.error || 'Invalid server URL.');
       return;
     }
     if (!connectionCode.trim()) {
@@ -71,48 +121,41 @@ export default function TelegramSettingsScreen() {
       return;
     }
 
+    const formattedUrl = urlCheck.normalized;
     setIsConnecting(true);
     setConnectError('');
-
-    let formattedUrl = serverUrl.trim();
-    // Normalize URL format
-    if (!formattedUrl.startsWith('http://') && !formattedUrl.startsWith('https://')) {
-      formattedUrl = 'https://' + formattedUrl;
-    }
-    if (formattedUrl.endsWith('/')) {
-      formattedUrl = formattedUrl.slice(0, -1);
-    }
 
     try {
       // Step 1: Health check
       const healthy = await checkServerHealth(formattedUrl);
       if (!healthy) {
         setConnectError('Could not connect to the server. Please check the URL and make sure the server is online.');
-        setIsConnecting(false);
         return;
       }
 
-      // Step 2: Save to storage
+      // Step 2: Save to storage (including optional App Secret in SecureStore)
       await AsyncStorage.multiSet([
         [TELEGRAM_KEYS.SERVER_URL, formattedUrl],
         [TELEGRAM_KEYS.ENABLED, 'true'],
       ]);
       await SecureStore.setItemAsync(TELEGRAM_KEYS.APP_USER_ID, connectionCode.trim());
+      if (appSecretInput.trim()) {
+        await setAppSecret(appSecretInput.trim());
+      }
 
       // Step 3: Sync category list to server for custom mapping
       const cats = await getCategories();
       await syncCategories(connectionCode.trim(), cats.map(c => c.name));
 
-      // Step 4: Start polling
+      // Step 4: Start foreground polling and register background task
       await startPolling();
+      await registerBackgroundTask();
 
       setIsLinked(true);
       setStoredUserId(connectionCode.trim());
       setStoredServerUrl(formattedUrl);
       setIsEnabled(true);
       setLastPoll(new Date().toISOString());
-
-
 
       Alert.alert('Connected!', 'Your app is now linked to your Telegram Bot.');
       loadState();
@@ -133,17 +176,20 @@ export default function TelegramSettingsScreen() {
           text: 'Disconnect',
           style: 'destructive',
           onPress: async () => {
-            await stopPolling();
+            stopPolling();
             await unregisterBackgroundTask();
             await AsyncStorage.multiRemove([
               TELEGRAM_KEYS.SERVER_URL,
               TELEGRAM_KEYS.ENABLED,
               TELEGRAM_KEYS.LAST_POLL,
+              TELEGRAM_KEYS.DEFAULT_ACCOUNT_ID,
             ]);
             await SecureStore.deleteItemAsync(TELEGRAM_KEYS.APP_USER_ID);
+            await setAppSecret('');
             setIsLinked(false);
             setStoredUserId(null);
             setStoredServerUrl(null);
+            setAppSecretInput('');
             setRecentTelegramTx([]);
             Alert.alert('Disconnected', 'Telegram Bot has been disconnected.');
           },
@@ -157,12 +203,11 @@ export default function TelegramSettingsScreen() {
     await AsyncStorage.setItem(TELEGRAM_KEYS.ENABLED, value ? 'true' : 'false');
     if (value) {
       await startPolling();
+      await registerBackgroundTask();
     } else {
       stopPolling();
     }
   };
-
-
 
   const handleTestConnection = async () => {
     if (!storedServerUrl) return;
@@ -172,7 +217,6 @@ export default function TelegramSettingsScreen() {
       const healthy = await checkServerHealth(storedServerUrl);
       if (healthy) {
         setTestResult('success');
-        // Sync categories just in case they were updated
         const cats = await getCategories();
         if (storedUserId) {
           await syncCategories(storedUserId, cats.map(c => c.name));
@@ -198,13 +242,13 @@ export default function TelegramSettingsScreen() {
   };
 
   return (
-    <View style={[styles.container, { paddingTop: insets.top || 40 }]}>
+    <View style={[styles.container, { paddingTop: insets.top || 40, backgroundColor: colors.gray[50] }]}>
       {/* Header */}
-      <View style={styles.header}>
+      <View style={[styles.header, { backgroundColor: colors.white, borderBottomColor: colors.gray[200] }]}>
         <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
-          <ArrowLeft size={24} color={Colors.gray[900]} />
+          <ArrowLeft size={24} color={colors.gray[900]} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Telegram Bot</Text>
+        <Text style={[styles.headerTitle, { color: colors.gray[900] }]}>Telegram Bot</Text>
         <View style={{ width: 40 }} />
       </View>
 
@@ -213,76 +257,88 @@ export default function TelegramSettingsScreen() {
           /* UNLINKED SETUP FLOW */
           <View>
             <View style={styles.promoContainer}>
-              <View style={[styles.promoIconContainer, { backgroundColor: 'rgba(0, 136, 204, 0.1)' }]}>
+              <View style={[styles.promoIconContainer, { backgroundColor: 'rgba(0, 136, 204, 0.14)' }]}>
                 <Send size={40} color="#0088CC" />
               </View>
-              <Text style={styles.promoTitle}>Quick Expense Input</Text>
-              <Text style={styles.promoDescription}>
+              <Text style={[styles.promoTitle, { color: colors.gray[900] }]}>Quick Expense Input</Text>
+              <Text style={[styles.promoDescription, { color: colors.gray[600] }]}>
                 Link a Telegram Bot to instantly message your transactions e.g. &quot;food 150 lunch&quot; and have them added automatically!
               </Text>
             </View>
 
-            <View style={styles.card}>
-              <Text style={styles.cardTitle}>Setup Instructions</Text>
+            <View style={[styles.card, { backgroundColor: colors.white, borderRadius: radius.lg }]}>
+              <Text style={[styles.cardTitle, { color: colors.gray[900] }]}>Setup Instructions</Text>
               <View style={styles.instructionRow}>
-                <Text style={styles.instructionNumber}>1</Text>
-                <Text style={styles.instructionText}>
+                <Text style={[styles.instructionNumber, { backgroundColor: isDark ? `${colors.primary[500]}22` : Colors.primary[50], color: colors.primary[600] }]}>1</Text>
+                <Text style={[styles.instructionText, { color: colors.gray[700] }]}>
                   Find or create your bot on Telegram (see BotFather).
                 </Text>
               </View>
               <View style={styles.instructionRow}>
-                <Text style={styles.instructionNumber}>2</Text>
-                <Text style={styles.instructionText}>
+                <Text style={[styles.instructionNumber, { backgroundColor: isDark ? `${colors.primary[500]}22` : Colors.primary[50], color: colors.primary[600] }]}>2</Text>
+                <Text style={[styles.instructionText, { color: colors.gray[700] }]}>
                   Send <Text style={{ fontWeight: 'bold' }}>/start</Text> to the bot to obtain your unique connection code.
                 </Text>
               </View>
               <View style={styles.instructionRow}>
-                <Text style={styles.instructionNumber}>3</Text>
-                <Text style={styles.instructionText}>
+                <Text style={[styles.instructionNumber, { backgroundColor: isDark ? `${colors.primary[500]}22` : Colors.primary[50], color: colors.primary[600] }]}>3</Text>
+                <Text style={[styles.instructionText, { color: colors.gray[700] }]}>
                   Enter the server URL and connection code below to link the app.
                 </Text>
               </View>
             </View>
 
-            <View style={styles.card}>
-              <Text style={styles.cardTitle}>Connection Details</Text>
-              
-              <Text style={styles.inputLabel}>Telegram Server URL</Text>
+            <View style={[styles.card, { backgroundColor: colors.white, borderRadius: radius.lg }]}>
+              <Text style={[styles.cardTitle, { color: colors.gray[900] }]}>Connection Details</Text>
+
+              <Text style={[styles.inputLabel, { color: colors.gray[700] }]}>Telegram Server URL</Text>
               <TextInput
-                style={styles.input}
+                style={[styles.input, { backgroundColor: colors.gray[50], borderColor: colors.gray[200], borderRadius: radius.md, color: colors.gray[900] }]}
                 value={serverUrl}
                 onChangeText={setServerUrl}
                 placeholder="https://your-bot-server.railway.app"
-                placeholderTextColor={Colors.gray[400]}
+                placeholderTextColor={colors.gray[400]}
                 autoCapitalize="none"
                 autoCorrect={false}
               />
 
-              <Text style={styles.inputLabel}>Connection Code</Text>
+              <Text style={[styles.inputLabel, { color: colors.gray[700] }]}>Connection Code</Text>
               <TextInput
-                style={styles.input}
+                style={[styles.input, { backgroundColor: colors.gray[50], borderColor: colors.gray[200], borderRadius: radius.md, color: colors.gray[900] }]}
                 value={connectionCode}
                 onChangeText={setConnectionCode}
                 placeholder="Paste code from Bot"
-                placeholderTextColor={Colors.gray[400]}
+                placeholderTextColor={colors.gray[400]}
                 autoCapitalize="none"
                 autoCorrect={false}
               />
 
+              <Text style={[styles.inputLabel, { color: colors.gray[700] }]}>App Secret (Optional)</Text>
+              <TextInput
+                style={[styles.input, { backgroundColor: colors.gray[50], borderColor: colors.gray[200], borderRadius: radius.md, color: colors.gray[900] }]}
+                value={appSecretInput}
+                onChangeText={setAppSecretInput}
+                placeholder="Server APP_SECRET_KEY"
+                placeholderTextColor={colors.gray[400]}
+                autoCapitalize="none"
+                autoCorrect={false}
+                secureTextEntry
+              />
+
               {connectError ? (
-                <View style={styles.errorContainer}>
-                  <AlertCircle size={16} color={Colors.danger[600]} style={{ marginRight: 6 }} />
-                  <Text style={styles.errorText}>{connectError}</Text>
+                <View style={[styles.errorContainer, { backgroundColor: isDark ? `${colors.danger[500]}22` : Colors.danger[50] }]}>
+                  <AlertCircle size={16} color={isDark ? colors.danger[400] : Colors.danger[600]} style={{ marginRight: 6 }} />
+                  <Text style={[styles.errorText, { color: isDark ? colors.danger[400] : Colors.danger[700] }]}>{connectError}</Text>
                 </View>
               ) : null}
 
-              <TouchableOpacity 
-                style={[styles.primaryButton, isConnecting && styles.disabledButton]} 
+              <TouchableOpacity
+                style={[styles.primaryButton, { backgroundColor: colors.primary[600], borderRadius: radius.md }, isConnecting && styles.disabledButton]}
                 onPress={handleConnect}
                 disabled={isConnecting}
               >
                 {isConnecting ? (
-                  <ActivityIndicator color={Colors.white} />
+                  <ActivityIndicator color="#FFFFFF" />
                 ) : (
                   <Text style={styles.primaryButtonText}>Connect Bot</Text>
                 )}
@@ -293,101 +349,100 @@ export default function TelegramSettingsScreen() {
           /* LINKED STATUS FLOW */
           <View>
             {/* Connection Status Card */}
-            <View style={styles.statusCard}>
+            <View style={[styles.statusCard, { backgroundColor: colors.white, borderLeftColor: colors.primary[500], borderRadius: radius.lg }]}>
               <View style={styles.statusHeader}>
-                <View style={[styles.statusIndicator, { backgroundColor: isEnabled ? Colors.success[500] : Colors.warning[500] }]} />
-                <Text style={styles.statusText}>
+                <View style={[styles.statusIndicator, { backgroundColor: isEnabled ? colors.success[500] : colors.warning[500] }]} />
+                <Text style={[styles.statusText, { color: colors.gray[900] }]}>
                   {isEnabled ? 'Bot Connected & Active' : 'Bot Connected (Paused)'}
                 </Text>
               </View>
-              
+
               <View style={styles.statusRow}>
-                <Text style={styles.statusLabel}>Server:</Text>
-                <Text style={styles.statusValue} numberOfLines={1} ellipsizeMode="tail">
+                <Text style={[styles.statusLabel, { color: colors.gray[500] }]}>Server:</Text>
+                <Text style={[styles.statusValue, { color: colors.gray[900] }]} numberOfLines={1} ellipsizeMode="tail">
                   {storedServerUrl}
                 </Text>
               </View>
 
               <View style={styles.statusRow}>
-                <Text style={styles.statusLabel}>User ID:</Text>
-                <Text style={styles.statusValue} numberOfLines={1}>
+                <Text style={[styles.statusLabel, { color: colors.gray[500] }]}>User ID:</Text>
+                <Text style={[styles.statusValue, { color: colors.gray[900] }]} numberOfLines={1}>
                   {storedUserId ? `${storedUserId.substring(0, 8)}...` : 'N/A'}
                 </Text>
               </View>
 
               <View style={styles.statusRow}>
-                <Text style={styles.statusLabel}>Last Sync:</Text>
-                <Text style={styles.statusValue}>{formatLastPollTime(lastPoll)}</Text>
+                <Text style={[styles.statusLabel, { color: colors.gray[500] }]}>Last Sync:</Text>
+                <Text style={[styles.statusValue, { color: colors.gray[900] }]}>{formatLastPollTime(lastPoll)}</Text>
               </View>
             </View>
 
             {/* General Toggles and Selectors */}
-            <View style={styles.card}>
+            <View style={[styles.card, { backgroundColor: colors.white, borderRadius: radius.lg }]}>
               <View style={styles.toggleRow}>
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.toggleTitle}>Enable Bot Processing</Text>
-                  <Text style={styles.toggleSubtitle}>Turn off to temporarily stop polling expenses</Text>
+                  <Text style={[styles.toggleTitle, { color: colors.gray[900] }]}>Enable Bot Processing</Text>
+                  <Text style={[styles.toggleSubtitle, { color: colors.gray[500] }]}>Turn off to temporarily stop polling expenses</Text>
                 </View>
                 <Switch
                   value={isEnabled}
                   onValueChange={handleToggle}
-                  trackColor={{ true: Colors.primary[500], false: Colors.gray[200] }}
-                  thumbColor={Colors.white}
+                  trackColor={{ true: colors.primary[500], false: colors.gray[200] }}
+                  thumbColor="#FFFFFF"
                 />
               </View>
-
             </View>
 
             {/* Test Connection Button */}
-            <View style={styles.card}>
-              <Text style={styles.cardTitle}>Troubleshooting</Text>
-              
-              <TouchableOpacity 
-                style={styles.outlineButton}
+            <View style={[styles.card, { backgroundColor: colors.white, borderRadius: radius.lg }]}>
+              <Text style={[styles.cardTitle, { color: colors.gray[900] }]}>Troubleshooting</Text>
+
+              <TouchableOpacity
+                style={[styles.outlineButton, { borderColor: colors.primary[600], borderRadius: radius.md }]}
                 onPress={handleTestConnection}
                 disabled={isTesting}
               >
                 {isTesting ? (
-                  <ActivityIndicator color={Colors.primary[600]} />
+                  <ActivityIndicator color={colors.primary[600]} />
                 ) : (
                   <View style={styles.outlineButtonContent}>
-                    <RefreshCw size={18} color={Colors.primary[600]} style={{ marginRight: 8 }} />
-                    <Text style={styles.outlineButtonText}>Test Connection</Text>
+                    <RefreshCw size={18} color={colors.primary[600]} style={{ marginRight: 8 }} />
+                    <Text style={[styles.outlineButtonText, { color: colors.primary[600] }]}>Test Connection</Text>
                   </View>
                 )}
               </TouchableOpacity>
 
               {testResult === 'success' && (
-                <View style={[styles.testResultContainer, styles.successResult]}>
-                  <CheckCircle size={16} color={Colors.success[700]} style={{ marginRight: 6 }} />
-                  <Text style={styles.successResultText}>Connection active. Categories synced successfully!</Text>
+                <View style={[styles.testResultContainer, { backgroundColor: isDark ? `${colors.success[500]}22` : Colors.success[50] }]}>
+                  <CheckCircle size={16} color={isDark ? colors.success[400] : Colors.success[700]} style={{ marginRight: 6 }} />
+                  <Text style={[styles.successResultText, { color: isDark ? colors.success[400] : Colors.success[700] }]}>Connection active. Categories synced successfully!</Text>
                 </View>
               )}
 
               {testResult === 'fail' && (
-                <View style={[styles.testResultContainer, styles.failResult]}>
-                  <AlertCircle size={16} color={Colors.danger[700]} style={{ marginRight: 6 }} />
-                  <Text style={styles.failResultText}>Connection failed. Check server status.</Text>
+                <View style={[styles.testResultContainer, { backgroundColor: isDark ? `${colors.danger[500]}22` : Colors.danger[50] }]}>
+                  <AlertCircle size={16} color={isDark ? colors.danger[400] : Colors.danger[700]} style={{ marginRight: 6 }} />
+                  <Text style={[styles.failResultText, { color: isDark ? colors.danger[400] : Colors.danger[700] }]}>Connection failed. Check server status.</Text>
                 </View>
               )}
             </View>
 
             {/* Recent Additions */}
-            <View style={styles.card}>
-              <Text style={styles.cardTitle}>Recent Telegram Transactions</Text>
+            <View style={[styles.card, { backgroundColor: colors.white, borderRadius: radius.lg }]}>
+              <Text style={[styles.cardTitle, { color: colors.gray[900] }]}>Recent Telegram Transactions</Text>
               {recentTelegramTx.length === 0 ? (
-                <Text style={styles.emptyListText}>No transactions added via Telegram yet.</Text>
+                <Text style={[styles.emptyListText, { color: colors.gray[400] }]}>No transactions added via Telegram yet.</Text>
               ) : (
                 recentTelegramTx.map((tx, idx) => (
-                  <View key={idx} style={[styles.txItem, idx === recentTelegramTx.length - 1 && { borderBottomWidth: 0 }]}>
+                  <View key={idx} style={[styles.txItem, { borderBottomColor: colors.gray[100] }, idx === recentTelegramTx.length - 1 && { borderBottomWidth: 0 }]}>
                     <View style={{ flex: 1 }}>
-                      <Text style={styles.txCategory}>{tx.category}</Text>
-                      <Text style={styles.txDesc} numberOfLines={1}>{tx.description}</Text>
-                      <Text style={styles.txDate}>
+                      <Text style={[styles.txCategory, { color: colors.gray[900] }]}>{tx.category}</Text>
+                      <Text style={[styles.txDesc, { color: colors.gray[500] }]} numberOfLines={1}>{tx.description}</Text>
+                      <Text style={[styles.txDate, { color: colors.gray[400] }]}>
                         {new Date(tx.date).toLocaleDateString([], { day: 'numeric', month: 'short' })}
                       </Text>
                     </View>
-                    <Text style={styles.txAmount}>
+                    <Text style={[styles.txAmount, { color: isDark ? colors.danger[400] : Colors.danger[600] }]}>
                       ₹{tx.amount.toLocaleString('en-IN')}
                     </Text>
                   </View>
@@ -396,9 +451,9 @@ export default function TelegramSettingsScreen() {
             </View>
 
             {/* Disconnect Button */}
-            <TouchableOpacity style={styles.disconnectButton} onPress={handleDisconnect}>
-              <LogOut size={18} color={Colors.danger[600]} style={{ marginRight: 8 }} />
-              <Text style={styles.disconnectButtonText}>Disconnect Telegram Bot</Text>
+            <TouchableOpacity style={[styles.disconnectButton, { backgroundColor: isDark ? `${colors.danger[500]}22` : Colors.danger[50], borderRadius: radius.md }]} onPress={handleDisconnect}>
+              <LogOut size={18} color={isDark ? colors.danger[400] : Colors.danger[600]} style={{ marginRight: 8 }} />
+              <Text style={[styles.disconnectButtonText, { color: isDark ? colors.danger[400] : Colors.danger[600] }]}>Disconnect Telegram Bot</Text>
             </TouchableOpacity>
           </View>
         )}
@@ -602,62 +657,6 @@ const styles = StyleSheet.create({
     color: Colors.gray[500],
     marginTop: 2,
     fontFamily: Typography.family.regular,
-  },
-  divider: {
-    height: 1,
-    backgroundColor: Colors.gray[200],
-    marginVertical: 16,
-  },
-  pickerSection: {
-    marginTop: 4,
-  },
-  pickerLabel: {
-    fontSize: Typography.size.sm,
-    fontFamily: Typography.family.bold,
-    color: Colors.gray[700],
-    marginBottom: 8,
-  },
-  pickerTrigger: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    borderWidth: 1,
-    borderColor: Colors.gray[200],
-    borderRadius: Layout.radius.md,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    backgroundColor: Colors.gray[50],
-  },
-  pickerValue: {
-    fontSize: Typography.size.md,
-    fontFamily: Typography.family.medium,
-    color: Colors.gray[900],
-  },
-  pickerDropdown: {
-    marginTop: 4,
-    borderWidth: 1,
-    borderColor: Colors.gray[200],
-    borderRadius: Layout.radius.md,
-    backgroundColor: Colors.white,
-    overflow: 'hidden',
-  },
-  pickerItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 12,
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.gray[100],
-  },
-  pickerItemText: {
-    fontSize: Typography.size.sm,
-    fontFamily: Typography.family.regular,
-    color: Colors.gray[700],
-  },
-  selectedPickerItemText: {
-    fontFamily: Typography.family.medium,
-    color: Colors.primary[600],
   },
   outlineButton: {
     borderWidth: 1,

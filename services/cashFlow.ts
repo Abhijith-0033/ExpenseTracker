@@ -1,5 +1,6 @@
 import { getDatabase, initDatabase } from './database';
-import { addDays, differenceInCalendarDays } from 'date-fns';
+import { addDays, differenceInCalendarDays, format } from 'date-fns';
+import { parseDate } from '../utils/dateUtils';
 
 export interface CashFlowEvent {
     type: 'income' | 'expense' | 'bill';
@@ -29,7 +30,7 @@ interface TransactionSample {
     date: string;
 }
 
-const toDayString = (date: Date) => date.toISOString().split('T')[0];
+const toDayString = (date: Date) => format(date, 'yyyy-MM-dd');
 
 // Internal helper for recurring detection from transaction history.
 export const detectRecurringTransactions = async (daysWindow: number): Promise<{date: string, amount: number, description: string, type: 'income'|'expense'}[]> => {
@@ -61,7 +62,7 @@ export const detectRecurringTransactions = async (daysWindow: number): Promise<{
     groups.forEach(samples => {
         if (samples.length < 2) return;
 
-        const dates = samples.map(sample => new Date(sample.date)).sort((a, b) => a.getTime() - b.getTime());
+        const dates = samples.map(sample => parseDate(sample.date) ?? new Date(sample.date)).sort((a, b) => a.getTime() - b.getTime());
         const intervals = dates.slice(1).map((date, index) => differenceInCalendarDays(date, dates[index]));
         const positiveIntervals = intervals.filter(interval => interval >= 5);
         if (positiveIntervals.length === 0) return;

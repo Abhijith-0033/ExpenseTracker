@@ -1,17 +1,32 @@
+import { addDays, format } from 'date-fns';
 import { BucketType } from '../../constants/bucketTypes';
+import { parseDate } from '../../utils/dateUtils';
 import { getDatabase, initDatabase } from '../database';
-import {
-  EFFECTIVE_BUCKET_JOINS_SQL,
-  EFFECTIVE_BUCKET_SQL,
-  EFFECTIVE_TX_TYPE_SQL,
-} from '../bucketQueries';
+import { getEffectiveTxType, loadEffectiveBucketResolver } from '../bucketQueries';
 import { RuleItemInput } from './ruleEngine';
 
 export interface CycleActualsResult {
   byBucket: Record<BucketType, number>;
   unmappedSpendTotal: number;
+  outOfRuleSpendTotal: number;
   totalIncomeReceived: number;
   salaryIncomeReceived: number;
+}
+
+function getSqlBufferBounds(cycleStart: string, cycleEnd: string): { sqlStart: string; sqlEnd: string } {
+  const startDt = parseDate(cycleStart) || new Date();
+  const endDt = parseDate(cycleEnd) || new Date();
+  return {
+    sqlStart: format(addDays(startDt, -1), 'yyyy-MM-dd'),
+    sqlEnd: format(addDays(endDt, 1), 'yyyy-MM-dd') + '\uffff',
+  };
+}
+
+function isDateInLocalCycle(rawDate: string | null | undefined, cycleStart: string, cycleEnd: string): boolean {
+  const parsed = parseDate(rawDate);
+  if (!parsed) return false;
+  const localStr = format(parsed, 'yyyy-MM-dd');
+  return localStr >= cycleStart && localStr <= cycleEnd;
 }
 
 /**
@@ -39,25 +54,62 @@ export async function computeCycleActuals(
   try {
     await initDatabase();
     const db = getDatabase();
-    const endBound = cycleEnd + '\uffff';
+    const { sqlStart, sqlEnd } = getSqlBufferBounds(cycleStart, cycleEnd);
     const seenTxIds = new Set<number>();
 
-    // 1. Income received in cycle
-    const incomeRows = await db.getAllAsync<{
-      id: number;
-      amount: number;
-      subcategory: string;
-    }>(
-      `SELECT t.id, t.amount, t.subcategory
-       FROM transactions t
-       WHERE t.date >= ? AND t.date <= ?
-         AND ${EFFECTIVE_TX_TYPE_SQL} = 'income'`,
-      [cycleStart, endBound]
-    );
+    // Pre-fetch paid EMIs in cycle so linked transactions are force-classified into debt before bucket evaluation
+    let emiRows: Array<{ amount_paid: number; transaction_id: number | null; paid_date: string | null }> = [];
+    const emiTxIds = new Set<number>();
+    try {
+      const rawEmis = await db.getAllAsync<{ amount_paid: number; transaction_id: number | null; paid_date: string | null }>(
+        `SELECT amount_paid, transaction_id, paid_date
+         FROM emi_payments
+         WHERE payment_status = 'paid'
+           AND paid_date >= ? AND paid_date <= ?`,
+        [sqlStart, sqlEnd]
+      );
+      emiRows = rawEmis.filter((e) => isDateInLocalCycle(e.paid_date, cycleStart, cycleEnd));
+      for (const e of emiRows) {
+        if (e.transaction_id !== null) {
+          emiTxIds.add(e.transaction_id);
+        }
+      }
+    } catch {}
 
-    const sources = await db.getAllAsync<{ id: number; name: string }>(
-      'SELECT id, name FROM income_sources'
-    );
+    // Fetch cycle transactions, bucket resolver, income sources, and accounts in clean queries
+    // (avoiding column-specific SQL expressions that could fail on older/unmigrated DB snapshots)
+    const [rawCycleTxs, resolveBucket, rawAccounts] = await Promise.all([
+      db.getAllAsync<{
+        id: number;
+        amount: number;
+        category: string;
+        subcategory?: string | null;
+        account_id: number;
+        date: string;
+        description?: string | null;
+        type?: string | null;
+        bucket_override?: string | null;
+        investment_id?: number | null;
+      }>(
+        'SELECT * FROM transactions WHERE date >= ? AND date <= ?',
+        [sqlStart, sqlEnd]
+      ),
+      loadEffectiveBucketResolver(),
+      db.getAllAsync<{
+        id: number;
+        name?: string | null;
+        type?: string | null;
+        purpose?: string | null;
+        is_system?: number | null;
+      }>('SELECT * FROM accounts'),
+    ]);
+
+    const cycleTxs = rawCycleTxs.filter((r) => isDateInLocalCycle(r.date, cycleStart, cycleEnd));
+
+    let sources: Array<{ id: number; name: string }> = [];
+    try {
+      sources = await db.getAllAsync<{ id: number; name: string }>('SELECT id, name FROM income_sources');
+    } catch {}
     const sourceNameById = new Map(sources.map((s) => [s.id, s.name.toLowerCase()]));
     const allowedSourceNames = new Set(
       salaryIncomeSourceIds
@@ -65,9 +117,11 @@ export async function computeCycleActuals(
         .filter((n): n is string => Boolean(n))
     );
 
+    // 1. Income received in cycle
     let totalIncomeReceived = 0;
     let salaryIncomeReceived = 0;
-    for (const row of incomeRows) {
+    for (const row of cycleTxs) {
+      if (getEffectiveTxType(row) !== 'income') continue;
       totalIncomeReceived += row.amount || 0;
       const srcPrefix = (row.subcategory || '').split(' › ')[0].trim().toLowerCase();
       if (
@@ -80,101 +134,89 @@ export async function computeCycleActuals(
     }
 
     // 2. Expense transactions grouped via effective bucket (deduped by tx.id)
-    const expenseRows = await db.getAllAsync<{
-      id: number;
-      amount: number;
-      category: string;
-      investment_id: number | null;
-      effective_bucket: string;
-    }>(
-      `SELECT t.id, t.amount, t.category, t.investment_id,
-              ${EFFECTIVE_BUCKET_SQL} as effective_bucket
-       FROM transactions t
-       ${EFFECTIVE_BUCKET_JOINS_SQL}
-       WHERE t.date >= ? AND t.date <= ?
-         AND ${EFFECTIVE_TX_TYPE_SQL} = 'expense'`,
-      [cycleStart, endBound]
-    );
-
-    for (const row of expenseRows) {
+    for (const row of cycleTxs) {
+      if (getEffectiveTxType(row) !== 'expense') continue;
       if (seenTxIds.has(row.id)) continue;
       seenTxIds.add(row.id);
 
-      const b = (row.effective_bucket in result ? row.effective_bucket : 'unassigned') as BucketType;
+      if (emiTxIds.has(row.id)) {
+        result.debt += row.amount || 0;
+        continue;
+      }
+
+      const b = resolveBucket(row);
       result[b] += row.amount || 0;
     }
 
     // 3. Debt bucket: legacy 'Debt/Credit' outward rows + EMIs + Debt Repayments + Chits (deduped)
-    const legacyDebtOutflows = await db.getAllAsync<{ id: number; amount: number; subcategory: string }>(
-      `SELECT id, amount, subcategory FROM transactions
-       WHERE date >= ? AND date <= ?
-         AND category = 'Debt/Credit'
-         AND subcategory NOT IN ('Borrowed', 'Received Back')`,
-      [cycleStart, endBound]
-    );
-    for (const row of legacyDebtOutflows) {
+    for (const row of cycleTxs) {
+      if (row.category !== 'Debt/Credit') continue;
+      if (row.subcategory === 'Borrowed' || row.subcategory === 'Received Back') continue;
+      if (
+        row.description &&
+        (row.description.startsWith('[DebtTracker #') || row.description.startsWith('[DebtTrackerInit #'))
+      ) {
+        continue;
+      }
       if (seenTxIds.has(row.id)) continue;
       seenTxIds.add(row.id);
       result.debt += row.amount || 0;
     }
 
-    try {
-      const emiRows = await db.getAllAsync<{ amount_paid: number; transaction_id: number | null }>(
-        `SELECT amount_paid, transaction_id
-         FROM emi_payments
-         WHERE payment_status = 'paid'
-           AND paid_date >= ? AND paid_date <= ?`,
-        [cycleStart, endBound]
-      );
-      for (const e of emiRows) {
-        if (e.transaction_id !== null) {
-          if (seenTxIds.has(e.transaction_id)) continue;
-          seenTxIds.add(e.transaction_id);
-        }
-        result.debt += e.amount_paid || 0;
+    for (const e of emiRows) {
+      if (e.transaction_id !== null) {
+        if (seenTxIds.has(e.transaction_id)) continue;
+        seenTxIds.add(e.transaction_id);
       }
-    } catch {}
+      result.debt += e.amount_paid || 0;
+    }
 
     try {
-      const debtRepayRows = await db.getAllAsync<{ amount: number }>(
-        `SELECT dr.amount
+      const rawDebtRepays = await db.getAllAsync<{ amount: number; payment_date: string }>(
+        `SELECT dr.amount, dr.payment_date
          FROM debt_repayments dr
          JOIN debt_records rec ON dr.debt_id = rec.id
          WHERE rec.direction = 'borrowed'
            AND dr.payment_date >= ? AND dr.payment_date <= ?`,
-        [cycleStart, endBound]
+        [sqlStart, sqlEnd]
       );
-      for (const d of debtRepayRows) {
-        result.debt += d.amount || 0;
+      for (const d of rawDebtRepays) {
+        if (isDateInLocalCycle(d.payment_date, cycleStart, cycleEnd)) {
+          result.debt += d.amount || 0;
+        }
       }
     } catch {}
 
     try {
-      const chitRows = await db.getAllAsync<{ amount_paid: number }>(
-        `SELECT amount_paid FROM chit_monthly_records
+      const rawChitRows = await db.getAllAsync<{ amount_paid: number; payment_date: string }>(
+        `SELECT amount_paid, payment_date FROM chit_monthly_records
          WHERE payment_status = 'paid'
            AND payment_date >= ? AND payment_date <= ?`,
-        [cycleStart, endBound]
+        [sqlStart, sqlEnd]
       );
-      for (const c of chitRows) {
-        result.debt += c.amount_paid || 0;
+      for (const c of rawChitRows) {
+        if (isDateInLocalCycle(c.payment_date, cycleStart, cycleEnd)) {
+          result.debt += c.amount_paid || 0;
+        }
       }
     } catch {}
 
     // 4. Investment bucket: buy/sip entries + any non-investment expense mapped to 'investment'
     try {
-      const invRows = await db.getAllAsync<{
+      const rawInvRows = await db.getAllAsync<{
         amount: number;
+        date: string;
         transaction_id: number | null;
         paired_tx_id: number | null;
       }>(
-        `SELECT amount, transaction_id, paired_tx_id
+        `SELECT amount, date, transaction_id, paired_tx_id
          FROM investment_transactions
          WHERE type IN ('buy', 'sip')
            AND date >= ? AND date <= ?`,
-        [cycleStart, endBound]
+        [sqlStart, sqlEnd]
       );
-      for (const inv of invRows) {
+      for (const inv of rawInvRows) {
+        if (!isDateInLocalCycle(inv.date, cycleStart, cycleEnd)) continue;
         if (inv.transaction_id !== null) seenTxIds.add(inv.transaction_id);
         if (inv.paired_tx_id !== null) seenTxIds.add(inv.paired_tx_id);
         result.investment += inv.amount || 0;
@@ -187,24 +229,27 @@ export async function computeCycleActuals(
         .filter((i) => i.bucket_type === 'savings' && i.dest_type === 'account' && i.dest_id)
         .map((i) => i.dest_id as number)
     );
-    const taggedSavingsAccounts = await db.getAllAsync<{ id: number }>(
-      `SELECT id FROM accounts
-       WHERE COALESCE(is_system, 0) = 0
-         AND COALESCE(purpose, 'general') IN ('savings', 'emergency', 'goal')`
-    );
-    taggedSavingsAccounts.forEach((a) => savingsDestAccIds.add(a.id));
+    for (const acc of rawAccounts) {
+      if (Number(acc.is_system ?? 0) !== 0) continue;
+      const purpose = (acc.purpose || 'general').toLowerCase();
+      const nameLower = (acc.name || '').toLowerCase();
+      const typeLower = (acc.type || '').toLowerCase();
+      if (
+        purpose === 'savings' ||
+        purpose === 'emergency' ||
+        purpose === 'goal' ||
+        nameLower.includes('emergency') ||
+        typeLower === 'emergency'
+      ) {
+        savingsDestAccIds.add(acc.id);
+      }
+    }
 
     const creditedAccountIds = new Set<number>();
     if (savingsDestAccIds.size > 0) {
-      const placeholders = Array.from(savingsDestAccIds).map(() => '?').join(', ');
-      const transferIns = await db.getAllAsync<{ id: number; account_id: number; amount: number }>(
-        `SELECT id, account_id, amount FROM transactions
-         WHERE date >= ? AND date <= ?
-           AND category = 'Transfer' AND subcategory = 'Transfer In'
-           AND account_id IN (${placeholders})`,
-        [cycleStart, endBound, ...Array.from(savingsDestAccIds)]
-      );
-      for (const t of transferIns) {
+      for (const t of cycleTxs) {
+        if (t.category !== 'Transfer' || t.subcategory !== 'Transfer In') continue;
+        if (!savingsDestAccIds.has(t.account_id)) continue;
         if (seenTxIds.has(t.id)) continue;
         seenTxIds.add(t.id);
         creditedAccountIds.add(t.account_id);
@@ -213,19 +258,20 @@ export async function computeCycleActuals(
     }
 
     try {
-      const goalContribs = await db.getAllAsync<{
+      const rawGoalContribs = await db.getAllAsync<{
         amount: number;
+        date: string;
         auto_detected: number;
         linked_account_id: number | null;
       }>(
-        `SELECT sc.amount, sc.auto_detected, sg.linked_account_id
+        `SELECT sc.amount, sc.date, sc.auto_detected, sg.linked_account_id
          FROM savings_contributions sc
          JOIN savings_goals sg ON sc.goal_id = sg.id
          WHERE sc.date >= ? AND sc.date <= ?`,
-        [cycleStart, endBound]
+        [sqlStart, sqlEnd]
       );
-      for (const gc of goalContribs) {
-        // Avoid double-counting auto-detected contributions whose transfer-in already counted above
+      for (const gc of rawGoalContribs) {
+        if (!isDateInLocalCycle(gc.date, cycleStart, cycleEnd)) continue;
         if (gc.auto_detected === 1 && gc.linked_account_id && creditedAccountIds.has(gc.linked_account_id)) {
           continue;
         }
@@ -234,20 +280,33 @@ export async function computeCycleActuals(
     } catch {}
 
     try {
-      const sinkingRows = await db.getAllAsync<{ amount: number; transaction_id: number | null }>(
-        `SELECT amount, transaction_id FROM sinking_fund_contributions
+      const rawSinkingRows = await db.getAllAsync<{ amount: number; contribution_date: string; transaction_id: number | null }>(
+        `SELECT amount, contribution_date, transaction_id FROM sinking_fund_contributions
          WHERE contribution_date >= ? AND contribution_date <= ?`,
-        [cycleStart, endBound]
+        [sqlStart, sqlEnd]
       );
-      for (const sf of sinkingRows) {
+      for (const sf of rawSinkingRows) {
+        if (!isDateInLocalCycle(sf.contribution_date, cycleStart, cycleEnd)) continue;
         if (sf.transaction_id !== null && seenTxIds.has(sf.transaction_id)) continue;
         result.savings += sf.amount || 0;
       }
     } catch {}
 
+    // Compute spending in buckets NOT present in the active rule set
+    const activeRuleBucketSet = new Set(ruleItems.map((i) => i.bucket_type));
+    let outOfRuleSpendTotal = 0;
+    if (activeRuleBucketSet.size > 0) {
+      for (const key of Object.keys(result) as BucketType[]) {
+        if (key !== 'unassigned' && !activeRuleBucketSet.has(key) && result[key] > 0) {
+          outOfRuleSpendTotal += result[key];
+        }
+      }
+    }
+
     return {
       byBucket: result,
       unmappedSpendTotal: result.unassigned,
+      outOfRuleSpendTotal,
       totalIncomeReceived,
       salaryIncomeReceived,
     };
@@ -256,6 +315,7 @@ export async function computeCycleActuals(
     return {
       byBucket: result,
       unmappedSpendTotal: 0,
+      outOfRuleSpendTotal: 0,
       totalIncomeReceived: 0,
       salaryIncomeReceived: 0,
     };
@@ -317,5 +377,131 @@ export async function getCycleFixedCommitments(
   } catch (error) {
     console.error('getCycleFixedCommitments:', error);
     return { total: 0, items: [] };
+  }
+}
+
+export interface CycleDailyBucketStats {
+  spentTodayByBucket: Record<BucketType, number>;
+  dailyTotalsForTargetBuckets: Map<string, number>;
+  hasMappedCategoriesForTargets: boolean;
+}
+
+/**
+ * Fetches daily expense totals (normalized to local calendar date) for the selected
+ * Daily Spend bucket(s), plus checks whether any category/subcategory is mapped to them.
+ */
+export async function getCycleDailyBucketStats(
+  cycleStart: string,
+  cycleEnd: string,
+  targetBuckets: BucketType[],
+  todayStr: string = format(new Date(), 'yyyy-MM-dd')
+): Promise<CycleDailyBucketStats> {
+  const spentTodayByBucket: Record<BucketType, number> = {
+    needs: 0,
+    wants: 0,
+    self_growth: 0,
+    investment: 0,
+    savings: 0,
+    debt: 0,
+    family: 0,
+    giving: 0,
+    unassigned: 0,
+  };
+  const dailyTotalsForTargetBuckets = new Map<string, number>();
+
+  if (targetBuckets.length === 0) {
+    return {
+      spentTodayByBucket,
+      dailyTotalsForTargetBuckets,
+      hasMappedCategoriesForTargets: false,
+    };
+  }
+
+  try {
+    await initDatabase();
+    const db = getDatabase();
+    const { sqlStart, sqlEnd } = getSqlBufferBounds(cycleStart, cycleEnd);
+    const targetSet = new Set<BucketType>(targetBuckets);
+
+    const [rawCycleTxs, resolveBucket, catRows, subRows] = await Promise.all([
+      db.getAllAsync<{
+        id: number;
+        amount: number;
+        category: string;
+        subcategory?: string | null;
+        date: string;
+        type?: string | null;
+        bucket_override?: string | null;
+      }>('SELECT * FROM transactions WHERE date >= ? AND date <= ?', [sqlStart, sqlEnd]),
+      loadEffectiveBucketResolver(),
+      db.getAllAsync<{ bucket_type: string | null }>('SELECT bucket_type FROM categories WHERE bucket_type IS NOT NULL'),
+      db.getAllAsync<{ bucket_type: string | null }>('SELECT bucket_type FROM category_subcategories WHERE bucket_type IS NOT NULL'),
+    ]);
+
+    let hasMappedCategoriesForTargets = false;
+    for (const c of catRows) {
+      if (c.bucket_type && targetSet.has(c.bucket_type as BucketType)) {
+        hasMappedCategoriesForTargets = true;
+        break;
+      }
+    }
+    if (!hasMappedCategoriesForTargets) {
+      for (const s of subRows) {
+        if (s.bucket_type && targetSet.has(s.bucket_type as BucketType)) {
+          hasMappedCategoriesForTargets = true;
+          break;
+        }
+      }
+    }
+
+    let emiTxIds = new Set<number>();
+    try {
+      const rawEmis = await db.getAllAsync<{ transaction_id: number | null; paid_date: string | null }>(
+        `SELECT transaction_id, paid_date
+         FROM emi_payments
+         WHERE payment_status = 'paid'
+           AND paid_date >= ? AND paid_date <= ?`,
+        [sqlStart, sqlEnd]
+      );
+      emiTxIds = new Set(
+        rawEmis
+          .filter((e) => e.transaction_id !== null && isDateInLocalCycle(e.paid_date, cycleStart, cycleEnd))
+          .map((e) => e.transaction_id as number)
+      );
+    } catch {}
+
+    const seenTxIds = new Set<number>();
+    for (const row of rawCycleTxs) {
+      if (getEffectiveTxType(row) !== 'expense') continue;
+      if (seenTxIds.has(row.id)) continue;
+      const parsed = parseDate(row.date);
+      if (!parsed) continue;
+      const localDay = format(parsed, 'yyyy-MM-dd');
+      if (localDay < cycleStart || localDay > cycleEnd) continue;
+      seenTxIds.add(row.id);
+
+      const bucket: BucketType = emiTxIds.has(row.id) ? 'debt' : resolveBucket(row);
+      const amt = row.amount || 0;
+
+      if (localDay === todayStr) {
+        spentTodayByBucket[bucket] += amt;
+      }
+      if (targetSet.has(bucket)) {
+        dailyTotalsForTargetBuckets.set(localDay, (dailyTotalsForTargetBuckets.get(localDay) ?? 0) + amt);
+      }
+    }
+
+    return {
+      spentTodayByBucket,
+      dailyTotalsForTargetBuckets,
+      hasMappedCategoriesForTargets,
+    };
+  } catch (error) {
+    console.error('getCycleDailyBucketStats:', error);
+    return {
+      spentTodayByBucket,
+      dailyTotalsForTargetBuckets,
+      hasMappedCategoriesForTargets: false,
+    };
   }
 }

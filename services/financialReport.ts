@@ -2,6 +2,7 @@ import { format } from 'date-fns';
 import { getMonthlyIncomeExpense, getCategoryTotals } from './analysis';
 import { SatisfactionEngine } from '../satisfaction/SatisfactionEngine';
 import { getAccounts } from './database';
+import { roundToDecimal, safeDivide } from '../utils/mathUtils';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 
@@ -36,17 +37,18 @@ export const generateMonthlyReportData = async (month: Date): Promise<MonthlyRep
         getAccounts()
     ]);
     
-    const incomeChange = prevMonthStats.income > 0 
-        ? ((currentMonthStats.income - prevMonthStats.income) / prevMonthStats.income) * 100 
-        : 100;
-        
-    const expenseChange = prevMonthStats.expense > 0 
-        ? ((currentMonthStats.expense - prevMonthStats.expense) / prevMonthStats.expense) * 100 
-        : 100;
+    const incomeChange = prevMonthStats.income > 0
+        ? roundToDecimal(safeDivide(currentMonthStats.income - prevMonthStats.income, prevMonthStats.income, 0) * 100, 2)
+        : (currentMonthStats.income > 0 ? 100 : 0);
 
-    const savingsRate = currentMonthStats.income > 0 
-        ? ((currentMonthStats.income - currentMonthStats.expense) / currentMonthStats.income) * 100 
-        : 0;
+    const expenseChange = prevMonthStats.expense > 0
+        ? roundToDecimal(safeDivide(currentMonthStats.expense - prevMonthStats.expense, prevMonthStats.expense, 0) * 100, 2)
+        : (currentMonthStats.expense > 0 ? 100 : 0);
+
+    const savingsRate = roundToDecimal(
+        safeDivide(currentMonthStats.income - currentMonthStats.expense, currentMonthStats.income, 0) * 100,
+        2
+    );
 
     return {
         monthStr,

@@ -1,5 +1,21 @@
-import { getDatabase, initDatabase, addTransactionDirect } from './database';
+import { getDatabase, initDatabase, addTransactionWithinTx } from './database';
 import { schedulePaymentNotifications, cancelPaymentNotifications, reschedulePaymentNotifications } from './paymentNotifications';
+import { format, parseISO } from 'date-fns';
+
+const ALLOWED_UPCOMING_BILL_FIELDS = new Set([
+  'name',
+  'amount',
+  'category',
+  'due_date',
+  'recurrence',
+  'status',
+  'account_id',
+  'notes',
+  'transaction_id',
+  'icon',
+  'color',
+  'paid_date',
+]);
 
 export interface UpcomingBill {
   id: number;
@@ -118,11 +134,13 @@ export const updateUpcomingBill = async (
   await initDatabase();
   const db = getDatabase();
 
-  const keys = Object.keys(updates).filter(k => k !== 'id');
+  const keys = Object.keys(updates).filter(
+    k => ALLOWED_UPCOMING_BILL_FIELDS.has(k) && (updates as any)[k] !== undefined
+  );
   if (keys.length === 0) return;
 
   const sets = keys.map(k => `${k} = ?`).join(', ');
-  const values = keys.map(k => (updates as any)[k]);
+  const values = keys.map(k => (updates as any)[k] ?? null);
   values.push(new Date().toISOString(), id);
 
   await db.runAsync(
@@ -175,10 +193,12 @@ export const markBillPaid = async (
   if (!bill) throw new Error('Bill not found');
 
   let transactionId: number | null = null;
+  let nextBillId: number | null = null;
+  let nextDueStr: string | null = null;
 
   await db.withTransactionAsync(async () => {
     // 1. Create transaction in the database (this updates accounts automatically)
-    transactionId = await addTransactionDirect({
+    transactionId = await addTransactionWithinTx(db, {
       amount: bill.amount,
       category: bill.category || 'Bills',
       subcategory: 'Upcoming Bill',
@@ -188,14 +208,7 @@ export const markBillPaid = async (
       source: 'manual',
     });
 
-    // 2. Cancel all upcoming notifications
-    try {
-      await cancelPaymentNotifications(id, 'bill');
-    } catch (e) {
-      console.warn('Failed to cancel notifications for paid bill:', e);
-    }
-
-    // 3. Mark bill status as paid
+    // 2. Mark bill status as paid
     const nowStr = new Date().toISOString();
     await db.runAsync(
       `UPDATE upcoming_bills 
@@ -204,67 +217,78 @@ export const markBillPaid = async (
       [transactionId, nowStr, nowStr, id]
     );
 
-    // 4. If bill is recurring, automatically schedule the next occurrence
+    // 3. If bill is recurring, automatically schedule the next occurrence
     if (bill.recurrence && bill.recurrence !== 'once') {
-      try {
-        const curDue = new Date(bill.due_date);
-        let nextDue = new Date(curDue);
-        const rec = bill.recurrence.toLowerCase();
+      const parsed = parseISO(bill.due_date);
+      const nextDue = isNaN(parsed.getTime()) ? new Date(bill.due_date) : new Date(parsed);
+      const rec = bill.recurrence.toLowerCase();
 
-        if (rec === 'weekly') {
-          nextDue.setDate(nextDue.getDate() + 7);
-        } else if (rec === 'monthly') {
-          nextDue.setMonth(nextDue.getMonth() + 1);
-        } else if (rec === 'yearly') {
-          nextDue.setFullYear(nextDue.getFullYear() + 1);
+      if (rec === 'weekly') {
+        nextDue.setDate(nextDue.getDate() + 7);
+      } else if (rec === 'monthly') {
+        nextDue.setMonth(nextDue.getMonth() + 1);
+      } else if (rec === 'yearly') {
+        nextDue.setFullYear(nextDue.getFullYear() + 1);
+      } else {
+        const match = rec.match(/every\s+(\d+)\s+(day|week|month|year)s?/i);
+        if (match) {
+          const num = parseInt(match[1], 10) || 1;
+          const unit = match[2].toLowerCase();
+          if (unit === 'day') nextDue.setDate(nextDue.getDate() + num);
+          else if (unit === 'week') nextDue.setDate(nextDue.getDate() + (num * 7));
+          else if (unit === 'month') nextDue.setMonth(nextDue.getMonth() + num);
+          else if (unit === 'year') nextDue.setFullYear(nextDue.getFullYear() + num);
         } else {
-          const match = rec.match(/every\s+(\d+)\s+(day|week|month|year)s?/i);
-          if (match) {
-            const num = parseInt(match[1], 10) || 1;
-            const unit = match[2].toLowerCase();
-            if (unit === 'day') nextDue.setDate(nextDue.getDate() + num);
-            else if (unit === 'week') nextDue.setDate(nextDue.getDate() + (num * 7));
-            else if (unit === 'month') nextDue.setMonth(nextDue.getMonth() + num);
-            else if (unit === 'year') nextDue.setFullYear(nextDue.getFullYear() + num);
-          } else {
-            nextDue.setMonth(nextDue.getMonth() + 1);
-          }
+          nextDue.setMonth(nextDue.getMonth() + 1);
         }
+      }
 
-        const nextDueStr = nextDue.toISOString().split('T')[0];
-        const res = await db.runAsync(
-          `INSERT INTO upcoming_bills 
-            (name, amount, category, due_date, recurrence, status, account_id, notes, icon, color) 
-           VALUES (?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?)`,
-          [
-            bill.name,
-            bill.amount,
-            bill.category || 'Bills',
-            nextDueStr,
-            bill.recurrence,
-            bill.account_id,
-            bill.notes,
-            bill.icon || '📄',
-            bill.color || '#2563EB'
-          ]
-        );
+      nextDueStr = format(nextDue, 'yyyy-MM-dd');
+      const res = await db.runAsync(
+        `INSERT INTO upcoming_bills 
+          (name, amount, category, due_date, recurrence, status, account_id, notes, icon, color) 
+         VALUES (?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?)`,
+        [
+          bill.name,
+          bill.amount,
+          bill.category || 'Bills',
+          nextDueStr,
+          bill.recurrence,
+          accountId,
+          bill.notes ?? null,
+          bill.icon || '📄',
+          bill.color || '#2563EB'
+        ]
+      );
 
-        if (res?.lastInsertRowId) {
-          await schedulePaymentNotifications({
-            id: res.lastInsertRowId,
-            type: 'bill',
-            name: bill.name,
-            amount: bill.amount,
-            dueDate: nextDueStr,
-            category: bill.category || 'Bills',
-            accountId: bill.account_id || undefined,
-          });
-        }
-      } catch (err) {
-        console.warn('Failed to auto-schedule next occurrence of recurring bill:', err);
+      if (res?.lastInsertRowId) {
+        nextBillId = res.lastInsertRowId;
       }
     }
   });
+
+  // 4. Post-commit OS notification updates
+  try {
+    await cancelPaymentNotifications(id, 'bill');
+  } catch (e) {
+    console.warn('Failed to cancel notifications for paid bill:', e);
+  }
+
+  if (nextBillId && nextDueStr) {
+    try {
+      await schedulePaymentNotifications({
+        id: nextBillId,
+        type: 'bill',
+        name: bill.name,
+        amount: bill.amount,
+        dueDate: nextDueStr,
+        category: bill.category || 'Bills',
+        accountId: accountId || undefined,
+      });
+    } catch (err) {
+      console.warn('Failed to schedule notifications for next recurring bill:', err);
+    }
+  }
 
   return transactionId;
 };

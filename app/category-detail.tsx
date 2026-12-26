@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, ScrollView, TouchableOpacity, StatusBar, Dimens
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { ArrowLeft, PieChart, ShoppingBag, Coffee, Car, Home, Film, TrendingUp, Hash, Zap } from 'lucide-react-native';
 import { Colors, Layout, Typography } from '../constants/Theme';
+import { useTheme } from '../context/ThemeContext';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BarChart } from 'react-native-gifted-charts';
 import { getCategories, CategoryNode } from '../services/database';
@@ -23,6 +24,7 @@ export default function CategoryDetailScreen() {
 function CategoryDetailContent() {
     const router = useRouter();
     const insets = useSafeAreaInsets();
+    const { colors, typography, radius, isDark } = useTheme();
     const params = useLocalSearchParams();
     const initialCategoryName = params.category_name as string || null;
 
@@ -47,14 +49,16 @@ function CategoryDetailContent() {
         }
     }, [categories, initialCategoryName, selectedCategory]);
 
-    const getDateRange = React.useCallback(() => {
-        const end = new Date();
+    const dateRange = React.useMemo(() => {
+        const now = new Date();
+        const end = new Date(now);
+        end.setHours(23, 59, 59, 999);
         let start = new Date(0); // All time
 
         if (period === 'Last 6M') {
-            start = subMonths(startOfMonth(new Date()), 5); // Current + 5 previous
+            start = subMonths(startOfMonth(now), 5); // Current + 5 previous
         } else if (period === 'This Year') {
-            start = startOfYear(new Date());
+            start = startOfYear(now);
         }
         return { start, end };
     }, [period]);
@@ -62,7 +66,7 @@ function CategoryDetailContent() {
     const loadCategoryData = React.useCallback(async () => {
         if (!selectedCategory) return;
         
-        const { start, end } = getDateRange();
+        const { start, end } = dateRange;
         const [monthly, st, subBreakdown] = await Promise.all([
             getCategoryMonthlyTotals(selectedCategory, start, end),
             getCategoryStats(selectedCategory),
@@ -79,9 +83,9 @@ function CategoryDetailContent() {
                 return {
                     value: m.total,
                     label: format(d, 'MMM'),
-                    frontColor: Colors.primary[500],
+                    frontColor: colors.primary[500],
                     topLabelComponent: () => (
-                        <Text style={{color: Colors.gray[500], fontSize: 10, marginBottom: 4}}>
+                        <Text style={{color: colors.gray[500], fontSize: 10, marginBottom: 4}}>
                             {m.total > 1000 ? (m.total/1000).toFixed(1)+'k' : m.total}
                         </Text>
                     )
@@ -91,13 +95,13 @@ function CategoryDetailContent() {
         } else {
             setChartData([{ value: 0, label: '' }]);
         }
-    }, [selectedCategory, period, getDateRange]);
+    }, [selectedCategory, dateRange, colors]);
 
     useEffect(() => {
         if (selectedCategory !== null) {
             loadCategoryData();
         }
-    }, [selectedCategory, period, loadCategoryData]);
+    }, [selectedCategory, loadCategoryData]);
 
     async function loadBaseData() {
         const [cats, classMap] = await Promise.all([
@@ -106,29 +110,37 @@ function CategoryDetailContent() {
         ]);
         setCategories(cats.filter(c => c.name !== 'Income' && c.name !== 'Transfer'));
         setClassifications(classMap);
-    };
-
-
+    }
 
     const getIcon = (catName: string) => {
         switch (catName) {
-            case 'Food': return <Coffee size={24} color={Colors.warning[600]} />;
-            case 'Transport': return <Car size={24} color={Colors.primary[600]} />;
-            case 'Housing': return <Home size={24} color={Colors.success[600]} />;
-            case 'Entertainment': return <Film size={24} color={Colors.danger[600]} />;
-            case 'Shopping': return <ShoppingBag size={24} color={Colors.primary[800]} />;
-            default: return <PieChart size={24} color={Colors.primary[600]} />;
+            case 'Food': return <Coffee size={24} color={isDark ? colors.warning[400] : colors.warning[600]} />;
+            case 'Transport': return <Car size={24} color={isDark ? colors.primary[400] : colors.primary[600]} />;
+            case 'Housing': return <Home size={24} color={isDark ? colors.success[400] : colors.success[600]} />;
+            case 'Entertainment': return <Film size={24} color={isDark ? colors.danger[400] : colors.danger[600]} />;
+            case 'Shopping': return <ShoppingBag size={24} color={isDark ? colors.primary[300] : colors.primary[800]} />;
+            default: return <PieChart size={24} color={isDark ? colors.primary[400] : colors.primary[600]} />;
         }
     };
 
     const getIconBg = (catName: string) => {
+        if (isDark) {
+            switch (catName) {
+                case 'Food': return 'rgba(207, 141, 50, 0.18)';
+                case 'Transport': return `${colors.primary[500]}24`;
+                case 'Housing': return 'rgba(77, 150, 111, 0.18)';
+                case 'Entertainment': return 'rgba(212, 77, 77, 0.18)';
+                case 'Shopping': return `${colors.primary[500]}30`;
+                default: return `${colors.primary[500]}20`;
+            }
+        }
         switch (catName) {
-            case 'Food': return Colors.warning[100];
-            case 'Transport': return Colors.primary[100];
-            case 'Housing': return Colors.success[100];
-            case 'Entertainment': return Colors.danger[100];
-            case 'Shopping': return Colors.primary[200];
-            default: return Colors.primary[50];
+            case 'Food': return colors.warning[100];
+            case 'Transport': return colors.primary[100];
+            case 'Housing': return colors.success[100];
+            case 'Entertainment': return colors.danger[100];
+            case 'Shopping': return colors.primary[200];
+            default: return colors.primary[50];
         }
     };
 
@@ -137,15 +149,15 @@ function CategoryDetailContent() {
     const isEssential = classification === 'essential';
 
     return (
-        <View style={[styles.container, { paddingTop: insets.top }]}>
-            <StatusBar barStyle="dark-content" backgroundColor="transparent" translucent />
+        <View style={[styles.container, { paddingTop: insets.top, backgroundColor: colors.gray[50] }]}>
+            <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} backgroundColor="transparent" translucent />
 
             {/* Header */}
             <View style={styles.header}>
-                <TouchableOpacity onPress={() => router.back()} style={styles.iconBtn}>
-                    <ArrowLeft size={24} color={Colors.gray[900]} />
+                <TouchableOpacity onPress={() => router.back()} style={[styles.iconBtn, { backgroundColor: colors.white, borderRadius: radius.md }]}>
+                    <ArrowLeft size={24} color={colors.gray[900]} />
                 </TouchableOpacity>
-                <Text style={styles.headerTitle}>Category Insights</Text>
+                <Text style={[styles.headerTitle, { color: colors.gray[900], fontSize: typography.size.lg }]}>Category Insights</Text>
                 <View style={{ width: 40 }} />
             </View>
 
@@ -156,10 +168,23 @@ function CategoryDetailContent() {
                         {categories.map(cat => (
                             <TouchableOpacity
                                 key={cat.id}
-                                style={[styles.pickerItem, selectedCategory === cat.name && styles.pickerItemActive]}
+                                style={[
+                                    styles.pickerItem,
+                                    { backgroundColor: colors.white, borderColor: colors.gray[200] },
+                                    selectedCategory === cat.name && {
+                                        backgroundColor: isDark ? colors.primary[600] : colors.gray[900],
+                                        borderColor: isDark ? colors.primary[600] : colors.gray[900],
+                                    },
+                                ]}
                                 onPress={() => setSelectedCategory(cat.name)}
                             >
-                                <Text style={[styles.pickerItemText, selectedCategory === cat.name && styles.pickerItemTextActive]}>
+                                <Text
+                                    style={[
+                                        styles.pickerItemText,
+                                        { color: colors.gray[600] },
+                                        selectedCategory === cat.name && { color: '#FFFFFF' },
+                                    ]}
+                                >
                                     {cat.name}
                                 </Text>
                             </TouchableOpacity>
@@ -170,8 +195,8 @@ function CategoryDetailContent() {
 
             <TransactionList 
                 category={selectedCategory}
-                startDate={getDateRange().start}
-                endDate={getDateRange().end}
+                startDate={dateRange.start}
+                endDate={dateRange.end}
                 scrollEnabled={true}
                 showTitle={false}
                 contentContainerStyle={styles.scrollContent}
@@ -179,54 +204,92 @@ function CategoryDetailContent() {
                     <>
                         {/* Hero Card */}
                         {selectedCategory && stats && (
-                            <View style={[styles.heroCard, { backgroundColor: getIconBg(selectedCategory) }]}>
+                            <View style={[styles.heroCard, { backgroundColor: getIconBg(selectedCategory), borderRadius: radius.xl }]}>
                                 <View style={styles.heroTop}>
-                                    <View style={[styles.heroIconBox, { backgroundColor: Colors.white }]}>
+                                    <View style={[styles.heroIconBox, { backgroundColor: colors.white, borderRadius: radius.lg }]}>
                                         {getIcon(selectedCategory)}
                                     </View>
-                                    <View style={[styles.badge, { backgroundColor: isEssential ? Colors.success[100] : Colors.gray[200] }]}>
-                                        <Text style={[styles.badgeText, { color: isEssential ? Colors.success[700] : Colors.gray[600] }]}>
+                                    <View
+                                        style={[
+                                            styles.badge,
+                                            {
+                                                backgroundColor: isEssential
+                                                    ? (isDark ? 'rgba(77, 150, 111, 0.22)' : colors.success[100])
+                                                    : colors.gray[200],
+                                                borderRadius: radius.md,
+                                            },
+                                        ]}
+                                    >
+                                        <Text
+                                            style={[
+                                                styles.badgeText,
+                                                {
+                                                    color: isEssential
+                                                        ? (isDark ? colors.success[300] : colors.success[700])
+                                                        : colors.gray[600],
+                                                },
+                                            ]}
+                                        >
                                             {isEssential ? 'ESSENTIAL' : 'NON-ESSENTIAL'}
                                         </Text>
                                     </View>
                                 </View>
-                                <Text style={styles.heroCategoryName}>{selectedCategory}</Text>
+                                <Text style={[styles.heroCategoryName, { color: colors.gray[900] }]}>{selectedCategory}</Text>
                                 
-                                <View style={styles.heroStatsRow}>
+                                <View
+                                    style={[
+                                        styles.heroStatsRow,
+                                        {
+                                            backgroundColor: isDark ? 'rgba(28, 28, 38, 0.72)' : 'rgba(255,255,255,0.6)',
+                                            borderRadius: radius.lg,
+                                        },
+                                    ]}
+                                >
                                     <View style={styles.heroStat}>
-                                        <Text style={styles.heroStatLabel}>This Month</Text>
-                                        <Text style={styles.heroStatValue}>{formatCurrency(stats.totalThisMonth)}</Text>
+                                        <Text style={[styles.heroStatLabel, { color: colors.gray[600] }]}>This Month</Text>
+                                        <Text style={[styles.heroStatValue, { color: colors.gray[900] }]}>{formatCurrency(stats.totalThisMonth)}</Text>
                                     </View>
-                                    <View style={styles.heroStatDivider} />
+                                    <View style={[styles.heroStatDivider, { backgroundColor: colors.gray[300] }]} />
                                     <View style={styles.heroStat}>
-                                        <Text style={styles.heroStatLabel}>Monthly Avg</Text>
-                                        <Text style={styles.heroStatValue}>{formatCurrency(stats.monthlyAvg)}</Text>
+                                        <Text style={[styles.heroStatLabel, { color: colors.gray[600] }]}>Monthly Avg</Text>
+                                        <Text style={[styles.heroStatValue, { color: colors.gray[900] }]}>{formatCurrency(stats.monthlyAvg)}</Text>
                                     </View>
-                                    <View style={styles.heroStatDivider} />
+                                    <View style={[styles.heroStatDivider, { backgroundColor: colors.gray[300] }]} />
                                     <View style={styles.heroStat}>
-                                        <Text style={styles.heroStatLabel}>This Year</Text>
-                                        <Text style={styles.heroStatValue}>{formatCurrency(stats.totalThisYear ?? 0)}</Text>
+                                        <Text style={[styles.heroStatLabel, { color: colors.gray[600] }]}>This Year</Text>
+                                        <Text style={[styles.heroStatValue, { color: colors.gray[900] }]}>{formatCurrency(stats.totalThisYear ?? 0)}</Text>
                                     </View>
                                 </View>
                             </View>
                         )}
 
                         {/* Period Filter */}
-                        <View style={styles.filterContainer}>
+                        <View style={[styles.filterContainer, { backgroundColor: colors.gray[200], borderRadius: radius.md }]}>
                             {periods.map(p => (
                                 <TouchableOpacity
                                     key={p}
-                                    style={[styles.filterBtn, period === p && styles.filterBtnActive]}
+                                    style={[
+                                        styles.filterBtn,
+                                        period === p && [styles.filterBtnActive, { backgroundColor: colors.white, borderRadius: radius.sm }],
+                                    ]}
                                     onPress={() => setPeriod(p)}
                                 >
-                                    <Text style={[styles.filterText, period === p && styles.filterTextActive]}>{p}</Text>
+                                    <Text
+                                        style={[
+                                            styles.filterText,
+                                            { color: colors.gray[500] },
+                                            period === p && { color: colors.gray[900] },
+                                        ]}
+                                    >
+                                        {p}
+                                    </Text>
                                 </TouchableOpacity>
                             ))}
                         </View>
 
                         {/* Chart Section */}
-                        <View style={styles.chartCard}>
-                            <Text style={styles.sectionTitle}>Spending Trend</Text>
+                        <View style={[styles.chartCard, { backgroundColor: colors.white, borderRadius: radius.xl }]}>
+                            <Text style={[styles.sectionTitle, { color: colors.gray[900], fontSize: typography.size.lg }]}>Spending Trend</Text>
                             <View style={{ marginTop: 20, alignItems: 'center' }}>
                                 <BarChart
                                     data={chartData}
@@ -240,9 +303,9 @@ function CategoryDetailContent() {
                                     hideRules
                                     xAxisThickness={1}
                                     yAxisThickness={0}
-                                    yAxisTextStyle={{ color: Colors.gray[400], fontSize: 10 }}
-                                    xAxisLabelTextStyle={{ color: Colors.gray[500], fontSize: 12, fontFamily: Typography.family.medium }}
-                                    xAxisColor={Colors.gray[200]}
+                                    yAxisTextStyle={{ color: colors.gray[400], fontSize: 10 }}
+                                    xAxisLabelTextStyle={{ color: colors.gray[500], fontSize: 12, fontFamily: Typography.family.medium }}
+                                    xAxisColor={colors.gray[200]}
                                     noOfSections={4}
                                     isAnimated
                                 />
@@ -252,53 +315,53 @@ function CategoryDetailContent() {
                         {/* Insights Row */}
                         {stats && (
                             <View style={styles.insightsGrid}>
-                                <View style={styles.insightCard}>
-                                    <View style={[styles.insightIcon, { backgroundColor: Colors.warning[50] }]}>
-                                        <Zap size={18} color={Colors.warning[600]} />
+                                <View style={[styles.insightCard, { backgroundColor: colors.white, borderRadius: radius.lg }]}>
+                                    <View style={[styles.insightIcon, { backgroundColor: isDark ? 'rgba(207, 141, 50, 0.18)' : colors.warning[50] }]}>
+                                        <Zap size={18} color={isDark ? colors.warning[400] : colors.warning[600]} />
                                     </View>
-                                    <Text style={styles.insightLabel}>Highest Month</Text>
-                                    <Text style={styles.insightValue} numberOfLines={1}>
+                                    <Text style={[styles.insightLabel, { color: colors.gray[500] }]}>Highest Month</Text>
+                                    <Text style={[styles.insightValue, { color: colors.gray[900] }]} numberOfLines={1}>
                                         {stats.highestMonth.month ? format(parseISO(stats.highestMonth.month + '-01'), 'MMM yyyy') : 'N/A'}
                                     </Text>
-                                    <Text style={styles.insightSub}>{formatCurrency(stats.highestMonth.total)}</Text>
+                                    <Text style={[styles.insightSub, { color: colors.gray[400] }]}>{formatCurrency(stats.highestMonth.total)}</Text>
                                 </View>
-                                <View style={styles.insightCard}>
-                                    <View style={[styles.insightIcon, { backgroundColor: Colors.primary[50] }]}>
-                                        <TrendingUp size={18} color={Colors.primary[600]} />
+                                <View style={[styles.insightCard, { backgroundColor: colors.white, borderRadius: radius.lg }]}>
+                                    <View style={[styles.insightIcon, { backgroundColor: isDark ? `${colors.primary[500]}22` : colors.primary[50] }]}>
+                                        <TrendingUp size={18} color={isDark ? colors.primary[400] : colors.primary[600]} />
                                     </View>
-                                    <Text style={styles.insightLabel}>Avg per Tx</Text>
-                                    <Text style={styles.insightValue}>{formatCurrency(stats.avgPerTx)}</Text>
-                                    <Text style={styles.insightSub}>all time</Text>
+                                    <Text style={[styles.insightLabel, { color: colors.gray[500] }]}>Avg per Tx</Text>
+                                    <Text style={[styles.insightValue, { color: colors.gray[900] }]}>{formatCurrency(stats.avgPerTx)}</Text>
+                                    <Text style={[styles.insightSub, { color: colors.gray[400] }]}>all time</Text>
                                 </View>
-                                <View style={styles.insightCard}>
-                                    <View style={[styles.insightIcon, { backgroundColor: Colors.success[50] }]}>
-                                        <Hash size={18} color={Colors.success[600]} />
+                                <View style={[styles.insightCard, { backgroundColor: colors.white, borderRadius: radius.lg }]}>
+                                    <View style={[styles.insightIcon, { backgroundColor: isDark ? 'rgba(77, 150, 111, 0.18)' : colors.success[50] }]}>
+                                        <Hash size={18} color={isDark ? colors.success[400] : colors.success[600]} />
                                     </View>
-                                    <Text style={styles.insightLabel}>Frequency</Text>
-                                    <Text style={styles.insightValue}>{stats.freqThisMonth}</Text>
-                                    <Text style={styles.insightSub}>this month</Text>
+                                    <Text style={[styles.insightLabel, { color: colors.gray[500] }]}>Frequency</Text>
+                                    <Text style={[styles.insightValue, { color: colors.gray[900] }]}>{stats.freqThisMonth}</Text>
+                                    <Text style={[styles.insightSub, { color: colors.gray[400] }]}>this month</Text>
                                 </View>
                             </View>
                         )}
 
                         {/* Subcategory Breakdown */}
                         {subcategoryBreakdown.length > 0 && (
-                            <View style={styles.chartCard}>
-                                <Text style={styles.sectionTitle}>Subcategory Breakdown</Text>
+                            <View style={[styles.chartCard, { backgroundColor: colors.white, borderRadius: radius.xl }]}>
+                                <Text style={[styles.sectionTitle, { color: colors.gray[900], fontSize: typography.size.lg }]}>Subcategory Breakdown</Text>
                                 <View style={{ marginTop: 16 }}>
                                     {subcategoryBreakdown.map((sub, index) => (
                                         <View key={sub.name} style={[
                                             styles.subRow, 
-                                            index !== subcategoryBreakdown.length - 1 && styles.subRowBorder
+                                            index !== subcategoryBreakdown.length - 1 && [styles.subRowBorder, { borderBottomColor: colors.gray[100] }]
                                         ]}>
                                             <View style={styles.subLeft}>
-                                                <Text style={styles.subName}>{sub.name || 'Uncategorized'}</Text>
-                                                <Text style={styles.subMonthlyLabel}>This Month</Text>
+                                                <Text style={[styles.subName, { color: colors.gray[900] }]}>{sub.name || 'Uncategorized'}</Text>
+                                                <Text style={[styles.subMonthlyLabel, { color: colors.gray[500] }]}>This Month</Text>
                                             </View>
                                             <View style={styles.subRight}>
-                                                <Text style={styles.subGrandTotal}>{formatCurrency(sub.yearTotal ?? sub.grandTotal ?? 0)}</Text>
-                                                <Text style={[styles.subMonthlyLabel, { fontSize: 10, color: Colors.gray[400] }]}>Year Total</Text>
-                                                <Text style={styles.subMonthlyTotal}>{formatCurrency(sub.monthlyTotal)}</Text>
+                                                <Text style={[styles.subGrandTotal, { color: colors.gray[900] }]}>{formatCurrency(sub.yearTotal ?? sub.grandTotal ?? 0)}</Text>
+                                                <Text style={[styles.subMonthlyLabel, { fontSize: 10, color: colors.gray[400] }]}>Year Total</Text>
+                                                <Text style={[styles.subMonthlyTotal, { color: colors.primary[600] }]}>{formatCurrency(sub.monthlyTotal)}</Text>
                                             </View>
                                         </View>
                                     ))}
@@ -307,7 +370,7 @@ function CategoryDetailContent() {
                         )}
 
                         {/* Transactions List */}
-                        <Text style={[styles.sectionTitle, { marginBottom: 16 }]}>Category Transactions</Text>
+                        <Text style={[styles.sectionTitle, { color: colors.gray[900], fontSize: typography.size.lg, marginBottom: 16 }]}>Category Transactions</Text>
                     </>
                 }
             />

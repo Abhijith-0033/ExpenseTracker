@@ -1,3 +1,5 @@
+import { roundToDecimal } from '../../utils/mathUtils';
+
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // TAX ENGINE — India FY 2025-26 / AY 2026-27
 // UPDATE THESE SLABS ANNUALLY AFTER EACH UNION BUDGET
@@ -178,13 +180,21 @@ export function calculateTax(
   const slabs = isNew ? NEW_REGIME_SLABS : OLD_REGIME_SLABS;
   const slabTax = computeSlabTax(taxableIncome, slabs);
 
-  // 87A Rebate
+  // 87A Rebate (with New Regime marginal relief above rebate limit)
   const rebateLimit = isNew ? NEW_REGIME_87A_LIMIT : OLD_REGIME_87A_LIMIT;
-  const rebate87A = taxableIncome <= rebateLimit ? slabTax : 0;
+  let rebate87A = 0;
+  if (taxableIncome <= rebateLimit) {
+    rebate87A = slabTax;
+  } else if (isNew) {
+    const excessOverLimit = taxableIncome - rebateLimit;
+    if (slabTax > excessOverLimit) {
+      rebate87A = slabTax - excessOverLimit;
+    }
+  }
 
   const taxAfterRebate = Math.max(0, slabTax - rebate87A);
-  const cess = taxAfterRebate * CESS_RATE;
-  const totalTax = taxAfterRebate + cess;
+  const cess = roundToDecimal(taxAfterRebate * CESS_RATE);
+  const totalTax = roundToDecimal(taxAfterRebate + cess);
 
   // Build slab breakdown for display
   const slabBreakdown: { label: string; rate: string; tax: number }[] = [];
@@ -198,7 +208,7 @@ export function calculateTax(
         ? `Above ₹${formatLakh(prev)}`
         : `₹${formatLakh(prev + 1)} – ₹${formatLakh(slab.upTo)}`,
       rate: `${(slab.rate * 100).toFixed(0)}%`,
-      tax: chargeable * slab.rate,
+      tax: roundToDecimal(chargeable * slab.rate),
     });
     prev = slab.upTo;
   }
@@ -207,11 +217,11 @@ export function calculateTax(
     grossIncome: profile.annual_income,
     totalDeductions,
     taxableIncome,
-    slabTax,
-    rebate87A,
+    slabTax: roundToDecimal(slabTax),
+    rebate87A: roundToDecimal(rebate87A),
     cess,
     totalTax,
-    monthlyTDS: totalTax / 12,
+    monthlyTDS: roundToDecimal(totalTax / 12),
     deductionBreakdown,
     slabBreakdown,
   };
@@ -237,7 +247,7 @@ export function compareRegimes(profile: TaxProfile, deductions: TaxDeduction[]):
   const newResult = calculateTax(profile, deductions, 'new');
 
   const recommendedRegime = oldResult.totalTax <= newResult.totalTax ? 'old' : 'new';
-  const savings = Math.abs(oldResult.totalTax - newResult.totalTax);
+  const savings = roundToDecimal(Math.abs(oldResult.totalTax - newResult.totalTax));
 
   return { oldRegimeTax: oldResult.totalTax, newRegimeTax: newResult.totalTax, recommendedRegime, savings, oldResult, newResult };
 }
@@ -274,17 +284,21 @@ export function suggestRemainingInvestment(
   const daysRemainingInFY = Math.max(0, Math.ceil((fyEnd.getTime() - now.getTime()) / 86400000));
 
   // Marginal rate (old regime)
-  const taxableEstimate = Math.max(0, profile.annual_income - OLD_REGIME_STANDARD_DEDUCTION_SALARIED);
+  const stdDed = profile.is_salaried ? OLD_REGIME_STANDARD_DEDUCTION_SALARIED : 0;
+  const taxableEstimate = Math.max(0, profile.annual_income - stdDed);
   let marginalRate = 0;
+  let foundSlab = false;
   for (const slab of OLD_REGIME_SLABS) {
-    if (taxableEstimate > slab.upTo - 1) continue;
-    marginalRate = slab.rate;
-    break;
+    if (taxableEstimate <= slab.upTo) {
+      marginalRate = slab.rate;
+      foundSlab = true;
+      break;
+    }
   }
-  marginalRate = marginalRate || 0.30;
+  if (!foundSlab) marginalRate = 0.30;
 
   const totalRemaining = section80CRemaining + section80DRemaining + section80CCD1BRemaining;
-  const totalPotentialSavings = totalRemaining * marginalRate * (1 + CESS_RATE);
+  const totalPotentialSavings = roundToDecimal(totalRemaining * marginalRate * (1 + CESS_RATE));
 
   return {
     section80CRemaining, section80DRemaining, section80CCD1BRemaining,

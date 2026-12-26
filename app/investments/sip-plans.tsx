@@ -7,6 +7,7 @@ import {
   Pressable,
   Switch,
   Alert,
+  ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useFocusEffect } from 'expo-router';
@@ -35,12 +36,21 @@ export default function SipPlansScreen() {
   const { refreshData } = useApp();
 
   const [sips, setSips] = useState<SipPlan[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [processingId, setProcessingId] = useState<number | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<SipPlan | null>(null);
   const [snackMsg, setSnackMsg] = useState<string | null>(null);
 
   const loadSips = useCallback(async () => {
-    const list = await getSipPlans(false);
-    setSips(list);
+    try {
+      const list = await getSipPlans(false);
+      setSips(list);
+    } catch (e: any) {
+      console.error('Failed to load SIP plans:', e);
+      Alert.alert('Error', e?.message || 'Failed to load SIP schedules.');
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
   useFocusEffect(
@@ -58,12 +68,23 @@ export default function SipPlansScreen() {
     }, 0);
 
   const handleToggle = async (sip: SipPlan, active: boolean) => {
-    await toggleSipActive(sip.id, active);
-    await loadSips();
+    if (processingId !== null) return;
+    try {
+      setProcessingId(sip.id);
+      await toggleSipActive(sip.id, active);
+      await loadSips();
+    } catch (e: any) {
+      console.error('Failed to toggle SIP status:', e);
+      Alert.alert('Error', e?.message || 'Failed to update SIP status.');
+    } finally {
+      setProcessingId(null);
+    }
   };
 
   const handleRunNow = async (sip: SipPlan) => {
+    if (processingId !== null) return;
     try {
+      setProcessingId(sip.id);
       const res = await executeSipInstallment(sip.id, { useCachedNavIfAvailable: true });
       await refreshData();
       setSnackMsg(
@@ -74,14 +95,26 @@ export default function SipPlansScreen() {
       await loadSips();
     } catch (e: any) {
       Alert.alert('Error', e?.message === 'INSUFFICIENT_BALANCE' ? 'Bank account balance too low.' : e?.message || 'Failed to log SIP');
+    } finally {
+      setProcessingId(null);
     }
   };
 
   const handleConfirmDelete = async () => {
-    if (!deleteTarget) return;
-    await deleteSipPlan(deleteTarget.id);
+    if (!deleteTarget || processingId !== null) return;
+    const targetId = deleteTarget.id;
     setDeleteTarget(null);
-    await loadSips();
+    try {
+      setProcessingId(targetId);
+      await deleteSipPlan(targetId);
+      setSnackMsg('SIP plan deleted');
+      await loadSips();
+    } catch (e: any) {
+      console.error('Failed to delete SIP plan:', e);
+      Alert.alert('Error', e?.message || 'Failed to delete SIP plan.');
+    } finally {
+      setProcessingId(null);
+    }
   };
 
   return (
@@ -124,7 +157,11 @@ export default function SipPlansScreen() {
           </Text>
         </LinearGradient>
 
-        {sips.length === 0 ? (
+        {loading && sips.length === 0 ? (
+          <View style={{ paddingVertical: 40, alignItems: 'center' }}>
+            <ActivityIndicator size="large" color={colors.primary[600]} />
+          </View>
+        ) : sips.length === 0 ? (
           <EmptyState
             icon={<CalendarClock size={26} color={colors.primary[600]} />}
             title="No SIP Schedules Yet"
@@ -155,6 +192,7 @@ export default function SipPlansScreen() {
                   <Switch
                     value={sip.is_active === 1}
                     onValueChange={(v) => handleToggle(sip, v)}
+                    disabled={processingId !== null}
                     trackColor={{ false: colors.gray[300], true: colors.primary[200] }}
                     thumbColor={sip.is_active === 1 ? colors.primary[600] : colors.gray[100]}
                   />
@@ -177,16 +215,23 @@ export default function SipPlansScreen() {
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                     <Pressable
                       onPress={() => handleRunNow(sip)}
+                      disabled={processingId !== null}
                       style={({ pressed }) => [
                         styles.runBtn,
-                        { backgroundColor: colors.primary[50], borderRadius: radius.md },
+                        { backgroundColor: colors.primary[50], borderRadius: radius.md, opacity: processingId === sip.id ? 0.6 : 1 },
                         pressed && styles.pressed,
                       ]}
                     >
                       <Play size={12} color={colors.primary[600]} />
-                      <Text style={[styles.runBtnText, { color: colors.primary[700] }]}>Log Now</Text>
+                      <Text style={[styles.runBtnText, { color: colors.primary[700] }]}>
+                        {processingId === sip.id ? 'Logging...' : 'Log Now'}
+                      </Text>
                     </Pressable>
-                    <Pressable onPress={() => setDeleteTarget(sip)} hitSlop={8}>
+                    <Pressable
+                      onPress={() => setDeleteTarget(sip)}
+                      disabled={processingId !== null}
+                      hitSlop={8}
+                    >
                       <Trash2 size={16} color={colors.danger[500]} />
                     </Pressable>
                   </View>

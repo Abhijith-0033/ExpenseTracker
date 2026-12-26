@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { addDays, format, differenceInCalendarDays } from 'date-fns';
 import {
+  addTransactionWithinTx,
   addTransferWithinTx,
   getDatabase,
   initDatabase,
@@ -13,12 +14,15 @@ import { clampSalaryDay, CycleRange, getCycleRange, getPreviousCycleRanges } fro
 import { roundToDecimal, safeDivide } from '../../utils/mathUtils';
 import {
   BucketEvaluationItem,
+  computeDailySpendAllowance,
   computePlan,
+  DailySpendAllowance,
   evaluatePlanAndAdherence,
+  resolveDailySpendItems,
   RULE_TEMPLATES,
   RuleItemInput,
 } from './ruleEngine';
-import { computeCycleActuals, getCycleFixedCommitments } from './salaryQueries';
+import { computeCycleActuals, getCycleDailyBucketStats, getCycleFixedCommitments } from './salaryQueries';
 
 const SALARY_DAY_STORAGE_KEY = '@gastos_salary_day_v1';
 
@@ -75,8 +79,11 @@ export interface CycleSnapshot {
   evaluations: BucketEvaluationItem[];
   adherenceScore: number;
   unmappedSpendTotal: number;
+  outOfRuleSpendTotal: number;
   safeToSpendToday: number;
   totalSpendableRemaining: number;
+  dailyAllowance: DailySpendAllowance;
+  dailyPocketHasMappedCategories: boolean;
   dailyBurnSeries: Array<{ day: string; ideal: number; actual: number }>;
   upcomingCommitments: { total: number; items: Array<{ label: string; amount: number; dueDate: string; kind: string }> };
   pendingRun: { runId: number; incomeAmount: number; cycleId: number } | null;
@@ -243,6 +250,42 @@ export async function getActiveRuleSet(): Promise<SalaryRuleSet | null> {
   }
 }
 
+export interface ActiveRuleBucketsContext {
+  hasActiveRule: boolean;
+  ruleSetId: number | null;
+  ruleSetName: string | null;
+  allowedBuckets: BucketType[];
+}
+
+/**
+ * Returns the active Salary Rule set's allowed BucketTypes (empty if no rule set is configured).
+ */
+export async function getActiveRuleBucketsContext(): Promise<ActiveRuleBucketsContext> {
+  const active = await getActiveRuleSet();
+  if (!active || !active.items || active.items.length === 0) {
+    return {
+      hasActiveRule: false,
+      ruleSetId: null,
+      ruleSetName: null,
+      allowedBuckets: [],
+    };
+  }
+  const seen = new Set<BucketType>();
+  const allowedBuckets: BucketType[] = [];
+  for (const item of active.items) {
+    if (item.bucket_type && item.bucket_type !== 'unassigned' && !seen.has(item.bucket_type)) {
+      seen.add(item.bucket_type);
+      allowedBuckets.push(item.bucket_type);
+    }
+  }
+  return {
+    hasActiveRule: allowedBuckets.length > 0,
+    ruleSetId: active.id,
+    ruleSetName: active.name,
+    allowedBuckets,
+  };
+}
+
 export async function getAllRuleSets(): Promise<SalaryRuleSet[]> {
   try {
     await initDatabase();
@@ -331,8 +374,8 @@ export async function saveRuleSet(input: {
       const item = input.items[idx];
       await db.runAsync(
         `INSERT INTO salary_rule_items
-         (rule_set_id, bucket_type, label, mode, value, dest_type, dest_id, order_index)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+         (rule_set_id, bucket_type, label, mode, value, dest_type, dest_id, order_index, is_daily_allowance)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           ruleSetId,
           item.bucket_type,
@@ -342,6 +385,7 @@ export async function saveRuleSet(input: {
           item.dest_type || 'none',
           item.dest_id ?? null,
           idx,
+          item.is_daily_allowance ? 1 : 0,
         ]
       );
     }
@@ -437,35 +481,36 @@ export async function getCurrentCycleSnapshot(): Promise<CycleSnapshot> {
   const plan = computePlan(effectiveIncome, ruleItems);
   const { evaluations, adherenceScore } = evaluatePlanAndAdherence(plan.items, actuals.byBucket);
 
-  // Safe-to-Spend calculation: remaining allowance across non-goal spending buckets + unallocated
-  const spendPlanTotal = evaluations
-    .filter((e) => !isGoalBucket(e.bucket_type))
-    .reduce((s, e) => s + e.plannedAmount, 0) + plan.unallocatedAmount;
-  const spendActualTotal = evaluations
-    .filter((e) => !isGoalBucket(e.bucket_type))
-    .reduce((s, e) => s + e.actualAmount, 0);
-  const totalSpendableRemaining = Math.max(0, Math.round(spendPlanTotal - spendActualTotal));
-  const safeToSpendToday = Math.round(safeDivide(totalSpendableRemaining, cycleRange.daysRemaining, 0));
+  const todayStr = format(new Date(), 'yyyy-MM-dd');
+  const { selected: dailyItems } = resolveDailySpendItems(evaluations);
+  const dailyTargetBuckets = Array.from(new Set(dailyItems.map((i) => i.bucket_type)));
 
-  // Burn-down curve for Journey tab
-  const dailyExpenseRows = await db.getAllAsync<{ day: string; total: number }>(
-    `SELECT substr(date, 1, 10) as day, COALESCE(SUM(amount), 0) as total
-     FROM transactions
-     WHERE date >= ? AND date <= ?
-       AND COALESCE(type, CASE WHEN category = 'Income' THEN 'income' WHEN category = 'Transfer' THEN 'transfer' WHEN category = 'Debt/Credit' THEN 'debt' ELSE 'expense' END) = 'expense'
-     GROUP BY substr(date, 1, 10)`,
-    [cycleRange.startStr, cycleRange.endStr + '\uffff']
+  const dailyBucketStats = await getCycleDailyBucketStats(
+    cycleRange.startStr,
+    cycleRange.endStr,
+    dailyTargetBuckets,
+    todayStr
   );
-  const dailyMap = new Map(dailyExpenseRows.map((r) => [r.day, r.total]));
+
+  // Safe-to-Spend calculation: scoped strictly to the configured Daily Spend bucket(s) (e.g. Lifestyle)
+  const dailyAllowance = computeDailySpendAllowance(
+    evaluations,
+    dailyBucketStats.spentTodayByBucket,
+    cycleRange.daysRemaining
+  );
+  const totalSpendableRemaining = dailyAllowance.remainingCycle;
+  const safeToSpendToday = Math.max(0, dailyAllowance.leftToday);
+
+  // Burn-down curve for Journey tab scoped to the Daily Spend bucket(s)
   const dailyBurnSeries: Array<{ day: string; ideal: number; actual: number }> = [];
   let runningActual = 0;
   const sampleStep = cycleRange.totalDays > 15 ? 3 : 2;
   for (let idx = 0; idx < cycleRange.elapsedDays; idx++) {
     const d = addDays(cycleRange.startDate, idx);
     const dStr = format(d, 'yyyy-MM-dd');
-    runningActual += dailyMap.get(dStr) ?? 0;
+    runningActual += dailyBucketStats.dailyTotalsForTargetBuckets.get(dStr) ?? 0;
     if (idx === 0 || idx === cycleRange.elapsedDays - 1 || idx % sampleStep === 0) {
-      const ideal = Math.round((spendPlanTotal * (idx + 1)) / cycleRange.totalDays);
+      const ideal = Math.round((dailyAllowance.plannedTotal * (idx + 1)) / cycleRange.totalDays);
       dailyBurnSeries.push({
         day: format(d, 'd'),
         ideal,
@@ -474,7 +519,6 @@ export async function getCurrentCycleSnapshot(): Promise<CycleSnapshot> {
     }
   }
 
-  const todayStr = format(new Date(), 'yyyy-MM-dd');
   const upcomingCommitments = await getCycleFixedCommitments(todayStr, cycleRange.endStr);
 
   // Check pending allocation run
@@ -550,8 +594,11 @@ export async function getCurrentCycleSnapshot(): Promise<CycleSnapshot> {
     evaluations,
     adherenceScore,
     unmappedSpendTotal: actuals.unmappedSpendTotal,
+    outOfRuleSpendTotal: actuals.outOfRuleSpendTotal,
     safeToSpendToday,
     totalSpendableRemaining,
+    dailyAllowance,
+    dailyPocketHasMappedCategories: dailyBucketStats.hasMappedCategoriesForTargets,
     dailyBurnSeries,
     upcomingCommitments,
     pendingRun,
@@ -783,20 +830,92 @@ export async function executeAtomicAllocation(input: {
           );
           linkedTxId = res.outTxId;
         } else if (item.dest_type === 'savings_goal') {
-          await addGoalContributionWithinTx(
-            db,
-            item.dest_id,
-            item.moveAmount,
-            `Salary rule: ${item.label}`,
-            false,
-            todayIso
-          );
+          const goal = await db.getFirstAsync<{
+            id: number;
+            linked_account_id: number | null;
+            is_completed: number;
+          }>('SELECT id, linked_account_id, is_completed FROM savings_goals WHERE id = ?', [item.dest_id]);
+
+          if (goal?.linked_account_id && goal.linked_account_id !== input.sourceAccountId) {
+            const transferRes = await addTransferWithinTx(
+              db,
+              item.moveAmount,
+              input.sourceAccountId,
+              goal.linked_account_id,
+              todayIso,
+              `Salary Allocation: ${item.label}`,
+              { source: 'salary_rule' }
+            );
+            linkedTxId = transferRes.outTxId;
+            if (goal.is_completed !== 0) {
+              await addGoalContributionWithinTx(
+                db,
+                item.dest_id,
+                item.moveAmount,
+                `Salary rule: ${item.label}`,
+                false,
+                todayIso
+              );
+            }
+          } else {
+            linkedTxId = await addTransactionWithinTx(db, {
+              amount: item.moveAmount,
+              category: 'Transfer',
+              subcategory: 'Transfer Out',
+              account_id: input.sourceAccountId,
+              date: todayIso,
+              description: `Salary rule: ${item.label}`,
+              source: 'salary_rule',
+              type: 'transfer',
+            });
+            await addGoalContributionWithinTx(
+              db,
+              item.dest_id,
+              item.moveAmount,
+              `Salary rule: ${item.label}`,
+              false,
+              todayIso
+            );
+          }
         } else if (item.dest_type === 'sinking_fund') {
+          const fund = await db.getFirstAsync<{
+            id: number;
+            linked_account_id: number | null;
+          }>('SELECT id, linked_account_id FROM sinking_funds WHERE id = ?', [item.dest_id]);
+
+          let sfTxId: number | null = null;
+          if (fund?.linked_account_id && fund.linked_account_id !== input.sourceAccountId) {
+            const transferRes = await addTransferWithinTx(
+              db,
+              item.moveAmount,
+              input.sourceAccountId,
+              fund.linked_account_id,
+              todayIso,
+              `Salary Allocation: ${item.label}`,
+              { source: 'salary_rule' }
+            );
+            linkedTxId = transferRes.outTxId;
+            sfTxId = transferRes.inTxId;
+          } else {
+            linkedTxId = await addTransactionWithinTx(db, {
+              amount: item.moveAmount,
+              category: 'Transfer',
+              subcategory: 'Transfer Out',
+              account_id: input.sourceAccountId,
+              date: todayStr,
+              description: `Salary rule: ${item.label}`,
+              source: 'salary_rule',
+              type: 'transfer',
+            });
+            sfTxId = linkedTxId;
+          }
+
           await addSinkingContributionWithinTx(db, {
             fund_id: item.dest_id,
             amount: item.moveAmount,
             contribution_date: todayStr,
             account_id: input.sourceAccountId,
+            transaction_id: sfTxId ?? undefined,
             notes: `Salary rule: ${item.label}`,
           });
         } else if (item.dest_type === 'investment') {
@@ -854,7 +973,38 @@ export async function executeSurplusSweep(input: {
         source: 'salary_sweep',
       });
     } else if (input.destType === 'savings_goal') {
-      await addGoalContributionWithinTx(db, input.destId, input.amount, 'Month-End Salary Sweep', false, todayIso);
+      const goal = await db.getFirstAsync<{
+        id: number;
+        linked_account_id: number | null;
+        is_completed: number;
+      }>('SELECT id, linked_account_id, is_completed FROM savings_goals WHERE id = ?', [input.destId]);
+
+      if (goal?.linked_account_id && goal.linked_account_id !== input.fromAccountId) {
+        await addTransferWithinTx(
+          db,
+          input.amount,
+          input.fromAccountId,
+          goal.linked_account_id,
+          todayIso,
+          'Month-End Salary Sweep',
+          { source: 'salary_sweep' }
+        );
+        if (goal.is_completed !== 0) {
+          await addGoalContributionWithinTx(db, input.destId, input.amount, 'Month-End Salary Sweep', false, todayIso);
+        }
+      } else {
+        await addTransactionWithinTx(db, {
+          amount: input.amount,
+          category: 'Transfer',
+          subcategory: 'Transfer Out',
+          account_id: input.fromAccountId,
+          date: todayIso,
+          description: 'Month-End Salary Sweep',
+          source: 'salary_sweep',
+          type: 'transfer',
+        });
+        await addGoalContributionWithinTx(db, input.destId, input.amount, 'Month-End Salary Sweep', false, todayIso);
+      }
     } else if (input.destType === 'investment') {
       await recordInvestmentBuyWithinTx(db, {
         investmentId: input.destId,
@@ -881,6 +1031,44 @@ export interface FitnessCheckItem {
   passed: boolean;
   actionRoute?: string;
   actionLabel?: string;
+  actionType?: 'route' | 'transfer_emergency';
+}
+
+/**
+ * Atomically transfers funds from a source account into a Savings or Emergency reserve account.
+ */
+export async function executeQuickReserveTransfer(input: {
+  fromAccountId: number;
+  toAccountId: number;
+  amount: number;
+  note?: string;
+}): Promise<void> {
+  if (!input.fromAccountId || !input.toAccountId) {
+    throw new Error('Select both source and destination accounts.');
+  }
+  if (input.fromAccountId === input.toAccountId) {
+    throw new Error('Source and destination accounts must be different.');
+  }
+  const cleanAmount = Math.round(input.amount * 100) / 100;
+  if (!Number.isFinite(cleanAmount) || cleanAmount <= 0) {
+    throw new Error('Enter a valid amount greater than ₹0.');
+  }
+
+  await initDatabase();
+  const db = getDatabase();
+  const nowIso = new Date().toISOString();
+
+  await db.withTransactionAsync(async () => {
+    await addTransferWithinTx(
+      db,
+      cleanAmount,
+      input.fromAccountId,
+      input.toAccountId,
+      nowIso,
+      input.note?.trim() || 'Salary Reserve Transfer',
+      { source: 'salary_quick_transfer' }
+    );
+  });
 }
 
 export async function computeSalaryFitnessChecklist(snapshot: CycleSnapshot): Promise<{
@@ -890,13 +1078,66 @@ export async function computeSalaryFitnessChecklist(snapshot: CycleSnapshot): Pr
   await initDatabase();
   const db = getDatabase();
 
-  // 1. Emergency fund >= 6 months avg expense (or tagged emergency balance)
-  const emergencyAcc = await db.getFirstAsync<{ total: number }>(
-    `SELECT COALESCE(SUM(balance), 0) as total FROM accounts
-     WHERE COALESCE(is_system, 0) = 0 AND purpose = 'emergency'`
+  // 1. Emergency fund >= 3 months Needs (recognizing purpose='emergency' or explicit Emergency name/type)
+  const allNonSystemAccounts = await db.getAllAsync<{
+    id: number;
+    name: string;
+    balance: number;
+    target_amount: number | null;
+    purpose: string | null;
+    type: string | null;
+  }>(
+    `SELECT id, name, balance, target_amount, purpose, type FROM accounts
+     WHERE COALESCE(is_system, 0) = 0`
   );
-  const needsMonth = snapshot.evaluations.find((e) => e.bucket_type === 'needs')?.actualAmount || 15000;
-  const emergencyPassed = (emergencyAcc?.total ?? 0) >= needsMonth * 3;
+
+  const emergencyAccounts = allNonSystemAccounts.filter((acc) => {
+    const p = (acc.purpose || 'general').toLowerCase();
+    if (p === 'emergency') return true;
+    if (p === 'general') {
+      const nm = (acc.name || '').toLowerCase();
+      const tp = (acc.type || '').toLowerCase();
+      return nm.includes('emergency') || tp.includes('emergency');
+    }
+    return false;
+  });
+
+  const emergencyTotal = emergencyAccounts.reduce((sum, a) => sum + (a.balance || 0), 0);
+  const customTargetTotal = emergencyAccounts.reduce((sum, a) => sum + ((a.target_amount ?? 0) > 0 ? (a.target_amount ?? 0) : 0), 0);
+
+  const needsEval = snapshot.evaluations.find((e) => e.bucket_type === 'needs');
+  const needsMonth =
+    needsEval && needsEval.actualAmount > 0
+      ? needsEval.actualAmount
+      : needsEval && needsEval.plannedAmount > 0
+        ? needsEval.plannedAmount
+        : 15000;
+  const emergencyTarget = customTargetTotal > 0 ? customTargetTotal : needsMonth * 3;
+  const hasEmergencyAccount = emergencyAccounts.length > 0;
+  const emergencyPassed = hasEmergencyAccount && emergencyTotal >= emergencyTarget;
+  const emergencyPct = Math.min(100, Math.round(safeDivide(emergencyTotal, emergencyTarget, 0) * 100));
+  const emergencyLabelNames = emergencyAccounts.map((a) => a.name).join(', ');
+
+  let emergencySubtitle = 'Tag or create an Emergency account for safety';
+  let emergencyActionRoute: string | undefined = '/manage-accounts';
+  let emergencyActionLabel: string | undefined = 'Add Account';
+  let emergencyActionType: 'route' | 'transfer_emergency' = 'route';
+
+  if (hasEmergencyAccount) {
+    if (emergencyPassed) {
+      emergencySubtitle = `${emergencyLabelNames}: ₹${Math.round(emergencyTotal).toLocaleString('en-IN')} ready (target met)`;
+    } else if (emergencyTotal <= 0) {
+      emergencySubtitle = `Linked (${emergencyLabelNames}) · ₹0 saved of ₹${Math.round(emergencyTarget).toLocaleString('en-IN')} goal`;
+      emergencyActionType = 'transfer_emergency';
+      emergencyActionLabel = 'Fund Now';
+      emergencyActionRoute = undefined;
+    } else {
+      emergencySubtitle = `${emergencyLabelNames}: ₹${Math.round(emergencyTotal).toLocaleString('en-IN')} / ₹${Math.round(emergencyTarget).toLocaleString('en-IN')} (${emergencyPct}%)`;
+      emergencyActionType = 'transfer_emergency';
+      emergencyActionLabel = 'Top Up';
+      emergencyActionRoute = undefined;
+    }
+  }
 
   // 2. Investing >= 20% of salary
   const investedActual = snapshot.evaluations.find((e) => e.bucket_type === 'investment')?.actualAmount ?? 0;
@@ -908,8 +1149,9 @@ export async function computeSalaryFitnessChecklist(snapshot: CycleSnapshot): Pr
   const debtRate = safeDivide(debtActual, snapshot.effectiveIncome, 0) * 100;
   const debtPassed = debtRate <= 30;
 
-  // 4. Zero unmapped spending
-  const unmappedPassed = snapshot.unmappedSpendTotal <= 0;
+  // 4. Zero unmapped or out-of-rule spending
+  const totalUnaligned = (snapshot.unmappedSpendTotal || 0) + (snapshot.outOfRuleSpendTotal || 0);
+  const unmappedPassed = totalUnaligned <= 0;
 
   // 5. Adherence >= 80
   const adherencePassed = snapshot.adherenceScore >= 80;
@@ -918,10 +1160,11 @@ export async function computeSalaryFitnessChecklist(snapshot: CycleSnapshot): Pr
     {
       key: 'emergency',
       title: 'Dedicated Emergency Buffer (3m+ Needs)',
-      subtitle: emergencyPassed ? 'Emergency fund buffer looks healthy' : 'Tag or fund an Emergency account for safety',
+      subtitle: emergencySubtitle,
       passed: emergencyPassed,
-      actionRoute: '/manage-accounts',
-      actionLabel: 'Accounts',
+      actionRoute: emergencyActionRoute,
+      actionLabel: emergencyActionLabel,
+      actionType: emergencyActionType,
     },
     {
       key: 'invest',
@@ -944,9 +1187,9 @@ export async function computeSalaryFitnessChecklist(snapshot: CycleSnapshot): Pr
       title: 'Zero Unmapped Categories',
       subtitle: unmappedPassed
         ? '100% of spending mapped cleanly to rules'
-        : `₹${Math.round(snapshot.unmappedSpendTotal).toLocaleString('en-IN')} unmapped spending`,
+        : `₹${Math.round(totalUnaligned).toLocaleString('en-IN')} spending needs rule mapping`,
       passed: unmappedPassed,
-      actionRoute: '/categories/review-buckets',
+      actionRoute: '/manage-categories?tab=review',
       actionLabel: 'Map Types',
     },
     {

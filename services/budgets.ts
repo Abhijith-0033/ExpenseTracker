@@ -1,3 +1,4 @@
+import { format } from 'date-fns';
 import { getDatabase, initDatabase } from './database';
 import { getCategoryTotals } from './analysis';
 
@@ -46,7 +47,7 @@ export const deleteBudget = async (id: number) => {
 };
 
 export const getBudgetStatus = async (month: Date): Promise<BudgetStatus[]> => {
-    const monthStr = month.toISOString().slice(0, 7); // YYYY-MM
+    const monthStr = format(month, 'yyyy-MM'); // YYYY-MM
 
     const [budgets, expenses] = await Promise.all([
         getBudgets(monthStr),

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
-import { Colors, Typography, Layout } from '../../constants/Theme';
+import { Typography, Layout } from '../../constants/Theme';
+import { useTheme } from '../../context/ThemeContext';
 import { safeDivide } from '../../utils/mathUtils';
 import { formatCurrency } from '../../utils/currency';
 
@@ -11,6 +12,7 @@ interface FinancialFreedomSliderProps {
 }
 
 export function FinancialFreedomSlider({ currentSavingsRate, annualExpense, annualSavings }: FinancialFreedomSliderProps) {
+  const { colors } = useTheme();
   const [savingsRateBoost, setSavingsRateBoost] = useState(0);
 
   const freedomNumber = annualExpense * 25;
@@ -25,7 +27,7 @@ export function FinancialFreedomSlider({ currentSavingsRate, annualExpense, annu
 
   return (
     <View style={styles.container}>
-      <Text style={styles.title}>
+      <Text style={[styles.title, { color: colors.gray[800] }]}>
         What if I saved {savingsRateBoost > 0 ? `${savingsRateBoost}% more` : 'more'}?
       </Text>
 
@@ -34,32 +36,42 @@ export function FinancialFreedomSlider({ currentSavingsRate, annualExpense, annu
         {boostOptions.map(boost => (
           <TouchableOpacity
             key={boost}
-            style={[styles.boostBtn, savingsRateBoost === boost && styles.boostBtnActive]}
+            style={[
+              styles.boostBtn,
+              { backgroundColor: colors.gray[100] },
+              savingsRateBoost === boost && { backgroundColor: colors.primary[500] },
+            ]}
             onPress={() => setSavingsRateBoost(boost)}
             activeOpacity={0.7}
           >
-            <Text style={[styles.boostBtnText, savingsRateBoost === boost && styles.boostBtnTextActive]}>
+            <Text
+              style={[
+                styles.boostBtnText,
+                { color: colors.gray[600] },
+                savingsRateBoost === boost && styles.boostBtnTextActive,
+              ]}
+            >
               +{boost}%
             </Text>
           </TouchableOpacity>
         ))}
       </View>
 
-      <View style={styles.resultCard}>
+      <View style={[styles.resultCard, { backgroundColor: colors.gray[50] }]}>
         <View style={styles.resultRow}>
-          <Text style={styles.resultLabel}>Effective Savings Rate:</Text>
-          <Text style={[styles.resultValue, { color: Colors.primary[500] }]}>
+          <Text style={[styles.resultLabel, { color: colors.gray[600] }]}>Effective Savings Rate:</Text>
+          <Text style={[styles.resultValue, { color: colors.primary[500] }]}>
             {effectiveRate.toFixed(0)}%
           </Text>
         </View>
         <View style={styles.resultRow}>
-          <Text style={styles.resultLabel}>Financial Freedom In:</Text>
-          <Text style={[styles.resultValue, { color: Colors.success[600] }]}>
+          <Text style={[styles.resultLabel, { color: colors.gray[600] }]}>Financial Freedom In:</Text>
+          <Text style={[styles.resultValue, { color: colors.success[600] }]}>
             {yearsToFreedom > 100 ? '100+ years' : `${yearsToFreedom} years`}
           </Text>
         </View>
         {savingsRateBoost > 0 && (
-          <Text style={styles.impactText}>
+          <Text style={[styles.impactText, { color: colors.primary[600] }]}>
             💡 Saving {savingsRateBoost}% more = +{formatCurrency(Math.round(additionalAnnualSavings))} per year
           </Text>
         )}
@@ -73,7 +85,6 @@ const styles = StyleSheet.create({
   title: {
     fontSize: Typography.size.sm,
     fontFamily: Typography.family.bold,
-    color: Colors.gray[800],
     marginBottom: 12,
   },
   boostRow: {
@@ -86,22 +97,16 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingVertical: 8,
     borderRadius: 8,
-    backgroundColor: Colors.gray[100],
     alignItems: 'center',
-  },
-  boostBtnActive: {
-    backgroundColor: Colors.primary[500],
   },
   boostBtnText: {
     fontSize: 11,
     fontFamily: Typography.family.bold,
-    color: Colors.gray[600],
   },
   boostBtnTextActive: {
-    color: Colors.white,
+    color: '#FFFFFF',
   },
   resultCard: {
-    backgroundColor: Colors.gray[50],
     borderRadius: Layout.radius.md,
     padding: 12,
     gap: 8,
@@ -114,7 +119,6 @@ const styles = StyleSheet.create({
   resultLabel: {
     fontSize: Typography.size.sm,
     fontFamily: Typography.family.medium,
-    color: Colors.gray[600],
   },
   resultValue: {
     fontSize: Typography.size.md,
@@ -123,7 +127,6 @@ const styles = StyleSheet.create({
   impactText: {
     fontSize: Typography.size.xs,
     fontFamily: Typography.family.regular,
-    color: Colors.primary[600],
     marginTop: 4,
   },
 });

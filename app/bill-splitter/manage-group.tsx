@@ -14,7 +14,8 @@ import {
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { ArrowLeft, Plus, Trash2, Check } from 'lucide-react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Colors, Layout, Typography } from '../../constants/Theme';
+import { Layout, Typography } from '../../constants/Theme';
+import { useTheme } from '../../context/ThemeContext';
 import {
   addGroup,
   updateGroup,
@@ -36,6 +37,8 @@ const MY_MEMBER_KEY = (groupId: number) => `bill_splitter_me_${groupId}`;
 
 export default function ManageGroupScreen() {
   const router = useRouter();
+  const { colors, isDark } = useTheme();
+  const styles = createStyles(colors, isDark);
   const params = useLocalSearchParams();
   const isEditing = !!params.id;
   const groupId = params.id ? parseInt(params.id as string, 10) : null;
@@ -120,9 +123,7 @@ export default function ManageGroupScreen() {
     }
 
     setMembers(prev => prev.filter((_, i) => i !== index));
-    if (selectedMeIndex >= members.length - 1) {
-      setSelectedMeIndex(0);
-    }
+    setSelectedMeIndex(prev => (index < prev ? prev - 1 : index === prev ? 0 : prev));
   };
 
   const handleSave = async () => {
@@ -136,6 +137,9 @@ export default function ManageGroupScreen() {
       Alert.alert('Required', 'Please add at least 2 members');
       return;
     }
+
+    const selectedMeMember = members[selectedMeIndex];
+    const validMeIdx = Math.max(0, validMembers.indexOf(selectedMeMember));
 
     setLoading(true);
     try {
@@ -155,7 +159,7 @@ export default function ManageGroupScreen() {
         if (m.id) {
           await updateMemberName(m.id, m.name.trim());
           await updateMemberUpi(m.id, m.upi_id?.trim() || null);
-          if (i === selectedMeIndex) {
+          if (i === validMeIdx) {
             mySavedMemberId = m.id;
           }
         } else {
@@ -166,7 +170,7 @@ export default function ManageGroupScreen() {
       // Re-fetch members to get the new IDs for storing "me"
       if (!mySavedMemberId) {
         const freshMembers = await getGroupMembers(currentGroupId!);
-        const targetMember = freshMembers[selectedMeIndex] || freshMembers[0];
+        const targetMember = freshMembers[validMeIdx] || freshMembers[0];
         if (targetMember) {
           mySavedMemberId = targetMember.id;
         }
@@ -187,8 +191,8 @@ export default function ManageGroupScreen() {
 
   if (initialLoading) {
     return (
-      <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color={Colors.primary[600]} />
+      <View style={[styles.loadingContainer, { backgroundColor: colors.white }]}>
+        <ActivityIndicator size="large" color={colors.primary[600]} />
       </View>
     );
   }
@@ -198,30 +202,30 @@ export default function ManageGroupScreen() {
   return (
     <KeyboardAvoidingView
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      style={styles.container}
+      style={[styles.container, { backgroundColor: colors.white }]}
     >
-      <View style={styles.header}>
+      <View style={[styles.header, { borderBottomColor: colors.gray[100] }]}>
         <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
-          <ArrowLeft size={24} color={Colors.gray[900]} />
+          <ArrowLeft size={24} color={colors.gray[900]} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>{isEditing ? 'Edit Group' : 'New Group'}</Text>
+        <Text style={[styles.headerTitle, { color: colors.gray[900] }]}>{isEditing ? 'Edit Group' : 'New Group'}</Text>
         <View style={{ width: 24 }} />
       </View>
 
       <ScrollView contentContainerStyle={styles.scrollContent}>
         {/* Group Icon Picker */}
         <View style={styles.section}>
-          <Text style={styles.label}>Group Icon</Text>
+          <Text style={[styles.label, { color: colors.gray[900] }]}>Group Icon</Text>
           <EmojiPicker selected={emoji} onSelect={setEmoji} />
         </View>
 
         {/* Group Name */}
         <View style={styles.section}>
-          <Text style={styles.label}>Group Name</Text>
+          <Text style={[styles.label, { color: colors.gray[900] }]}>Group Name</Text>
           <TextInput
-            style={styles.input}
+            style={[styles.input, { backgroundColor: colors.gray[50], borderColor: colors.gray[200], color: colors.gray[900] }]}
             placeholder="e.g. Goa Trip, Roommates, Dinner Club"
-            placeholderTextColor={Colors.gray[400]}
+            placeholderTextColor={colors.gray[400]}
             value={name}
             onChangeText={setName}
           />
@@ -229,11 +233,11 @@ export default function ManageGroupScreen() {
 
         {/* Description */}
         <View style={styles.section}>
-          <Text style={styles.label}>Description (Optional)</Text>
+          <Text style={[styles.label, { color: colors.gray[900] }]}>Description (Optional)</Text>
           <TextInput
-            style={styles.input}
+            style={[styles.input, { backgroundColor: colors.gray[50], borderColor: colors.gray[200], color: colors.gray[900] }]}
             placeholder="Brief description or purpose..."
-            placeholderTextColor={Colors.gray[400]}
+            placeholderTextColor={colors.gray[400]}
             value={description}
             onChangeText={setDescription}
           />
@@ -241,25 +245,25 @@ export default function ManageGroupScreen() {
 
         {/* Members List */}
         <View style={styles.section}>
-          <Text style={styles.label}>Members</Text>
-          <Text style={styles.helperText}>
+          <Text style={[styles.label, { color: colors.gray[900] }]}>Members</Text>
+          <Text style={[styles.helperText, { color: colors.gray[500] }]}>
             Add names and optional UPI IDs to enable 1-tap settlements.
           </Text>
 
           {members.map((member, index) => (
-            <View key={`slot-${index}`} style={styles.memberCard}>
+            <View key={`slot-${index}`} style={[styles.memberCard, { backgroundColor: colors.gray[50], borderColor: colors.gray[200] }]}>
               <View style={styles.memberInputsCol}>
                 <TextInput
-                  style={styles.memberNameInput}
+                  style={[styles.memberNameInput, { backgroundColor: colors.white, borderColor: colors.gray[200], color: colors.gray[900] }]}
                   placeholder={`Member ${index + 1} Name`}
-                  placeholderTextColor={Colors.gray[400]}
+                  placeholderTextColor={colors.gray[400]}
                   value={member.name}
                   onChangeText={(text) => handleMemberNameChange(text, index)}
                 />
                 <TextInput
-                  style={styles.memberUpiInput}
+                  style={[styles.memberUpiInput, { backgroundColor: colors.white, borderColor: colors.gray[200], color: colors.gray[700] }]}
                   placeholder="UPI ID (optional, e.g. name@okhdfcbank)"
-                  placeholderTextColor={Colors.gray[400]}
+                  placeholderTextColor={colors.gray[400]}
                   value={member.upi_id}
                   onChangeText={(text) => handleMemberUpiChange(text, index)}
                   autoCapitalize="none"
@@ -272,40 +276,46 @@ export default function ManageGroupScreen() {
                   onPress={() => removeMemberSlot(index)}
                   style={styles.removeBtn}
                 >
-                  <Trash2 size={18} color={Colors.gray[400]} />
+                  <Trash2 size={18} color={colors.gray[400]} />
                 </TouchableOpacity>
               )}
             </View>
           ))}
 
-          <TouchableOpacity style={styles.addMemberBtn} onPress={addMemberSlot}>
-            <Plus size={18} color={Colors.primary[600]} />
-            <Text style={styles.addMemberText}>Add Another Member</Text>
+          <TouchableOpacity style={[styles.addMemberBtn, { borderColor: colors.primary[300], backgroundColor: isDark ? `${colors.primary[500]}1A` : colors.primary[50] }]} onPress={addMemberSlot}>
+            <Plus size={18} color={colors.primary[600]} />
+            <Text style={[styles.addMemberText, { color: colors.primary[700] }]}>Add Another Member</Text>
           </TouchableOpacity>
         </View>
 
         {/* "Who is You?" selector */}
         {validMembersForMe.length > 0 && (
           <View style={styles.section}>
-            <Text style={styles.label}>Which member are you?</Text>
-            <Text style={styles.helperText}>
-              Used to personalize your balance cards and "you lent / you owe" calculations.
+            <Text style={[styles.label, { color: colors.gray[900] }]}>Which member are you?</Text>
+            <Text style={[styles.helperText, { color: colors.gray[500] }]}>
+              {`Used to personalize your balance cards and "you lent / you owe" calculations.`}
             </Text>
 
             <View style={styles.meChipsRow}>
               {validMembersForMe.map((m, idx) => {
-                const isSelected = selectedMeIndex === idx;
+                const memberIndex = members.indexOf(m);
+                const isSelected = selectedMeIndex === memberIndex;
                 return (
                   <TouchableOpacity
                     key={`me-${idx}`}
-                    style={[styles.meChip, isSelected && styles.meChipSelected]}
-                    onPress={() => setSelectedMeIndex(idx)}
+                    style={[
+                      styles.meChip,
+                      { backgroundColor: colors.gray[100], borderColor: colors.gray[300] },
+                      isSelected && { backgroundColor: colors.primary[600], borderColor: colors.primary[600] },
+                    ]}
+                    onPress={() => setSelectedMeIndex(memberIndex)}
                     activeOpacity={0.7}
                   >
                     {isSelected && <Check size={14} color="white" style={{ marginRight: 4 }} />}
                     <Text
                       style={[
                         styles.meChipText,
+                        { color: colors.gray[800] },
                         isSelected && styles.meChipTextSelected,
                       ]}
                     >
@@ -320,9 +330,9 @@ export default function ManageGroupScreen() {
       </ScrollView>
 
       {/* Save Button */}
-      <View style={styles.footer}>
+      <View style={[styles.footer, { backgroundColor: colors.white, borderTopColor: colors.gray[100] }]}>
         <TouchableOpacity
-          style={[styles.saveBtn, loading && styles.saveBtnDisabled]}
+          style={[styles.saveBtn, { backgroundColor: colors.primary[600] }, loading && { backgroundColor: colors.primary[300] }]}
           onPress={handleSave}
           disabled={loading}
         >
@@ -339,10 +349,10 @@ export default function ManageGroupScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: Colors.white,
+    backgroundColor: colors.white,
   },
   loadingContainer: {
     flex: 1,
@@ -357,7 +367,7 @@ const styles = StyleSheet.create({
     paddingTop: 60,
     paddingBottom: Layout.spacing.md,
     borderBottomWidth: 1,
-    borderBottomColor: Colors.gray[100],
+    borderBottomColor: colors.gray[100],
   },
   backBtn: {
     padding: Layout.spacing.xs,
@@ -366,7 +376,7 @@ const styles = StyleSheet.create({
   headerTitle: {
     fontSize: Typography.size.xl,
     fontWeight: '700',
-    color: Colors.gray[900],
+    color: colors.gray[900],
   },
   scrollContent: {
     padding: Layout.spacing.lg,
@@ -378,29 +388,29 @@ const styles = StyleSheet.create({
   label: {
     fontSize: Typography.size.md,
     fontWeight: '700',
-    color: Colors.gray[900],
+    color: colors.gray[900],
     marginBottom: Layout.spacing.xs,
   },
   helperText: {
     fontSize: Typography.size.xs,
-    color: Colors.gray[500],
+    color: colors.gray[500],
     marginBottom: Layout.spacing.sm,
   },
   input: {
-    backgroundColor: Colors.gray[50],
+    backgroundColor: colors.gray[50],
     borderWidth: 1,
-    borderColor: Colors.gray[200],
+    borderColor: colors.gray[200],
     borderRadius: Layout.radius.md,
     padding: Layout.spacing.md,
     fontSize: Typography.size.md,
-    color: Colors.gray[900],
+    color: colors.gray[900],
   },
   memberCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: Colors.gray[50],
+    backgroundColor: colors.gray[50],
     borderWidth: 1,
-    borderColor: Colors.gray[200],
+    borderColor: colors.gray[200],
     borderRadius: Layout.radius.lg,
     padding: Layout.spacing.sm,
     marginBottom: Layout.spacing.sm,
@@ -410,25 +420,25 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   memberNameInput: {
-    backgroundColor: Colors.white,
+    backgroundColor: colors.white,
     borderWidth: 1,
-    borderColor: Colors.gray[200],
+    borderColor: colors.gray[200],
     borderRadius: Layout.radius.md,
     paddingHorizontal: Layout.spacing.md,
     paddingVertical: 10,
     fontSize: Typography.size.sm,
     fontWeight: '600',
-    color: Colors.gray[900],
+    color: colors.gray[900],
   },
   memberUpiInput: {
-    backgroundColor: Colors.white,
+    backgroundColor: colors.white,
     borderWidth: 1,
-    borderColor: Colors.gray[200],
+    borderColor: colors.gray[200],
     borderRadius: Layout.radius.md,
     paddingHorizontal: Layout.spacing.md,
     paddingVertical: 8,
     fontSize: Typography.size.xs,
-    color: Colors.gray[700],
+    color: colors.gray[700],
   },
   removeBtn: {
     padding: Layout.spacing.sm,
@@ -440,17 +450,17 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     padding: Layout.spacing.md,
     borderWidth: 1.5,
-    borderColor: Colors.primary[300],
+    borderColor: colors.primary[300],
     borderRadius: Layout.radius.lg,
     borderStyle: 'dashed',
-    backgroundColor: Colors.primary[50],
+    backgroundColor: isDark ? `${colors.primary[500]}1A` : colors.primary[50],
     marginTop: Layout.spacing.xs,
     gap: Layout.spacing.xs,
   },
   addMemberText: {
     fontSize: Typography.size.sm,
     fontWeight: '700',
-    color: Colors.primary[700],
+    color: colors.primary[700],
   },
   meChipsRow: {
     flexDirection: 'row',
@@ -463,44 +473,44 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     paddingHorizontal: 14,
     borderRadius: Layout.radius.full,
-    backgroundColor: Colors.gray[100],
+    backgroundColor: colors.gray[100],
     borderWidth: 1,
-    borderColor: Colors.gray[300],
+    borderColor: colors.gray[300],
   },
   meChipSelected: {
-    backgroundColor: Colors.primary[600],
-    borderColor: Colors.primary[600],
+    backgroundColor: colors.primary[600],
+    borderColor: colors.primary[600],
   },
   meChipText: {
     fontSize: Typography.size.xs,
     fontWeight: '600',
-    color: Colors.gray[800],
+    color: colors.gray[800],
   },
   meChipTextSelected: {
-    color: 'white',
+    color: '#FFFFFF',
   },
   footer: {
     position: 'absolute',
     bottom: 0,
     left: 0,
     right: 0,
-    backgroundColor: Colors.white,
+    backgroundColor: colors.white,
     padding: Layout.spacing.lg,
     borderTopWidth: 1,
-    borderTopColor: Colors.gray[100],
+    borderTopColor: colors.gray[100],
   },
   saveBtn: {
-    backgroundColor: Colors.primary[600],
+    backgroundColor: colors.primary[600],
     borderRadius: Layout.radius.lg,
     paddingVertical: 16,
     alignItems: 'center',
     justifyContent: 'center',
   },
   saveBtnDisabled: {
-    backgroundColor: Colors.primary[300],
+    backgroundColor: colors.primary[300],
   },
   saveBtnText: {
-    color: 'white',
+    color: '#FFFFFF',
     fontSize: Typography.size.md,
     fontWeight: '700',
   },

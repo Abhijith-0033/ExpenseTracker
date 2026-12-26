@@ -8,6 +8,7 @@ import { ArrowLeft, Calendar, ChevronDown, Check } from 'lucide-react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { Colors, Typography, Layout } from '../../constants/Theme';
+import { useTheme } from '../../context/ThemeContext';
 import { getDatabase } from '../../services/database';
 import { addUpcomingBill, updateUpcomingBill, UpcomingBill } from '../../services/upcomingBills';
 import { format, parseISO } from 'date-fns';
@@ -20,6 +21,7 @@ const THEME_COLORS = ['#2563EB', '#E11D48', '#059669', '#D97706', '#7C3AED', '#0
 export default function AddEditUpcomingBill() {
   const router = useRouter();
   const params = useLocalSearchParams();
+  const { colors, radius, isDark } = useTheme();
   const editId = params.id ? parseInt(params.id as string) : null;
 
   // Form State
@@ -88,6 +90,7 @@ export default function AddEditUpcomingBill() {
   };
 
   const handleSave = async () => {
+    if (saving) return;
     if (!name.trim()) {
       Alert.alert('Error', 'Please enter a name for the bill');
       return;
@@ -108,7 +111,7 @@ export default function AddEditUpcomingBill() {
 
     try {
       setSaving(true);
-      const dateStr = dueDate.toISOString().split('T')[0];
+      const dateStr = format(dueDate, 'yyyy-MM-dd');
 
       const payload = {
         name: name.trim(),
@@ -139,8 +142,8 @@ export default function AddEditUpcomingBill() {
 
   if (loading) {
     return (
-      <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color={Colors.primary[500]} />
+      <View style={[styles.loadingContainer, { backgroundColor: colors.gray[50] }]}>
+        <ActivityIndicator size="large" color={colors.primary[500]} />
       </View>
     );
   }
@@ -148,91 +151,95 @@ export default function AddEditUpcomingBill() {
   const activeAccount = accounts.find(a => a.id === selectedAccountId);
 
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
+    <SafeAreaView style={[styles.container, { backgroundColor: colors.gray[50] }]} edges={['top']}>
       {/* Header */}
-      <View style={styles.header}>
+      <View style={[styles.header, { backgroundColor: colors.white, borderBottomColor: colors.gray[100] }]}>
         <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
-          <ArrowLeft size={24} color={Colors.gray[800]} />
+          <ArrowLeft size={24} color={colors.gray[800]} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>{editId ? 'Edit Bill' : 'Add New Bill'}</Text>
+        <Text style={[styles.headerTitle, { color: colors.gray[900] }]}>{editId ? 'Edit Bill' : 'Add New Bill'}</Text>
         <View style={{ width: 32 }} />
       </View>
 
       <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.formContainer}>
         {/* Name Input */}
-        <Text style={styles.label}>Bill Name</Text>
+        <Text style={[styles.label, { color: colors.gray[700] }]}>Bill Name</Text>
         <TextInput
-          style={styles.input}
+          style={[styles.input, { backgroundColor: colors.white, borderColor: colors.gray[200], borderRadius: radius.md, color: colors.gray[900] }]}
           value={name}
           onChangeText={setName}
           placeholder="e.g. Electric Bill, Rent, Netflix"
-          placeholderTextColor={Colors.gray[400]}
+          placeholderTextColor={colors.gray[400]}
         />
 
         {/* Amount Input */}
-        <Text style={styles.label}>Amount (INR)</Text>
+        <Text style={[styles.label, { color: colors.gray[700] }]}>Amount (INR)</Text>
         <TextInput
-          style={styles.input}
+          style={[styles.input, { backgroundColor: colors.white, borderColor: colors.gray[200], borderRadius: radius.md, color: colors.gray[900] }]}
           value={amount}
           onChangeText={setAmount}
           keyboardType="numeric"
           placeholder="0.00"
-          placeholderTextColor={Colors.gray[400]}
+          placeholderTextColor={colors.gray[400]}
         />
 
         {/* Category Selector */}
-        <Text style={styles.label}>Category</Text>
+        <Text style={[styles.label, { color: colors.gray[700] }]}>Category</Text>
         <TouchableOpacity 
-          style={styles.selectorBtn} 
+          style={[styles.selectorBtn, { backgroundColor: colors.white, borderColor: colors.gray[200], borderRadius: radius.md }]} 
           onPress={() => setShowCategoryPicker(true)}
         >
-          <Text style={styles.selectorText}>{selectedCategory}</Text>
-          <ChevronDown size={20} color={Colors.gray[500]} />
+          <Text style={[styles.selectorText, { color: colors.gray[900] }]}>{selectedCategory}</Text>
+          <ChevronDown size={20} color={colors.gray[500]} />
         </TouchableOpacity>
 
         {/* Account Selector */}
-        <Text style={styles.label}>Pay From (Account)</Text>
+        <Text style={[styles.label, { color: colors.gray[700] }]}>Pay From (Account)</Text>
         <TouchableOpacity 
-          style={styles.selectorBtn} 
+          style={[styles.selectorBtn, { backgroundColor: colors.white, borderColor: colors.gray[200], borderRadius: radius.md }]} 
           onPress={() => setShowAccountModal(true)}
         >
-          <Text style={styles.selectorText}>
+          <Text style={[styles.selectorText, { color: colors.gray[900] }]}>
             {activeAccount ? `${activeAccount.name} (Bal: ${activeAccount.balance})` : 'Select Account'}
           </Text>
-          <ChevronDown size={20} color={Colors.gray[500]} />
+          <ChevronDown size={20} color={colors.gray[500]} />
         </TouchableOpacity>
 
         {/* Due Date Picker */}
-        <Text style={styles.label}>Due Date</Text>
+        <Text style={[styles.label, { color: colors.gray[700] }]}>Due Date</Text>
         <TouchableOpacity 
-          style={styles.selectorBtn} 
+          style={[styles.selectorBtn, { backgroundColor: colors.white, borderColor: colors.gray[200], borderRadius: radius.md }]} 
           onPress={() => setShowDatePicker(true)}
         >
-          <Calendar size={18} color={Colors.gray[500]} style={{ marginRight: 8 }} />
-          <Text style={styles.selectorText}>{format(dueDate, 'MMMM dd, yyyy')}</Text>
-          <ChevronDown size={20} color={Colors.gray[500]} style={{ marginLeft: 'auto' }} />
+          <Calendar size={18} color={colors.gray[500]} style={{ marginRight: 8 }} />
+          <Text style={[styles.selectorText, { color: colors.gray[900] }]}>{format(dueDate, 'MMMM dd, yyyy')}</Text>
+          <ChevronDown size={20} color={colors.gray[500]} style={{ marginLeft: 'auto' }} />
         </TouchableOpacity>
 
         {/* Recurrence Selector */}
-        <Text style={styles.label}>Recurrence</Text>
+        <Text style={[styles.label, { color: colors.gray[700] }]}>Recurrence</Text>
         <View style={styles.recurrenceContainer}>
           {(['once', 'weekly', 'monthly', 'yearly'] as const).map((r) => (
             <TouchableOpacity
               key={r}
-              style={[styles.recurrenceOption, recurrence === r && styles.activeRecurrenceOption]}
+              style={[
+                styles.recurrenceOption,
+                { backgroundColor: colors.white, borderColor: colors.gray[200], borderRadius: radius.md },
+                recurrence === r && { backgroundColor: isDark ? `${colors.primary[500]}28` : Colors.primary[50], borderColor: colors.primary[600] },
+              ]}
               onPress={() => setRecurrence(r)}
             >
-              <Text style={[styles.recurrenceText, recurrence === r && styles.activeRecurrenceText]}>
+              <Text style={[styles.recurrenceText, { color: colors.gray[600] }, recurrence === r && { color: colors.primary[600] }]}>
                 {r.toUpperCase()}
               </Text>
             </TouchableOpacity>
           ))}
           {recurrence && !['once', 'weekly', 'monthly', 'yearly'].includes(recurrence) && (
             <TouchableOpacity
-              style={[styles.recurrenceOption, styles.activeRecurrenceOption]}
+              style={[styles.recurrenceOption, { backgroundColor: isDark ? `${colors.primary[500]}28` : Colors.primary[50], borderColor: colors.primary[600], borderRadius: radius.md }]}
               onPress={() => {}}
             >
-              <Text style={[styles.recurrenceText, styles.activeRecurrenceText]}>
+              <Text style={[styles.recurrenceText, { color: colors.primary[600] }]}>
                 {recurrence.toUpperCase()}
               </Text>
             </TouchableOpacity>
@@ -240,12 +247,16 @@ export default function AddEditUpcomingBill() {
         </View>
 
         {/* Icon Emoji Picker */}
-        <Text style={styles.label}>Choose Icon</Text>
+        <Text style={[styles.label, { color: colors.gray[700] }]}>Choose Icon</Text>
         <View style={styles.emojiGrid}>
           {EMOJI_ICONS.map((item) => (
             <TouchableOpacity
               key={item}
-              style={[styles.emojiItem, icon === item && styles.activeEmojiItem]}
+              style={[
+                styles.emojiItem,
+                { backgroundColor: colors.white, borderColor: colors.gray[200], borderRadius: radius.md },
+                icon === item && { backgroundColor: isDark ? `${colors.primary[500]}28` : Colors.primary[50], borderColor: colors.primary[600] },
+              ]}
               onPress={() => setIcon(item)}
             >
               <Text style={{ fontSize: 22 }}>{item}</Text>
@@ -254,7 +265,7 @@ export default function AddEditUpcomingBill() {
         </View>
 
         {/* Theme Color Picker */}
-        <Text style={styles.label}>Choose Accent Color</Text>
+        <Text style={[styles.label, { color: colors.gray[700] }]}>Choose Accent Color</Text>
         <View style={styles.colorGrid}>
           {THEME_COLORS.map((item) => (
             <TouchableOpacity
@@ -268,20 +279,20 @@ export default function AddEditUpcomingBill() {
         </View>
 
         {/* Notes */}
-        <Text style={styles.label}>Notes (Optional)</Text>
+        <Text style={[styles.label, { color: colors.gray[700] }]}>Notes (Optional)</Text>
         <TextInput
-          style={[styles.input, styles.textArea]}
+          style={[styles.input, styles.textArea, { backgroundColor: colors.white, borderColor: colors.gray[200], borderRadius: radius.md, color: colors.gray[900] }]}
           value={notes}
           onChangeText={setNotes}
           placeholder="Add reminders, account numbers, or details..."
-          placeholderTextColor={Colors.gray[400]}
+          placeholderTextColor={colors.gray[400]}
           multiline
           numberOfLines={4}
         />
 
         {/* Save Button */}
         <TouchableOpacity 
-          style={[styles.saveBtn, saving && { opacity: 0.7 }]} 
+          style={[styles.saveBtn, { backgroundColor: colors.primary[600], borderRadius: radius.lg }, saving && { opacity: 0.7 }]} 
           onPress={handleSave}
           disabled={saving}
         >
@@ -302,26 +313,26 @@ export default function AddEditUpcomingBill() {
       />
 
       {/* Account Selection Modal */}
-      <Modal visible={showAccountModal} transparent animationType="fade">
+      <Modal visible={showAccountModal} transparent animationType="fade" onRequestClose={() => setShowAccountModal(false)}>
         <TouchableOpacity 
           style={styles.modalOverlay} 
           activeOpacity={1}
           onPress={() => setShowAccountModal(false)}
         >
-          <View style={styles.modalContent}>
-            <Text style={styles.modalTitle}>Select Payment Account</Text>
+          <View style={[styles.modalContent, { backgroundColor: colors.white, borderRadius: radius.xl }]}>
+            <Text style={[styles.modalTitle, { color: colors.gray[900] }]}>Select Payment Account</Text>
             <ScrollView style={{ maxHeight: 300 }}>
               {accounts.map((a) => (
                 <TouchableOpacity
                   key={a.id}
-                  style={styles.modalOption}
+                  style={[styles.modalOption, { borderBottomColor: colors.gray[100] }]}
                   onPress={() => {
                     setSelectedAccountId(a.id);
                     setShowAccountModal(false);
                   }}
                 >
-                  <Text style={styles.modalOptionText}>{a.name} (Bal: {formatCurrency(a.balance)})</Text>
-                  {selectedAccountId === a.id && <Check size={18} color={Colors.primary[600]} />}
+                  <Text style={[styles.modalOptionText, { color: colors.gray[800] }]}>{a.name} (Bal: {formatCurrency(a.balance)})</Text>
+                  {selectedAccountId === a.id && <Check size={18} color={colors.primary[600]} />}
                 </TouchableOpacity>
               ))}
             </ScrollView>

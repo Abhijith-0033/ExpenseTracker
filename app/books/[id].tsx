@@ -9,6 +9,7 @@ import {
   Archive, RotateCcw
 } from 'lucide-react-native';
 import { Colors, Layout, Typography } from '../../constants/Theme';
+import { useTheme } from '../../context/ThemeContext';
 import {
   getBookById, getBookItems, getBookSections, addBookItem, deleteBookItem,
   updateBookItem, getBookSummary, getBookSectionTotals, unpublishBook, archiveBook,
@@ -22,10 +23,13 @@ import { ConfirmActionSheet } from '../../components/ConfirmActionSheet';
 import { AddEntrySheet } from '../../components/AddEntrySheet';
 import { PublishModal } from '../../components/PublishModal';
 import { SuccessAnimation } from '../../components/SuccessAnimation';
+import { useApp } from '../../context/AppContext';
 
 export default function BookDetailScreen() {
   const { id, action } = useLocalSearchParams();
   const router = useRouter();
+  const { colors } = useTheme();
+  const { refreshData } = useApp();
 
   const [book, setBook] = useState<ExpenseBook | null>(null);
   const [items, setItems] = useState<BookItem[]>([]);
@@ -154,6 +158,7 @@ export default function BookDetailScreen() {
         if (!book) return;
         try {
           await unpublishBook(book.id);
+          await refreshData();
           setSuccessMsg('Unpublished!');
           setShowSuccess(true);
           fetchData();
@@ -279,7 +284,7 @@ export default function BookDetailScreen() {
   };
 
   if (loading || !book) {
-    return <View style={styles.center}><ActivityIndicator size="large" color={Colors.primary[500]} /></View>;
+    return <View style={[styles.center, { backgroundColor: colors.gray[50] }]}><ActivityIndicator size="large" color={colors.primary[500]} /></View>;
   }
 
   // Filter items by active section tab
@@ -306,16 +311,16 @@ export default function BookDetailScreen() {
   }
 
   const isOverBudget = book.budget > 0 && summary.totalSpent > book.budget;
-  const bookThemeColor = book.color || Colors.primary[600];
+  const bookThemeColor = book.color || colors.primary[600];
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { backgroundColor: colors.gray[50] }]}>
       {/* Top Navigation Header */}
-      <View style={styles.header}>
+      <View style={[styles.header, { backgroundColor: colors.white, borderBottomColor: colors.gray[100] }]}>
         <TouchableOpacity onPress={() => router.back()} style={styles.iconBtn}>
-          <ArrowLeft size={24} color={Colors.gray[900]} />
+          <ArrowLeft size={24} color={colors.gray[900]} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle} numberOfLines={1}>{book.cover_emoji} {book.name}</Text>
+        <Text style={[styles.headerTitle, { color: colors.gray[900] }]} numberOfLines={1}>{book.cover_emoji} {book.name}</Text>
 
         <View style={styles.headerRightActions}>
           {book.status === 'draft' && (
@@ -324,7 +329,7 @@ export default function BookDetailScreen() {
             </TouchableOpacity>
           )}
           <TouchableOpacity onPress={() => setShowMenuModal(true)} style={styles.iconBtn}>
-            <MoreVertical size={20} color={Colors.gray[900]} />
+            <MoreVertical size={20} color={colors.gray[900]} />
           </TouchableOpacity>
         </View>
       </View>
@@ -389,10 +394,10 @@ export default function BookDetailScreen() {
           {['All', ...sectionTotals.map(s => s.section_name)].map(sec => (
             <TouchableOpacity
               key={sec}
-              style={[styles.sectionTabPill, activeSection === sec && { backgroundColor: bookThemeColor }]}
+              style={[styles.sectionTabPill, { backgroundColor: colors.gray[200] }, activeSection === sec && { backgroundColor: bookThemeColor }]}
               onPress={() => setActiveSection(sec)}
             >
-              <Text style={[styles.sectionTabPillText, activeSection === sec && { color: 'white' }]}>
+              <Text style={[styles.sectionTabPillText, { color: colors.gray[700] }, activeSection === sec && { color: 'white' }]}>
                 {sec}
               </Text>
             </TouchableOpacity>
@@ -403,32 +408,32 @@ export default function BookDetailScreen() {
         {sectionGroups.map(group => (
           <View key={group.section} style={styles.groupContainer}>
             <View style={styles.groupHeader}>
-              <Text style={styles.groupTitle}>📌 {group.section}</Text>
-              <Text style={styles.groupTotal}>{formatCurrency(group.total)}</Text>
+              <Text style={[styles.groupTitle, { color: colors.gray[800] }]}>📌 {group.section}</Text>
+              <Text style={[styles.groupTotal, { color: colors.gray[900] }]}>{formatCurrency(group.total)}</Text>
             </View>
 
             {group.items.map(item => (
-              <View key={item.id} style={styles.itemCard}>
+              <View key={item.id} style={[styles.itemCard, { backgroundColor: colors.white }]}>
                 <View style={styles.itemRow}>
                   <View style={[styles.itemColorIndicator, { backgroundColor: bookThemeColor }]} />
                   <View style={styles.itemInfo}>
-                    <Text style={styles.itemName}>{item.name}</Text>
-                    {item.notes ? <Text style={styles.itemNotes} numberOfLines={1}>{item.notes}</Text> : null}
-                    <Text style={styles.itemDate}>{new Date(item.date).toLocaleDateString()}</Text>
+                    <Text style={[styles.itemName, { color: colors.gray[900] }]}>{item.name}</Text>
+                    {item.notes ? <Text style={[styles.itemNotes, { color: colors.gray[500] }]} numberOfLines={1}>{item.notes}</Text> : null}
+                    <Text style={[styles.itemDate, { color: colors.gray[400] }]}>{new Date(item.date).toLocaleDateString()}</Text>
                   </View>
                   <View style={styles.itemRight}>
-                    <Text style={styles.itemAmount}>
+                    <Text style={[styles.itemAmount, { color: colors.gray[900] }]}>
                       {formatCurrency(item.amount)}
                     </Text>
                     {item.is_published === 1 ? (
-                      <Text style={styles.publishedCheck}>✓ Published</Text>
+                      <Text style={[styles.publishedCheck, { color: colors.success[700] }]}>✓ Published</Text>
                     ) : (
                       <View style={styles.itemActions}>
                         <TouchableOpacity style={styles.actionBtn} onPress={() => { setEditingEntry(item); setShowAddEntry(true); }}>
-                          <Edit2 size={15} color={Colors.gray[400]} />
+                          <Edit2 size={15} color={colors.gray[400]} />
                         </TouchableOpacity>
                         <TouchableOpacity style={styles.actionBtn} onPress={() => handleDeleteEntry(item.id)}>
-                          <Trash2 size={15} color={Colors.danger[400]} />
+                          <Trash2 size={15} color={colors.danger[400]} />
                         </TouchableOpacity>
                       </View>
                     )}
@@ -442,7 +447,7 @@ export default function BookDetailScreen() {
         {items.length === 0 && (
           <View style={styles.emptyState}>
             <Text style={styles.emptyEmoji}>📝</Text>
-            <Text style={styles.emptyText}>No expenses in this book yet.{'\n'}Tap + to add your first entry.</Text>
+            <Text style={[styles.emptyText, { color: colors.gray[400] }]}>No expenses in this book yet.{'\n'}Tap + to add your first entry.</Text>
           </View>
         )}
 
@@ -476,8 +481,9 @@ export default function BookDetailScreen() {
           bookId={book.id}
           book={book}
           onClose={() => setShowPublishModal(false)}
-          onPublished={() => {
+          onPublished={async () => {
             setShowPublishModal(false);
+            await refreshData();
             setSuccessMsg('Published!');
             setShowSuccess(true);
             fetchData();
@@ -486,30 +492,30 @@ export default function BookDetailScreen() {
       )}
 
       {/* Options Menu Modal */}
-      <Modal visible={showMenuModal} transparent animationType="fade" statusBarTranslucent>
+      <Modal visible={showMenuModal} transparent animationType="fade" statusBarTranslucent onRequestClose={() => setShowMenuModal(false)}>
         <Pressable style={styles.menuOverlay} onPress={() => setShowMenuModal(false)}>
-          <View style={styles.menuContent}>
+          <View style={[styles.menuContent, { backgroundColor: colors.white }]}>
             {book.status === 'published' && (
-              <TouchableOpacity style={styles.menuOption} onPress={handleUnpublish}>
-                <RotateCcw size={18} color={Colors.warning[700]} />
-                <Text style={[styles.menuOptionText, { color: Colors.warning[700] }]}>Unpublish Book (Revert)</Text>
+              <TouchableOpacity style={[styles.menuOption, { borderBottomColor: colors.gray[100] }]} onPress={handleUnpublish}>
+                <RotateCcw size={18} color={colors.warning[700]} />
+                <Text style={[styles.menuOptionText, { color: colors.warning[700] }]}>Unpublish Book (Revert)</Text>
               </TouchableOpacity>
             )}
-            <TouchableOpacity style={styles.menuOption} onPress={handleExportPDF}>
-              <Share2 size={18} color={Colors.gray[800]} />
-              <Text style={styles.menuOptionText}>Export PDF Report</Text>
+            <TouchableOpacity style={[styles.menuOption, { borderBottomColor: colors.gray[100] }]} onPress={handleExportPDF}>
+              <Share2 size={18} color={colors.gray[800]} />
+              <Text style={[styles.menuOptionText, { color: colors.gray[800] }]}>Export PDF Report</Text>
             </TouchableOpacity>
-            <TouchableOpacity style={styles.menuOption} onPress={handleExportTextShare}>
-              <Share2 size={18} color={Colors.gray[800]} />
-              <Text style={styles.menuOptionText}>Share Text Summary</Text>
+            <TouchableOpacity style={[styles.menuOption, { borderBottomColor: colors.gray[100] }]} onPress={handleExportTextShare}>
+              <Share2 size={18} color={colors.gray[800]} />
+              <Text style={[styles.menuOptionText, { color: colors.gray[800] }]}>Share Text Summary</Text>
             </TouchableOpacity>
-            <TouchableOpacity style={styles.menuOption} onPress={handleArchive}>
-              <Archive size={18} color={Colors.gray[800]} />
-              <Text style={styles.menuOptionText}>Archive Book</Text>
+            <TouchableOpacity style={[styles.menuOption, { borderBottomColor: colors.gray[100] }]} onPress={handleArchive}>
+              <Archive size={18} color={colors.gray[800]} />
+              <Text style={[styles.menuOptionText, { color: colors.gray[800] }]}>Archive Book</Text>
             </TouchableOpacity>
             <TouchableOpacity style={[styles.menuOption, { borderBottomWidth: 0 }]} onPress={handleDeleteBook}>
-              <Trash2 size={18} color={Colors.danger[600]} />
-              <Text style={[styles.menuOptionText, { color: Colors.danger[600] }]}>Delete Book</Text>
+              <Trash2 size={18} color={colors.danger[600]} />
+              <Text style={[styles.menuOptionText, { color: colors.danger[600] }]}>Delete Book</Text>
             </TouchableOpacity>
           </View>
         </Pressable>

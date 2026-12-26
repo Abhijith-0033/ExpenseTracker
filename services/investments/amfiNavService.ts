@@ -3,10 +3,53 @@ import { format } from 'date-fns';
 import { getDatabase, initDatabase } from '../database';
 import { inferAssetClass } from '../../utils/investmentMath';
 
-const AMFI_NAV_URL = 'https://www.amfiindia.com/spages/NAVAll.txt';
+const AMFI_NAV_URLS = [
+  'https://portal.amfiindia.com/spages/NAVAll.txt',
+  'https://www.amfiindia.com/spages/NAVAll.txt',
+];
 const LAST_SYNC_KEY = '@gastos_amfi_last_sync_ts';
 const LAST_NAV_DATE_KEY = '@gastos_amfi_nav_date';
-const FETCH_TIMEOUT_MS = 15000;
+const FETCH_TIMEOUT_MS = 20000;
+
+interface AmfiColumnLayout {
+  codeIdx: number;
+  isinGrowthIdx: number;
+  isinReinvestIdx: number;
+  nameIdx: number;
+  planIdx: number | null;
+  optionIdx: number | null;
+  navIdx: number;
+  dateIdx: number;
+}
+
+function cleanOptionalField(value: string | undefined): string | null {
+  const v = (value || '').trim();
+  if (!v || v === '-' || v.toUpperCase() === 'N/A' || v.toUpperCase() === 'NA') {
+    return null;
+  }
+  return v;
+}
+
+function resolveHeaderLayout(headerLine: string): AmfiColumnLayout {
+  const cols = headerLine.split(';').map((c) => c.trim().toLowerCase());
+  const findCol = (pred: (c: string) => boolean, fallback: number) => {
+    const idx = cols.findIndex(pred);
+    return idx >= 0 ? idx : fallback;
+  };
+  const planIdx = cols.findIndex((c) => c === 'plan' || c.includes('plan'));
+  const optionIdx = cols.findIndex((c) => c === 'option' || c.includes('option'));
+
+  return {
+    codeIdx: findCol((c) => c.includes('scheme code'), 0),
+    isinGrowthIdx: findCol((c) => c.includes('growth') || c.includes('payout'), 1),
+    isinReinvestIdx: findCol((c) => c.includes('reinvest'), 2),
+    nameIdx: findCol((c) => c.includes('scheme name'), 3),
+    planIdx: planIdx >= 0 ? planIdx : null,
+    optionIdx: optionIdx >= 0 ? optionIdx : null,
+    navIdx: findCol((c) => c.includes('net asset value') || c === 'nav', cols.length >= 8 ? 6 : 4),
+    dateIdx: findCol((c) => c === 'date' || c.includes('date'), cols.length >= 8 ? 7 : 5),
+  };
+}
 
 export interface AmfiSchemeRow {
   scheme_code: string;
@@ -28,19 +71,30 @@ export interface AmfiSyncStatus {
 
 /**
  * Parses raw AMFI NAVAll.txt payload into structured scheme rows.
+ * Supports both the current 8-column feed (with Plan & Option columns) and legacy 6-column feed.
  */
 export function parseAmfiNavText(rawText: string, fetchedAt: number = Date.now()): AmfiSchemeRow[] {
   const lines = rawText.split(/\r?\n/);
   const rows: AmfiSchemeRow[] = [];
   let currentCategory: string | null = null;
   let currentFundHouse: string | null = null;
+  let layout: AmfiColumnLayout | null = null;
 
   for (const rawLine of lines) {
     const line = rawLine.trim();
-    if (!line || line.startsWith('Scheme Code;')) continue;
+    if (!line) continue;
+
+    if (line.startsWith('Scheme Code;') || line.toLowerCase().startsWith('scheme code;')) {
+      layout = resolveHeaderLayout(line);
+      continue;
+    }
 
     if (!line.includes(';')) {
-      if (line.startsWith('Open Ended Schemes') || line.startsWith('Close Ended Schemes') || line.startsWith('Interval Fund')) {
+      if (
+        line.startsWith('Open Ended Schemes') ||
+        line.startsWith('Close Ended Schemes') ||
+        line.startsWith('Interval Fund')
+      ) {
         currentCategory = line;
       } else {
         currentFundHouse = line;
@@ -51,12 +105,47 @@ export function parseAmfiNavText(rawText: string, fetchedAt: number = Date.now()
     const parts = line.split(';');
     if (parts.length < 6) continue;
 
-    const schemeCode = parts[0].trim();
-    const isinGrowth = parts[1].trim() || null;
-    const isinReinvest = parts[2].trim() || null;
-    const schemeName = parts[3].trim();
-    const navStr = parts[4].trim();
-    const navDate = parts[5].trim();
+    const activeLayout: AmfiColumnLayout = layout ?? (
+      parts.length >= 8
+        ? {
+            codeIdx: 0,
+            isinGrowthIdx: 1,
+            isinReinvestIdx: 2,
+            nameIdx: 3,
+            planIdx: 4,
+            optionIdx: 5,
+            navIdx: 6,
+            dateIdx: 7,
+          }
+        : {
+            codeIdx: 0,
+            isinGrowthIdx: 1,
+            isinReinvestIdx: 2,
+            nameIdx: 3,
+            planIdx: null,
+            optionIdx: null,
+            navIdx: 4,
+            dateIdx: 5,
+          }
+    );
+
+    const schemeCode = (parts[activeLayout.codeIdx] || '').trim();
+    const isinGrowth = cleanOptionalField(parts[activeLayout.isinGrowthIdx]);
+    const isinReinvest = cleanOptionalField(parts[activeLayout.isinReinvestIdx]);
+    const baseName = (parts[activeLayout.nameIdx] || '').trim();
+    const plan = activeLayout.planIdx !== null ? cleanOptionalField(parts[activeLayout.planIdx]) : null;
+    const option = activeLayout.optionIdx !== null ? cleanOptionalField(parts[activeLayout.optionIdx]) : null;
+    const navStr = (parts[activeLayout.navIdx] || '').trim();
+    const navDate = (parts[activeLayout.dateIdx] || '').trim();
+
+    const nameParts = [baseName];
+    if (plan && !baseName.toLowerCase().includes(plan.toLowerCase())) {
+      nameParts.push(plan);
+    }
+    if (option && !baseName.toLowerCase().includes(option.toLowerCase())) {
+      nameParts.push(option);
+    }
+    const schemeName = nameParts.filter(Boolean).join(' - ');
 
     const nav = parseFloat(navStr);
     if (!schemeCode || !schemeName || isNaN(nav) || nav <= 0) continue;
@@ -77,8 +166,30 @@ export function parseAmfiNavText(rawText: string, fetchedAt: number = Date.now()
   return rows;
 }
 
+async function fetchAmfiRawText(signal: AbortSignal): Promise<string> {
+  let lastErr: Error | null = null;
+  for (const url of AMFI_NAV_URLS) {
+    try {
+      const response = await fetch(url, { signal });
+      if (!response.ok) {
+        lastErr = new Error(`HTTP ${response.status}`);
+        continue;
+      }
+      const text = await response.text();
+      if (text && text.includes(';')) {
+        return text;
+      }
+      lastErr = new Error('Empty AMFI payload');
+    } catch (err: any) {
+      if (err?.name === 'AbortError') throw err;
+      lastErr = err instanceof Error ? err : new Error(String(err));
+    }
+  }
+  throw lastErr ?? new Error('Unable to download AMFI feed');
+}
+
 /**
- * Downloads AMFI NAV feed (15s timeout), caches into SQLite chunks, and updates linked mutual funds.
+ * Downloads AMFI NAV feed (20s timeout), caches into SQLite batches, and updates linked mutual funds.
  */
 export async function syncAmfiNavFeed(): Promise<{
   success: boolean;
@@ -91,11 +202,7 @@ export async function syncAmfiNavFeed(): Promise<{
   const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
 
   try {
-    const response = await fetch(AMFI_NAV_URL, { signal: controller.signal });
-    if (!response.ok) {
-      throw new Error(`HTTP ${response.status}`);
-    }
-    const text = await response.text();
+    const text = await fetchAmfiRawText(controller.signal);
     const now = Date.now();
     const parsed = parseAmfiNavText(text, now);
     if (parsed.length === 0) {
@@ -105,17 +212,18 @@ export async function syncAmfiNavFeed(): Promise<{
     await initDatabase();
     const db = getDatabase();
 
-    // Chunked inserts to avoid blocking SQLite lock
-    const chunkSize = 500;
-    for (let i = 0; i < parsed.length; i += chunkSize) {
-      const slice = parsed.slice(i, i + chunkSize);
+    // Multi-row batch inserts inside chunked transactions (50 rows x 9 params = 450 <= SQLite 999 limit)
+    const txChunkSize = 500;
+    const stmtBatchSize = 50;
+    for (let i = 0; i < parsed.length; i += txChunkSize) {
+      const slice = parsed.slice(i, i + txChunkSize);
       await db.withTransactionAsync(async () => {
-        for (const r of slice) {
-          await db.runAsync(
-            `INSERT OR REPLACE INTO amfi_nav_cache
-             (scheme_code, isin_growth, isin_reinvest, fund_house, scheme_name, scheme_category, nav, nav_date, fetched_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-            [
+        for (let j = 0; j < slice.length; j += stmtBatchSize) {
+          const batch = slice.slice(j, j + stmtBatchSize);
+          const placeholders = batch.map(() => '(?, ?, ?, ?, ?, ?, ?, ?, ?)').join(', ');
+          const params: Array<string | number | null> = [];
+          for (const r of batch) {
+            params.push(
               r.scheme_code,
               r.isin_growth,
               r.isin_reinvest,
@@ -124,8 +232,14 @@ export async function syncAmfiNavFeed(): Promise<{
               r.scheme_category,
               r.nav,
               r.nav_date,
-              r.fetched_at,
-            ]
+              r.fetched_at
+            );
+          }
+          await db.runAsync(
+            `INSERT OR REPLACE INTO amfi_nav_cache
+             (scheme_code, isin_growth, isin_reinvest, fund_house, scheme_name, scheme_category, nav, nav_date, fetched_at)
+             VALUES ${placeholders}`,
+            params
           );
         }
       });
@@ -213,13 +327,23 @@ export async function searchAmfiSchemes(query: string, limit: number = 40): Prom
         [limit]
       );
     }
-    const pattern = `%${q}%`;
+    const tokens = q.split(/\s+/).filter(Boolean).slice(0, 6);
+    const clauses: string[] = [];
+    const params: Array<string | number> = [];
+    for (const tok of tokens) {
+      const pat = `%${tok}%`;
+      clauses.push(
+        '(scheme_name LIKE ? OR scheme_code LIKE ? OR fund_house LIKE ? OR isin_growth LIKE ? OR isin_reinvest LIKE ?)'
+      );
+      params.push(pat, pat, pat, pat, pat);
+    }
+    params.push(q, limit);
     return await db.getAllAsync<AmfiSchemeRow>(
       `SELECT * FROM amfi_nav_cache
-       WHERE scheme_name LIKE ? OR scheme_code LIKE ? OR fund_house LIKE ? OR isin_growth LIKE ?
-       ORDER BY scheme_name ASC
+       WHERE ${clauses.join(' AND ')}
+       ORDER BY (scheme_code = ?) DESC, scheme_name ASC
        LIMIT ?`,
-      [pattern, pattern, pattern, pattern, limit]
+      params
     );
   } catch (error) {
     console.error('searchAmfiSchemes:', error);

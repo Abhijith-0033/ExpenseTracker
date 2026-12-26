@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { Colors, Typography } from '../../constants/Theme';
+import { Typography } from '../../constants/Theme';
+import { useTheme } from '../../context/ThemeContext';
 import { formatCurrency } from '../../utils/currency';
 import { getTodayExpenseTotal, getMonthIncomeTotal } from '../../services/smartSuggestionQueries';
 
@@ -13,6 +14,7 @@ export const RunningTotal: React.FC<RunningTotalProps> = ({
   type,
   accountBalance,
 }) => {
+  const { colors } = useTheme();
   const [total, setTotal] = useState<number | null>(null);
 
   useEffect(() => {
@@ -47,7 +49,7 @@ export const RunningTotal: React.FC<RunningTotalProps> = ({
 
   return (
     <View style={styles.container}>
-      <Text style={styles.text}>{subtitle}</Text>
+      <Text style={[styles.text, { color: colors.gray[400] }]}>{subtitle}</Text>
     </View>
   );
 };
@@ -62,6 +64,5 @@ const styles = StyleSheet.create({
   text: {
     fontSize: Typography.size.xs,
     fontFamily: Typography.family.medium,
-    color: Colors.gray[400],
   },
 });

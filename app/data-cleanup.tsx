@@ -9,6 +9,7 @@ import { ArrowLeft, Trash2, Calendar, AlertTriangle, History } from 'lucide-reac
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { format, subMonths, subYears, startOfYear } from 'date-fns';
 import { Colors, Typography, Layout } from '../constants/Theme';
+import { useTheme } from '../context/ThemeContext';
 import { previewDeleteByDateRange, deleteTransactionsByDateRange, getDataDeletionLog } from '../services/database';
 import { ConfirmActionSheet } from '../components/ConfirmActionSheet';
 import { useApp } from '../context/AppContext';
@@ -24,6 +25,7 @@ const PRESETS = [
 export default function DataCleanupScreen() {
   const router = useRouter();
   const { refreshData } = useApp();
+  const { colors, radius, isDark } = useTheme();
 
   const [startDate, setStartDate] = useState<Date>(subMonths(new Date(), 3));
   const [endDate, setEndDate] = useState<Date>(new Date());
@@ -40,8 +42,12 @@ export default function DataCleanupScreen() {
   }, []);
 
   const loadLog = async () => {
-    const log = await getDataDeletionLog();
-    setDeletionLog(log);
+    try {
+      const log = await getDataDeletionLog();
+      setDeletionLog(log);
+    } catch (e) {
+      console.error('Failed to load deletion log:', e);
+    }
   };
 
   const handlePreset = (preset: typeof PRESETS[0]) => {
@@ -52,30 +58,40 @@ export default function DataCleanupScreen() {
   };
 
   const handlePreview = async () => {
-    if (startDate > endDate) {
-      Alert.alert('Invalid Range', 'Start date must be before end date.');
+    if (previewing) return;
+    const startStr = format(startDate, 'yyyy-MM-dd');
+    const endStr = format(endDate, 'yyyy-MM-dd');
+    if (startStr > endStr) {
+      Alert.alert('Invalid Range', 'Start date must be on or before end date.');
       return;
     }
     setPreviewing(true);
-    const count = await previewDeleteByDateRange(
-      format(startDate, 'yyyy-MM-dd'),
-      format(endDate, 'yyyy-MM-dd')
-    );
-    setPreviewCount(count);
-    setPreviewing(false);
+    try {
+      const count = await previewDeleteByDateRange(startStr, endStr);
+      setPreviewCount(count);
+    } catch (e) {
+      console.error('Failed to preview records:', e);
+      Alert.alert('Error', 'Failed to preview affected records.');
+    } finally {
+      setPreviewing(false);
+    }
   };
 
   const handleDelete = async () => {
+    if (deleting) return;
+    const startStr = format(startDate, 'yyyy-MM-dd');
+    const endStr = format(endDate, 'yyyy-MM-dd');
+    if (startStr > endStr) {
+      Alert.alert('Invalid Range', 'Start date must be on or before end date.');
+      return;
+    }
     setDeleting(true);
     try {
-      const deleted = await deleteTransactionsByDateRange(
-        format(startDate, 'yyyy-MM-dd'),
-        format(endDate, 'yyyy-MM-dd')
-      );
+      const deleted = await deleteTransactionsByDateRange(startStr, endStr);
       await refreshData();
       setPreviewCount(null);
       Alert.alert('Done', `${deleted} transaction(s) deleted successfully.`);
-      loadLog();
+      await loadLog();
     } catch (_e) {
       Alert.alert('Error', 'Failed to delete records.');
     } finally {
@@ -85,68 +101,78 @@ export default function DataCleanupScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
+    <SafeAreaView style={[styles.container, { backgroundColor: colors.gray[50] }]} edges={['top']}>
       {/* Header */}
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
-          <ArrowLeft size={22} color={Colors.gray[800]} />
+      <View style={[styles.header, { backgroundColor: colors.white, borderBottomColor: colors.gray[100] }]}>
+        <TouchableOpacity onPress={() => router.back()} style={[styles.backBtn, { backgroundColor: colors.gray[100] }]}>
+          <ArrowLeft size={22} color={colors.gray[800]} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Delete Records</Text>
+        <Text style={[styles.headerTitle, { color: colors.gray[900] }]}>Delete Records</Text>
         <View style={{ width: 40 }} />
       </View>
 
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         {/* Warning Card */}
-        <View style={styles.warningCard}>
-          <AlertTriangle size={24} color={Colors.danger[600]} style={{ marginBottom: 8 }} />
-          <Text style={styles.warningTitle}>Permanent Data Deletion</Text>
-          <Text style={styles.warningDesc}>
+        <View style={[styles.warningCard, { backgroundColor: isDark ? `${colors.danger[500]}1A` : Colors.danger[50], borderColor: isDark ? `${colors.danger[500]}40` : Colors.danger[100], borderRadius: radius.xl }]}>
+          <AlertTriangle size={24} color={isDark ? colors.danger[400] : Colors.danger[600]} style={{ marginBottom: 8 }} />
+          <Text style={[styles.warningTitle, { color: isDark ? colors.danger[400] : Colors.danger[700] }]}>Permanent Data Deletion</Text>
+          <Text style={[styles.warningDesc, { color: isDark ? colors.gray[300] : Colors.danger[600] }]}>
             All transactions in the selected date range will be permanently removed. Account balances will be automatically corrected. This cannot be undone.
           </Text>
         </View>
 
         {/* Preset Buttons */}
-        <Text style={styles.sectionTitle}>Quick Select</Text>
+        <Text style={[styles.sectionTitle, { color: colors.gray[500] }]}>Quick Select</Text>
         <View style={styles.presetGrid}>
           {PRESETS.map((p) => (
-            <TouchableOpacity key={p.label} style={styles.presetBtn} onPress={() => handlePreset(p)}>
-              <Text style={styles.presetBtnText}>{p.label}</Text>
+            <TouchableOpacity key={p.label} style={[styles.presetBtn, { backgroundColor: colors.white, borderColor: colors.gray[200], borderRadius: radius.md }]} onPress={() => handlePreset(p)}>
+              <Text style={[styles.presetBtnText, { color: colors.gray[700] }]}>{p.label}</Text>
             </TouchableOpacity>
           ))}
         </View>
 
         {/* Date Pickers */}
-        <Text style={styles.sectionTitle}>Custom Range</Text>
+        <Text style={[styles.sectionTitle, { color: colors.gray[500] }]}>Custom Range</Text>
         <View style={styles.dateRow}>
-          <TouchableOpacity style={styles.datePill} onPress={() => setShowStartPicker(true)}>
-            <Calendar size={16} color={Colors.primary[600]} />
+          <TouchableOpacity style={[styles.datePill, { backgroundColor: colors.white, borderColor: colors.gray[200], borderRadius: radius.lg }]} onPress={() => setShowStartPicker(true)}>
+            <Calendar size={16} color={colors.primary[600]} />
             <View>
-              <Text style={styles.datePillLabel}>From</Text>
-              <Text style={styles.datePillValue}>{format(startDate, 'dd MMM yyyy')}</Text>
+              <Text style={[styles.datePillLabel, { color: colors.gray[400] }]}>From</Text>
+              <Text style={[styles.datePillValue, { color: colors.gray[900] }]}>{format(startDate, 'dd MMM yyyy')}</Text>
             </View>
           </TouchableOpacity>
-          <TouchableOpacity style={styles.datePill} onPress={() => setShowEndPicker(true)}>
-            <Calendar size={16} color={Colors.primary[600]} />
+          <TouchableOpacity style={[styles.datePill, { backgroundColor: colors.white, borderColor: colors.gray[200], borderRadius: radius.lg }]} onPress={() => setShowEndPicker(true)}>
+            <Calendar size={16} color={colors.primary[600]} />
             <View>
-              <Text style={styles.datePillLabel}>To</Text>
-              <Text style={styles.datePillValue}>{format(endDate, 'dd MMM yyyy')}</Text>
+              <Text style={[styles.datePillLabel, { color: colors.gray[400] }]}>To</Text>
+              <Text style={[styles.datePillValue, { color: colors.gray[900] }]}>{format(endDate, 'dd MMM yyyy')}</Text>
             </View>
           </TouchableOpacity>
         </View>
 
         {/* Preview */}
-        <TouchableOpacity style={styles.previewBtn} onPress={handlePreview} disabled={previewing}>
-          {previewing ? <ActivityIndicator color={Colors.primary[600]} /> : (
-            <Text style={styles.previewBtnText}>Preview Affected Records</Text>
+        <TouchableOpacity style={[styles.previewBtn, { backgroundColor: colors.white, borderColor: colors.primary[400], borderRadius: radius.lg }]} onPress={handlePreview} disabled={previewing}>
+          {previewing ? <ActivityIndicator color={colors.primary[600]} /> : (
+            <Text style={[styles.previewBtnText, { color: colors.primary[600] }]}>Preview Affected Records</Text>
           )}
         </TouchableOpacity>
 
         {previewCount !== null && (
-          <View style={[styles.previewResult, previewCount === 0 && styles.previewResultEmpty]}>
-            <Text style={[styles.previewCount, previewCount > 0 && { color: Colors.danger[600] }]}>
+          <View
+            style={[
+              styles.previewResult,
+              {
+                backgroundColor: previewCount === 0
+                  ? (isDark ? `${colors.success[500]}1A` : Colors.success[50])
+                  : (isDark ? `${colors.danger[500]}1A` : Colors.danger[50]),
+                borderRadius: radius.lg,
+              },
+            ]}
+          >
+            <Text style={[styles.previewCount, { color: previewCount > 0 ? (isDark ? colors.danger[400] : Colors.danger[600]) : colors.gray[900] }]}>
               {previewCount}
             </Text>
-            <Text style={styles.previewLabel}>
+            <Text style={[styles.previewLabel, { color: colors.gray[500] }]}>
               {previewCount === 0 ? 'No records found in this range' : 'transactions will be permanently deleted'}
             </Text>
           </View>
@@ -159,9 +185,9 @@ export default function DataCleanupScreen() {
             onPress={() => setShowConfirm(true)}
             disabled={deleting}
           >
-            {deleting ? <ActivityIndicator color={Colors.white} /> : (
+            {deleting ? <ActivityIndicator color="#FFFFFF" /> : (
               <>
-                <Trash2 size={18} color={Colors.white} />
+                <Trash2 size={18} color="#FFFFFF" />
                 <Text style={styles.deleteBtnText}>Delete {previewCount} Records</Text>
               </>
             )}
@@ -172,20 +198,31 @@ export default function DataCleanupScreen() {
         {deletionLog.length > 0 && (
           <View style={styles.logSection}>
             <View style={styles.logHeader}>
-              <History size={16} color={Colors.gray[500]} />
-              <Text style={styles.sectionTitle}>Past Deletions</Text>
+              <History size={16} color={colors.gray[500]} />
+              <Text style={[styles.sectionTitle, { color: colors.gray[500] }]}>Past Deletions</Text>
             </View>
-            {deletionLog.map((entry) => (
-              <View key={entry.id} style={styles.logItem}>
-                <View>
-                  <Text style={styles.logRange}>{entry.start_date} → {entry.end_date}</Text>
-                  <Text style={styles.logDate}>{format(new Date(entry.deleted_at.replace(' ', 'T') + 'Z'), 'dd MMM yyyy, hh:mm a')}</Text>
+            {deletionLog.map((entry) => {
+              const rawDel = entry.deleted_at;
+              const isoDel = typeof rawDel === 'string'
+                ? (rawDel.includes('T') ? rawDel : rawDel.replace(' ', 'T') + 'Z')
+                : '';
+              const parsedDel = isoDel ? new Date(isoDel) : null;
+              const formattedDel = parsedDel && !isNaN(parsedDel.getTime())
+                ? format(parsedDel, 'dd MMM yyyy, hh:mm a')
+                : (rawDel || 'Unknown date');
+
+              return (
+                <View key={entry.id} style={[styles.logItem, { backgroundColor: colors.white }]}>
+                  <View>
+                    <Text style={[styles.logRange, { color: colors.gray[800] }]}>{entry.start_date} → {entry.end_date}</Text>
+                    <Text style={[styles.logDate, { color: colors.gray[400] }]}>{formattedDel}</Text>
+                  </View>
+                  <View style={[styles.logCountBadge, { backgroundColor: isDark ? `${colors.danger[500]}22` : Colors.danger[50] }]}>
+                    <Text style={[styles.logCountText, { color: isDark ? colors.danger[400] : Colors.danger[700] }]}>{entry.records_deleted} deleted</Text>
+                  </View>
                 </View>
-                <View style={styles.logCountBadge}>
-                  <Text style={styles.logCountText}>{entry.records_deleted} deleted</Text>
-                </View>
-              </View>
-            ))}
+              );
+            })}
           </View>
         )}
       </ScrollView>

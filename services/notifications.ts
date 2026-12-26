@@ -1,4 +1,5 @@
 // Legacy notification service - now delegates to NotificationManager
+import * as Notifications from 'expo-notifications';
 import { initializeNotificationManager, scheduleDailyReminder as scheduleDailyReminderFromManager, SETTINGS_KEYS } from './notifications/NotificationManager';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
@@ -37,8 +38,7 @@ export const scheduleRechargeReminder = async (title: string, body: string, date
 export const cancelNotification = async (id: string) => {
     try {
         if (id) {
-            const { cancelByPrefix } = await import('./notifications/NotificationManager');
-            await cancelByPrefix(id);
+            await Notifications.cancelScheduledNotificationAsync(id);
         }
     } catch (e) {
         console.error("Error cancelling notification", e);

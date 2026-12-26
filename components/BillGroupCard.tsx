@@ -1,7 +1,8 @@
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { Users, Receipt } from 'lucide-react-native';
-import { Colors, Layout, Typography } from '../constants/Theme';
+import { Layout, Typography } from '../constants/Theme';
+import { useTheme } from '../context/ThemeContext';
 import { BillGroup } from '../services/billSplitter';
 import { formatPaise } from '../services/billSplitterEngine';
 import { format } from 'date-fns';
@@ -17,46 +18,47 @@ interface BillGroupCardProps {
 }
 
 export const BillGroupCard: React.FC<BillGroupCardProps> = ({ group, onPress }) => {
+  const { colors, isDark } = useTheme();
   const hasNet = group.my_net_paise !== undefined;
   const isPositive = (group.my_net_paise || 0) > 50;
   const isNegative = (group.my_net_paise || 0) < -50;
 
   return (
-    <TouchableOpacity style={styles.card} onPress={onPress} activeOpacity={0.7}>
+    <TouchableOpacity style={[styles.card, { backgroundColor: colors.white, borderColor: colors.gray[200] }]} onPress={onPress} activeOpacity={0.7}>
       <View style={styles.header}>
-        <View style={styles.iconContainer}>
+        <View style={[styles.iconContainer, { backgroundColor: isDark ? `${colors.primary[500]}22` : colors.primary[50] }]}>
           <Text style={styles.emojiText}>{group.emoji || '🧾'}</Text>
         </View>
 
         <View style={styles.headerText}>
-          <Text style={styles.title} numberOfLines={1}>
+          <Text style={[styles.title, { color: colors.gray[900] }]} numberOfLines={1}>
             {group.name}
           </Text>
           {group.description ? (
-            <Text style={styles.description} numberOfLines={1}>
+            <Text style={[styles.description, { color: colors.gray[500] }]} numberOfLines={1}>
               {group.description}
             </Text>
           ) : null}
         </View>
 
-        <View style={styles.dateContainer}>
-          <Text style={styles.dateText}>
+        <View style={[styles.dateContainer, { backgroundColor: colors.gray[50] }]}>
+          <Text style={[styles.dateText, { color: colors.gray[600] }]}>
             {format(new Date(group.last_updated), 'MMM d')}
           </Text>
         </View>
       </View>
 
-      <View style={styles.divider} />
+      <View style={[styles.divider, { backgroundColor: colors.gray[100] }]} />
 
       <View style={styles.statsRow}>
         <View style={styles.statItem}>
-          <Users size={13} color={Colors.gray[500]} />
-          <Text style={styles.statText}>{group.member_count} Members</Text>
+          <Users size={13} color={colors.gray[500]} />
+          <Text style={[styles.statText, { color: colors.gray[500] }]}>{group.member_count} Members</Text>
         </View>
 
         <View style={styles.statItem}>
-          <Receipt size={13} color={Colors.gray[500]} />
-          <Text style={styles.statText}>{group.expense_count} Expenses</Text>
+          <Receipt size={13} color={colors.gray[500]} />
+          <Text style={[styles.statText, { color: colors.gray[500] }]}>{group.expense_count} Expenses</Text>
         </View>
 
         <View style={[styles.statItem, { flex: 1, justifyContent: 'flex-end' }]}>
@@ -64,13 +66,15 @@ export const BillGroupCard: React.FC<BillGroupCardProps> = ({ group, onPress }) 
             <View
               style={[
                 styles.balancePill,
-                isPositive ? styles.balancePillPositive : styles.balancePillNegative,
+                isPositive
+                  ? { backgroundColor: isDark ? `${colors.success[500]}22` : colors.success[50] }
+                  : { backgroundColor: isDark ? `${colors.danger[500]}22` : colors.danger[50] },
               ]}
             >
               <Text
                 style={[
                   styles.balancePillText,
-                  isPositive ? styles.balancePillTextPositive : styles.balancePillTextNegative,
+                  isPositive ? { color: colors.success[700] } : { color: colors.danger[700] },
                 ]}
               >
                 {isPositive
@@ -80,8 +84,8 @@ export const BillGroupCard: React.FC<BillGroupCardProps> = ({ group, onPress }) 
             </View>
           ) : (
             <View style={styles.totalRow}>
-              <Text style={styles.totalLabel}>Total: </Text>
-              <Text style={styles.totalValue}>
+              <Text style={[styles.totalLabel, { color: colors.gray[400] }]}>Total: </Text>
+              <Text style={[styles.totalValue, { color: colors.gray[900] }]}>
                 ₹{group.total_expenses.toLocaleString('en-IN')}
               </Text>
             </View>
@@ -94,13 +98,11 @@ export const BillGroupCard: React.FC<BillGroupCardProps> = ({ group, onPress }) 
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: Colors.white,
     borderRadius: Layout.radius.lg,
     padding: Layout.spacing.md,
     marginBottom: Layout.spacing.sm,
     ...Layout.shadows.sm,
     borderWidth: 1,
-    borderColor: Colors.gray[200],
   },
   header: {
     flexDirection: 'row',
@@ -111,7 +113,6 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: Layout.radius.md,
-    backgroundColor: Colors.primary[50],
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: Layout.spacing.md,
@@ -125,15 +126,12 @@ const styles = StyleSheet.create({
   title: {
     fontSize: Typography.size.md,
     fontWeight: '700',
-    color: Colors.gray[900],
     marginBottom: 2,
   },
   description: {
     fontSize: Typography.size.xs,
-    color: Colors.gray[500],
   },
   dateContainer: {
-    backgroundColor: Colors.gray[50],
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: Layout.radius.sm,
@@ -141,11 +139,9 @@ const styles = StyleSheet.create({
   dateText: {
     fontSize: 11,
     fontWeight: '600',
-    color: Colors.gray[600],
   },
   divider: {
     height: 1,
-    backgroundColor: Colors.gray[100],
     marginBottom: Layout.spacing.sm,
   },
   statsRow: {
@@ -160,7 +156,6 @@ const styles = StyleSheet.create({
   },
   statText: {
     fontSize: 11,
-    color: Colors.gray[500],
   },
   totalRow: {
     flexDirection: 'row',
@@ -168,12 +163,10 @@ const styles = StyleSheet.create({
   },
   totalLabel: {
     fontSize: 11,
-    color: Colors.gray[400],
   },
   totalValue: {
     fontSize: Typography.size.xs,
     fontWeight: '700',
-    color: Colors.gray[900],
   },
   balancePill: {
     paddingHorizontal: 8,
@@ -181,19 +174,15 @@ const styles = StyleSheet.create({
     borderRadius: Layout.radius.full,
   },
   balancePillPositive: {
-    backgroundColor: Colors.success[50],
   },
   balancePillNegative: {
-    backgroundColor: Colors.danger[50],
   },
   balancePillText: {
     fontSize: 11,
     fontWeight: '700',
   },
   balancePillTextPositive: {
-    color: Colors.success[700],
   },
   balancePillTextNegative: {
-    color: Colors.danger[700],
   },
 });

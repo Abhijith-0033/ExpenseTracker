@@ -10,12 +10,14 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { ArrowLeft, Plus, Trash2, Check } from 'lucide-react-native';
-import { ASSIGNABLE_BUCKETS } from '../../constants/bucketTypes';
+import { ArrowLeft, Plus, Trash2, Check, Flame } from 'lucide-react-native';
+import { ASSIGNABLE_BUCKETS, isGoalBucket } from '../../constants/bucketTypes';
 import { Layout, Typography } from '../../constants/Theme';
 import { useTheme } from '../../context/ThemeContext';
 import { useApp } from '../../context/AppContext';
 import {
+  computePlan,
+  resolveDailySpendItems,
   RULE_TEMPLATES,
   RuleItemInput,
   validateRuleItems,
@@ -25,19 +27,31 @@ import {
   getSalaryProfile,
   saveRuleSet,
 } from '../../services/salary/salaryEngine';
+import { formatCurrency } from '../../utils/currency';
 import { BucketIcon } from '../../components/buckets/BucketIcon';
 import { DisclaimerFooter } from '../../components/shared/DisclaimerFooter';
 
 export default function RuleEditorScreen() {
   const router = useRouter();
   const { colors, radius } = useTheme();
-  const { accounts } = useApp();
+  const { accounts, refreshData } = useApp();
 
   const [ruleSetId, setRuleSetId] = useState<number | undefined>(undefined);
   const [name, setName] = useState('My Salary Plan');
   const [templateKey, setTemplateKey] = useState('classic_50_30_20');
   const [items, setItems] = useState<RuleItemInput[]>(RULE_TEMPLATES[0].items);
   const [referenceIncome, setReferenceIncome] = useState(0);
+  const [preservedRuleMeta, setPreservedRuleMeta] = useState<{
+    income_basis: 'received' | 'manual';
+    manual_income: number;
+    income_category_ids: number[];
+    trigger_min_amount: number;
+  }>({
+    income_basis: 'received',
+    manual_income: 0,
+    income_category_ids: [],
+    trigger_min_amount: 5000,
+  });
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -48,11 +62,21 @@ export default function RuleEditorScreen() {
         setName(active.name);
         setTemplateKey(active.template_key);
         setItems(active.items.length > 0 ? active.items : RULE_TEMPLATES[0].items);
+        setPreservedRuleMeta({
+          income_basis: active.income_basis ?? 'received',
+          manual_income: active.manual_income ?? 0,
+          income_category_ids: active.income_category_ids ?? [],
+          trigger_min_amount: active.trigger_min_amount ?? 5000,
+        });
       }
     });
   }, []);
 
   const validation = validateRuleItems(items, referenceIncome);
+  const previewPlan = computePlan(referenceIncome > 0 ? referenceIncome : 0, items);
+  const { selected: dailyPreviewItems } = resolveDailySpendItems(previewPlan.items);
+  const dailyPreviewTotal = dailyPreviewItems.reduce((s, i) => s + Math.max(0, i.plannedAmount), 0);
+  const dailyPreviewLabels = Array.from(new Set(dailyPreviewItems.map((i) => i.label || i.bucket_type))).join(' + ');
 
   const applyTemplate = (tplKey: string) => {
     const tpl = RULE_TEMPLATES.find((t) => t.key === tplKey);
@@ -83,7 +107,22 @@ export default function RuleEditorScreen() {
         if (i !== idx) return item;
         const curIdx = ASSIGNABLE_BUCKETS.findIndex((b) => b.key === item.bucket_type);
         const nextBucket = ASSIGNABLE_BUCKETS[(curIdx + 1) % ASSIGNABLE_BUCKETS.length];
-        return { ...item, bucket_type: nextBucket.key, label: nextBucket.label };
+        const canBeDaily = !isGoalBucket(nextBucket.key) && nextBucket.key !== 'debt';
+        return {
+          ...item,
+          bucket_type: nextBucket.key,
+          label: nextBucket.label,
+          is_daily_allowance: canBeDaily ? item.is_daily_allowance ?? 0 : 0,
+        };
+      })
+    );
+  };
+
+  const toggleDailyAllowance = (idx: number) => {
+    setItems((prev) =>
+      prev.map((item, i) => {
+        if (i !== idx) return item;
+        return { ...item, is_daily_allowance: item.is_daily_allowance ? 0 : 1 };
       })
     );
   };
@@ -117,9 +156,17 @@ export default function RuleEditorScreen() {
         name: name.trim() || 'Salary Rule',
         template_key: templateKey,
         is_active: true,
-        income_basis: 'received',
-        items: items.map((x, idx) => ({ ...x, order_index: idx })),
+        income_basis: preservedRuleMeta.income_basis,
+        manual_income: preservedRuleMeta.manual_income,
+        income_category_ids: preservedRuleMeta.income_category_ids,
+        trigger_min_amount: preservedRuleMeta.trigger_min_amount,
+        items: items.map((x, idx) => ({
+          ...x,
+          order_index: idx,
+          is_daily_allowance: !isGoalBucket(x.bucket_type) && x.bucket_type !== 'debt' && x.is_daily_allowance ? 1 : 0,
+        })),
       });
+      await refreshData();
       router.back();
     } catch (e: any) {
       Alert.alert('Error', e?.message || 'Failed to save rule');
@@ -196,14 +243,56 @@ export default function RuleEditorScreen() {
               style={[styles.itemCard, { backgroundColor: colors.white, borderColor: colors.gray[200], borderRadius: radius.lg }]}
             >
               <View style={styles.itemTop}>
-                <Pressable onPress={() => cycleBucket(idx)} style={styles.bucketSelect}>
-                  <BucketIcon bucket={item.bucket_type} size={17} />
-                  <Text style={[styles.bucketLabel, { color: colors.gray[900] }]}>{item.label}</Text>
-                </Pressable>
+                <View style={styles.bucketSelect}>
+                  <Pressable
+                    onPress={() => cycleBucket(idx)}
+                    style={({ pressed }) => [styles.bucketIconTap, { backgroundColor: colors.gray[100] }, pressed && styles.pressed]}
+                  >
+                    <BucketIcon bucket={item.bucket_type} size={17} />
+                  </Pressable>
+                  <TextInput
+                    value={item.label}
+                    onChangeText={(txt) =>
+                      setItems((prev) => prev.map((x, i) => (i === idx ? { ...x, label: txt } : x)))
+                    }
+                    placeholder="Bucket name"
+                    placeholderTextColor={colors.gray[400]}
+                    style={[styles.bucketLabelInput, { color: colors.gray[900] }]}
+                  />
+                </View>
                 <Pressable onPress={() => setItems((prev) => prev.filter((_, i) => i !== idx))} hitSlop={8}>
                   <Trash2 size={16} color={colors.danger[500]} />
                 </Pressable>
               </View>
+
+              {!isGoalBucket(item.bucket_type) && item.bucket_type !== 'debt' && (
+                <Pressable
+                  onPress={() => toggleDailyAllowance(idx)}
+                  style={({ pressed }) => [
+                    styles.dailyChip,
+                    {
+                      backgroundColor: item.is_daily_allowance ? colors.primary[50] : colors.gray[50],
+                      borderColor: item.is_daily_allowance ? colors.primary[500] : colors.gray[200],
+                      borderRadius: radius.full,
+                    },
+                    pressed && styles.pressed,
+                  ]}
+                >
+                  <Flame
+                    size={13}
+                    color={item.is_daily_allowance ? colors.primary[600] : colors.gray[400]}
+                  />
+                  <Text
+                    style={{
+                      fontSize: 11,
+                      fontFamily: Typography.family.bold,
+                      color: item.is_daily_allowance ? colors.primary[700] : colors.gray[500],
+                    }}
+                  >
+                    {item.is_daily_allowance ? 'Daily Spend Pocket (Active)' : 'Use for Daily Spend'}
+                  </Text>
+                </Pressable>
+              )}
 
               <View style={styles.itemBottom}>
                 <View style={[styles.modeToggle, { backgroundColor: colors.gray[100], borderRadius: radius.md }]}>
@@ -276,6 +365,17 @@ export default function RuleEditorScreen() {
           </Text>
         </View>
 
+        <View style={[styles.dailyPreviewRow, { backgroundColor: colors.primary[50], borderRadius: radius.sm }]}>
+          <Flame size={13} color={colors.primary[600]} />
+          <Text style={[styles.dailyPreviewText, { color: colors.primary[700] }]} numberOfLines={1}>
+            {dailyPreviewLabels
+              ? referenceIncome > 0
+                ? `Daily Spend (${dailyPreviewLabels}): ${formatCurrency(dailyPreviewTotal)} (~${formatCurrency(Math.round(dailyPreviewTotal / 30))}/day)`
+                : `Daily Spend tracks: ${dailyPreviewLabels}`
+              : 'Toggle "Use for Daily Spend" on a bucket (e.g. Lifestyle)'}
+          </Text>
+        </View>
+
         <Pressable
           onPress={handleSave}
           disabled={saving || !validation.valid}
@@ -306,9 +406,13 @@ const styles = StyleSheet.create({
   tplChip: { paddingHorizontal: 13, paddingVertical: 8, borderWidth: 1 },
   nameInput: { padding: 13, borderWidth: 1, fontSize: 14, fontFamily: Typography.family.bold },
   itemCard: { padding: 13, borderWidth: 1, gap: 10, ...Layout.shadows.sm },
-  itemTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  bucketSelect: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  bucketLabel: { fontSize: 14, fontFamily: Typography.family.bold },
+  itemTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  bucketSelect: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  bucketIconTap: { width: 32, height: 32, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+  bucketLabelInput: { flex: 1, fontSize: 14, fontFamily: Typography.family.bold, paddingVertical: 2 },
+  dailyChip: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 5, borderWidth: 1 },
+  dailyPreviewRow: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 6 },
+  dailyPreviewText: { flex: 1, fontSize: 11, fontFamily: Typography.family.bold },
   itemBottom: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   modeToggle: { flexDirection: 'row', padding: 3 },
   modeBtn: { paddingHorizontal: 10, paddingVertical: 5 },

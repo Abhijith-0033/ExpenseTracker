@@ -37,6 +37,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import ViewShot from 'react-native-view-shot';
 import { ArrowLeft } from 'lucide-react-native';
 import { Colors, Typography, Layout } from '../constants/Theme';
+import { useTheme } from '../context/ThemeContext';
 import { CertificateView } from '../components/CertificateView';
 import {
   downloadCertificate,
@@ -65,6 +66,7 @@ function formatIssueDate(date: Date): string {
 export default function CertificateScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { colors, typography, radius } = useTheme();
   const params = useLocalSearchParams<{
     userName?: string;
     certNumber?: string;
@@ -179,7 +181,7 @@ export default function CertificateScreen() {
   if (isFirstTime) {
     return (
       <LinearGradient
-        colors={[Colors.primary[600], Colors.primary[700]]}
+        colors={[colors.primary[600], colors.primary[700]]}
         style={styles.firstTimeContainer}
       >
         <ScrollView
@@ -224,13 +226,14 @@ export default function CertificateScreen() {
               disabled={downloading}
               style={({ pressed }) => [
                 styles.downloadBtnFirst,
+                { borderRadius: radius.full },
                 pressed && styles.btnPressed,
               ]}
             >
               {downloading ? (
-                <ActivityIndicator color={Colors.primary[600]} size="small" />
+                <ActivityIndicator color={colors.primary[600]} size="small" />
               ) : (
-                <Text style={styles.downloadBtnFirstText}>
+                <Text style={[styles.downloadBtnFirstText, { color: colors.primary[600] }]}>
                   ⬇ Download Certificate
                 </Text>
               )}
@@ -241,6 +244,7 @@ export default function CertificateScreen() {
               onPress={handleContinueToApp}
               style={({ pressed }) => [
                 styles.continueToAppBtn,
+                { borderRadius: radius.full },
                 pressed && styles.btnPressed,
               ]}
             >
@@ -257,9 +261,9 @@ export default function CertificateScreen() {
   // ─── Render: Normal Mode (from Quick Guide) ────────────────────────────────
 
   return (
-    <SafeAreaView style={styles.normalContainer} edges={['top', 'bottom']}>
+    <SafeAreaView style={[styles.normalContainer, { backgroundColor: colors.gray[50] }]} edges={['top', 'bottom']}>
       {/* Header */}
-      <View style={styles.header}>
+      <View style={[styles.header, { backgroundColor: colors.white, borderBottomColor: colors.gray[100] }]}>
         <Pressable
           onPress={() => router.back()}
           style={({ pressed }) => [
@@ -267,9 +271,9 @@ export default function CertificateScreen() {
             pressed && { opacity: 0.6 },
           ]}
         >
-          <ArrowLeft size={24} color={Colors.gray[800]} />
+          <ArrowLeft size={24} color={colors.gray[800]} />
         </Pressable>
-        <Text style={styles.headerTitle}>My Certificate</Text>
+        <Text style={[styles.headerTitle, { color: colors.gray[900], fontSize: typography.size.lg }]}>My Certificate</Text>
         <View style={styles.headerSpacer} />
       </View>
 
@@ -301,6 +305,7 @@ export default function CertificateScreen() {
             disabled={downloading}
             style={({ pressed }) => [
               styles.primaryActionBtn,
+              { backgroundColor: colors.primary[600], borderRadius: radius.full },
               pressed && styles.btnPressed,
             ]}
           >
@@ -319,13 +324,14 @@ export default function CertificateScreen() {
             disabled={sharing}
             style={({ pressed }) => [
               styles.secondaryActionBtn,
+              { backgroundColor: colors.white, borderColor: colors.primary[600], borderRadius: radius.full },
               pressed && styles.btnPressed,
             ]}
           >
             {sharing ? (
-              <ActivityIndicator color={Colors.primary[600]} size="small" />
+              <ActivityIndicator color={colors.primary[600]} size="small" />
             ) : (
-              <Text style={styles.secondaryActionBtnText}>
+              <Text style={[styles.secondaryActionBtnText, { color: colors.primary[600] }]}>
                 📤  Share Certificate
               </Text>
             )}
@@ -336,7 +342,7 @@ export default function CertificateScreen() {
             onPress={openEditModal}
             style={styles.editNameBtn}
           >
-            <Text style={styles.editNameBtnText}>Edit Name</Text>
+            <Text style={[styles.editNameBtnText, { color: colors.gray[400] }]}>Edit Name</Text>
           </Pressable>
         </View>
       </ScrollView>
@@ -349,14 +355,14 @@ export default function CertificateScreen() {
         onRequestClose={() => setEditModalVisible(false)}
       >
         <View style={styles.modalOverlay}>
-          <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>Edit Your Name</Text>
+          <View style={[styles.modalCard, { backgroundColor: colors.white, borderRadius: radius.xl }]}>
+            <Text style={[styles.modalTitle, { color: colors.gray[900] }]}>Edit Your Name</Text>
             <TextInput
-              style={styles.modalInput}
+              style={[styles.modalInput, { backgroundColor: colors.gray[100], color: colors.gray[900], borderRadius: radius.md }]}
               value={editNameInput}
               onChangeText={setEditNameInput}
               placeholder="Enter your full name"
-              placeholderTextColor={Colors.gray[300]}
+              placeholderTextColor={colors.gray[300]}
               autoFocus
               autoCapitalize="words"
               maxLength={50}
@@ -364,16 +370,17 @@ export default function CertificateScreen() {
             <View style={styles.modalButtons}>
               <Pressable
                 onPress={() => setEditModalVisible(false)}
-                style={styles.modalCancelBtn}
+                style={[styles.modalCancelBtn, { backgroundColor: colors.gray[100], borderRadius: radius.md }]}
               >
-                <Text style={styles.modalCancelText}>Cancel</Text>
+                <Text style={[styles.modalCancelText, { color: colors.gray[600] }]}>Cancel</Text>
               </Pressable>
               <Pressable
                 onPress={handleSaveEditedName}
                 disabled={editLoading || editNameInput.trim().length === 0}
                 style={[
                   styles.modalSaveBtn,
-                  editNameInput.trim().length === 0 && styles.modalSaveBtnDisabled,
+                  { backgroundColor: colors.primary[600], borderRadius: radius.md },
+                  editNameInput.trim().length === 0 && { backgroundColor: colors.gray[200] },
                 ]}
               >
                 {editLoading ? (

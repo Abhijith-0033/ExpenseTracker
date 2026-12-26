@@ -19,6 +19,7 @@ import {
   CheckCircle2,
   AlertCircle,
   PiggyBank,
+  ShieldCheck,
   CalendarClock,
   ChevronRight,
   SlidersHorizontal,
@@ -35,7 +36,6 @@ import {
   getCurrentCycleSnapshot,
 } from '../../services/salary/salaryEngine';
 import { formatCurrency } from '../../utils/currency';
-import { SubscriptionGate } from '../../components/shared/SubscriptionGate';
 import { AdherenceRing } from '../../components/shared/AdherenceRing';
 import { StatusBadge } from '../../components/shared/StatusBadge';
 import { BucketIcon } from '../../components/buckets/BucketIcon';
@@ -44,6 +44,7 @@ import { SkeletonBox } from '../../components/shared/SkeletonBox';
 import { DisclaimerFooter } from '../../components/shared/DisclaimerFooter';
 import { AllocationWizardSheet } from '../../components/salary/AllocationWizardSheet';
 import { SweepSheet } from '../../components/salary/SweepSheet';
+import { QuickReserveTransferSheet, ReserveTransferTarget } from '../../components/salary/QuickReserveTransferSheet';
 import { Snackbar } from '../../components/Snackbar';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
@@ -65,6 +66,7 @@ export default function SalaryHubScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [wizardOpen, setWizardOpen] = useState(false);
   const [sweepOpen, setSweepOpen] = useState(false);
+  const [reserveTarget, setReserveTarget] = useState<ReserveTransferTarget | null>(null);
   const [snackMsg, setSnackMsg] = useState<string | null>(null);
 
   const loadSnapshot = useCallback(async () => {
@@ -73,8 +75,12 @@ export default function SalaryHubScreen() {
       setSnapshot(snap);
       const fit = await computeSalaryFitnessChecklist(snap);
       setFitness(fit);
+    } catch (e: any) {
+      console.error('Failed to load salary hub snapshot:', e);
+      setSnackMsg(e?.message || 'Failed to load salary hub data');
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
   }, []);
 
@@ -87,28 +93,21 @@ export default function SalaryHubScreen() {
   const onRefresh = async () => {
     setRefreshing(true);
     await loadSnapshot();
-    setRefreshing(false);
   };
-
-  const previewCard = (
-    <LinearGradient
-      colors={['#141522', '#23263B']}
-      start={{ x: 0, y: 0 }}
-      end={{ x: 1, y: 1 }}
-      style={[styles.heroCard, { borderRadius: radius.xl }]}
-    >
-      <Text style={styles.heroOverline}>SALARY HUB & ALLOCATION PREVIEW</Text>
-      <Text style={styles.heroVal}>{formatCurrency(snapshot?.safeToSpendToday ?? 1450)} / day</Text>
-      <Text style={styles.heroSub}>
-        Automated payday cycle runway, 50/30/20 allocation rules, hike detection & end-of-month surplus sweeps
-      </Text>
-    </LinearGradient>
-  );
 
   const renderJourneyTab = () => {
     if (!snapshot) return null;
-    const { cycleRange, safeToSpendToday, effectiveIncome, salaryReceived, dailyBurnSeries, upcomingCommitments } = snapshot;
+    const {
+      cycleRange,
+      dailyAllowance,
+      dailyPocketHasMappedCategories,
+      dailyBurnSeries,
+      upcomingCommitments,
+    } = snapshot;
     const cycleProgressPct = Math.round((cycleRange.elapsedDays / cycleRange.totalDays) * 100);
+    const pocketLabel = dailyAllowance.bucketLabels.length > 0
+      ? dailyAllowance.bucketLabels.join(' + ')
+      : 'Lifestyle';
 
     const actualLine = dailyBurnSeries.map((d) => ({ value: d.actual, label: d.day }));
     const idealLine = dailyBurnSeries.map((d) => ({ value: d.ideal, label: d.day }));
@@ -123,15 +122,23 @@ export default function SalaryHubScreen() {
           style={[styles.heroCard, { borderRadius: radius.xl }]}
         >
           <View style={styles.heroTop}>
-            <Text style={styles.heroOverline}>SAFE TO SPEND TODAY</Text>
+            <Text style={styles.heroOverline} numberOfLines={1}>
+              {`SAFE TO SPEND · ${pocketLabel.toUpperCase()}`}
+            </Text>
             <View style={styles.cyclePill}>
               <Text style={styles.cyclePillText}>{cycleRange.label}</Text>
             </View>
           </View>
 
-          <Text style={styles.heroVal}>{formatCurrency(safeToSpendToday)}</Text>
+          <Text style={[styles.heroVal, dailyAllowance.isOverToday && { color: '#FCA5A5' }]}>
+            {formatCurrency(Math.max(0, dailyAllowance.leftToday))}
+          </Text>
           <Text style={styles.heroSub}>
-            Day {cycleRange.elapsedDays} of {cycleRange.totalDays} · {cycleRange.daysRemaining} days until payday
+            {dailyAllowance.isOverCycle
+              ? `Over ${pocketLabel} plan by ${formatCurrency(dailyAllowance.overCycleAmount)} · ${cycleRange.daysRemaining} days left`
+              : dailyAllowance.isOverToday
+                ? `Over today's pace by ${formatCurrency(Math.abs(dailyAllowance.leftToday))} · ${cycleRange.daysRemaining} days left`
+                : `Left today from ${pocketLabel} · ${cycleRange.daysRemaining} days left`}
           </Text>
 
           <View style={styles.runwayTrack}>
@@ -140,19 +147,42 @@ export default function SalaryHubScreen() {
 
           <View style={styles.heroFooterRow}>
             <View>
-              <Text style={styles.heroFooterLabel}>Salary Credited</Text>
-              <Text style={styles.heroFooterVal}>{formatCurrency(salaryReceived)}</Text>
+              <Text style={styles.heroFooterLabel}>Today's Limit</Text>
+              <Text style={styles.heroFooterVal}>{formatCurrency(dailyAllowance.dailyLimitToday)}</Text>
             </View>
             <View>
-              <Text style={styles.heroFooterLabel}>Cycle Budget Basis</Text>
-              <Text style={styles.heroFooterVal}>{formatCurrency(effectiveIncome)}</Text>
+              <Text style={styles.heroFooterLabel}>Spent Today</Text>
+              <Text style={styles.heroFooterVal}>{formatCurrency(dailyAllowance.spentToday)}</Text>
             </View>
             <View style={{ alignItems: 'flex-end' }}>
-              <Text style={styles.heroFooterLabel}>Spendable Left</Text>
-              <Text style={styles.heroFooterVal}>{formatCurrency(snapshot.totalSpendableRemaining)}</Text>
+              <Text style={styles.heroFooterLabel}>Pocket Left</Text>
+              <Text style={styles.heroFooterVal}>{formatCurrency(dailyAllowance.remainingCycle)}</Text>
             </View>
           </View>
         </LinearGradient>
+
+        {/* Hint if Daily Spend bucket has no mapped categories yet */}
+        {!dailyPocketHasMappedCategories && dailyAllowance.bucketTypes.length > 0 && (
+          <Pressable
+            onPress={() => router.push('/manage-categories?tab=review' as any)}
+            style={({ pressed }) => [
+              styles.actionBanner,
+              { backgroundColor: colors.warning.bg, borderColor: colors.warning[200], borderRadius: radius.lg },
+              pressed && styles.pressed,
+            ]}
+          >
+            <AlertCircle size={18} color={colors.warning[700]} />
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.bannerTitle, { color: colors.warning[800] }]}>
+                No categories mapped to {pocketLabel}
+              </Text>
+              <Text style={[styles.bannerSub, { color: colors.warning[700] }]}>
+                Map your fun/interest categories so daily spend tracks accurately
+              </Text>
+            </View>
+            <ChevronRight size={18} color={colors.warning[700]} />
+          </Pressable>
+        )}
 
         {/* Pending Allocation Action */}
         {snapshot.pendingRun && snapshot.activeRuleSet && (
@@ -200,10 +230,48 @@ export default function SalaryHubScreen() {
           </Pressable>
         )}
 
+        {/* Quick Reserve Transfers: 1-Click to Savings or Emergency */}
+        <View style={[styles.card, { backgroundColor: colors.white, borderColor: colors.gray[200], borderRadius: radius.lg }]}>
+          <Text style={[styles.cardTitle, { color: colors.gray[900] }]}>Quick Fund Reserves</Text>
+          <View style={styles.quickReserveRow}>
+            <Pressable
+              onPress={() => setReserveTarget('savings')}
+              style={({ pressed }) => [
+                styles.quickReserveBtn,
+                { backgroundColor: colors.success.bg, borderColor: colors.success[200], borderRadius: radius.md },
+                pressed && styles.pressed,
+              ]}
+            >
+              <PiggyBank size={18} color={colors.success[700]} />
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.quickReserveTitle, { color: colors.success[800] }]}>To Savings</Text>
+                <Text style={[styles.quickReserveSub, { color: colors.success[700] }]}>1-tap transfer</Text>
+              </View>
+            </Pressable>
+
+            <Pressable
+              onPress={() => setReserveTarget('emergency')}
+              style={({ pressed }) => [
+                styles.quickReserveBtn,
+                { backgroundColor: colors.primary[50], borderColor: colors.primary[200], borderRadius: radius.md },
+                pressed && styles.pressed,
+              ]}
+            >
+              <ShieldCheck size={18} color={colors.primary[600]} />
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.quickReserveTitle, { color: colors.primary[800] }]}>To Emergency</Text>
+                <Text style={[styles.quickReserveSub, { color: colors.primary[700] }]}>1-tap buffer</Text>
+              </View>
+            </Pressable>
+          </View>
+        </View>
+
         {/* Spending Pace Burn-Down Curve */}
         {actualLine.length >= 2 && (
           <View style={[styles.card, { backgroundColor: colors.white, borderColor: colors.gray[200], borderRadius: radius.lg }]}>
-            <Text style={[styles.cardTitle, { color: colors.gray[900] }]}>Cycle Burn-Down vs Ideal Pace</Text>
+            <Text style={[styles.cardTitle, { color: colors.gray[900] }]}>
+              {`${pocketLabel} Burn-Down vs Ideal Pace`}
+            </Text>
             <LineChart
               data={actualLine}
               data2={idealLine}
@@ -297,10 +365,10 @@ export default function SalaryHubScreen() {
           </View>
         </View>
 
-        {/* Unmapped Spending Warning */}
-        {unmappedSpendTotal > 0 && (
+        {/* Unmapped or Out-of-Rule Spending Warning */}
+        {(unmappedSpendTotal > 0 || (snapshot.outOfRuleSpendTotal || 0) > 0) && (
           <Pressable
-            onPress={() => router.push(ROUTES.REVIEW_BUCKETS as any)}
+            onPress={() => router.push('/manage-categories?tab=review' as any)}
             style={({ pressed }) => [
               styles.actionBanner,
               { backgroundColor: colors.warning.bg, borderColor: colors.warning[200], borderRadius: radius.lg },
@@ -310,10 +378,10 @@ export default function SalaryHubScreen() {
             <AlertCircle size={18} color={colors.warning[700]} />
             <View style={{ flex: 1 }}>
               <Text style={[styles.bannerTitle, { color: colors.warning[800] }]}>
-                {formatCurrency(unmappedSpendTotal)} spending not mapped to a type
+                {formatCurrency(unmappedSpendTotal + (snapshot.outOfRuleSpendTotal || 0))} spending not counted in active rule
               </Text>
               <Text style={[styles.bannerSub, { color: colors.warning[700] }]}>
-                Assign categories to improve accuracy
+                Map categories in Review Types to match {activeRuleSet?.name || 'your rule'}
               </Text>
             </View>
             <ChevronRight size={18} color={colors.warning[700]} />
@@ -444,9 +512,15 @@ export default function SalaryHubScreen() {
                   <Text style={[styles.checkTitle, { color: colors.gray[900] }]}>{chk.title}</Text>
                   <Text style={[styles.checkSub, { color: colors.gray[500] }]}>{chk.subtitle}</Text>
                 </View>
-                {!chk.passed && chk.actionRoute && (
+                {!chk.passed && (chk.actionRoute || chk.actionType === 'transfer_emergency') && (
                   <Pressable
-                    onPress={() => router.push(chk.actionRoute as any)}
+                    onPress={() => {
+                      if (chk.actionType === 'transfer_emergency') {
+                        setReserveTarget('emergency');
+                      } else if (chk.actionRoute) {
+                        router.push(chk.actionRoute as any);
+                      }
+                    }}
                     style={({ pressed }) => [
                       styles.fixBtn,
                       { backgroundColor: colors.primary[600], borderRadius: radius.sm },
@@ -553,68 +627,56 @@ export default function SalaryHubScreen() {
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
       >
-        <SubscriptionGate
-          title="Unlock Salary Hub & Smart Rules"
-          subtitle="Turn every paycheck into an automated wealth plan with 50/30/20 allocation tracking, Safe-to-Spend runway, hike alerts & surplus sweeps."
-          highlights={[
-            'Live Safe-to-Spend daily budget & payday countdown burn-down curve',
-            'Automatic salary detection, hike detector & 1-tap atomic fund transfers',
-            'Deduplicated actuals across expenses, EMIs, chits, goals & SIPs',
-            '5-point Financial Fitness Scorecard & historical cycle archive',
-          ]}
-          previewSlot={previewCard}
-        >
-          {loading ? (
-            <View style={{ gap: 12 }}>
-              <SkeletonBox height={180} />
-              <SkeletonBox height={100} />
-              <SkeletonBox height={100} />
-            </View>
-          ) : !snapshot?.profile?.is_setup_complete ? (
-            <EmptyState
-              icon={<Sparkles size={28} color={colors.primary[600]} />}
-              title="Set Up Your Payday Plan"
-              description="Configure your salary date, expected income, and pick a customizable rule template (e.g. 50/30/20 or Pay Yourself First) in under 30 seconds."
-              actionLabel="Setup Salary Hub"
-              onAction={() => router.push(ROUTES.SALARY_SETUP as any)}
-            />
-          ) : (
-            <>
-              {/* 4-Tab Pill Switcher */}
-              <View style={[styles.tabBar, { backgroundColor: colors.gray[100], borderRadius: radius.full }]}>
-                {(['journey', 'rules', 'health', 'history'] as HubTab[]).map((t) => {
-                  const active = tab === t;
-                  return (
-                    <Pressable
-                      key={t}
-                      onPress={() => setTab(t)}
-                      style={({ pressed }) => [
-                        styles.tabItem,
-                        { backgroundColor: active ? colors.white : 'transparent', borderRadius: radius.full },
-                        active && Layout.shadows.sm,
-                        pressed && { opacity: 0.9 },
+        {loading ? (
+          <View style={{ gap: 12 }}>
+            <SkeletonBox height={180} />
+            <SkeletonBox height={100} />
+            <SkeletonBox height={100} />
+          </View>
+        ) : !snapshot?.profile?.is_setup_complete ? (
+          <EmptyState
+            icon={<Sparkles size={28} color={colors.primary[600]} />}
+            title="Set Up Your Payday Plan"
+            description="Configure your salary date, expected income, and pick a customizable rule template (e.g. 50/30/20 or Pay Yourself First) in under 30 seconds."
+            actionLabel="Setup Salary Hub"
+            onAction={() => router.push(ROUTES.SALARY_SETUP as any)}
+          />
+        ) : (
+          <>
+            {/* 4-Tab Pill Switcher */}
+            <View style={[styles.tabBar, { backgroundColor: colors.gray[100], borderRadius: radius.full }]}>
+              {(['journey', 'rules', 'health', 'history'] as HubTab[]).map((t) => {
+                const active = tab === t;
+                return (
+                  <Pressable
+                    key={t}
+                    onPress={() => setTab(t)}
+                    style={({ pressed }) => [
+                      styles.tabItem,
+                      { backgroundColor: active ? colors.white : 'transparent', borderRadius: radius.full },
+                      active && Layout.shadows.sm,
+                      pressed && { opacity: 0.9 },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.tabText,
+                        { color: active ? colors.primary[600] : colors.gray[500] },
                       ]}
                     >
-                      <Text
-                        style={[
-                          styles.tabText,
-                          { color: active ? colors.primary[600] : colors.gray[500] },
-                        ]}
-                      >
-                        {t.charAt(0).toUpperCase() + t.slice(1)}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
+                      {t.charAt(0).toUpperCase() + t.slice(1)}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
 
-              {tab === 'journey' && renderJourneyTab()}
-              {tab === 'rules' && renderRulesTab()}
-              {tab === 'health' && renderHealthTab()}
-              {tab === 'history' && renderHistoryTab()}
-            </>
-          )}
-        </SubscriptionGate>
+            {tab === 'journey' && renderJourneyTab()}
+            {tab === 'rules' && renderRulesTab()}
+            {tab === 'health' && renderHealthTab()}
+            {tab === 'history' && renderHistoryTab()}
+          </>
+        )}
 
         <DisclaimerFooter />
       </ScrollView>
@@ -647,6 +709,25 @@ export default function SalaryHubScreen() {
           loadSnapshot();
         }}
       />
+
+      {reserveTarget && (
+        <QuickReserveTransferSheet
+          visible={!!reserveTarget}
+          targetType={reserveTarget}
+          defaultFromAccountId={snapshot?.profile?.primary_account_id ?? accounts[0]?.id ?? null}
+          suggestedAmount={
+            reserveTarget === 'savings'
+              ? Math.max(0, snapshot?.evaluations.find((e) => e.bucket_type === 'savings')?.remainingAmount ?? 0)
+              : 0
+          }
+          onClose={() => setReserveTarget(null)}
+          onTransferred={(amt, destName) => {
+            setReserveTarget(null);
+            setSnackMsg(`Transferred ${formatCurrency(amt)} to ${destName}`);
+            loadSnapshot();
+          }}
+        />
+      )}
 
       <Snackbar visible={!!snackMsg} message={snackMsg || ''} onDismiss={() => setSnackMsg(null)} />
     </SafeAreaView>
@@ -707,5 +788,9 @@ const styles = StyleSheet.create({
   checkSub: { fontSize: 11, fontFamily: Typography.family.regular, marginTop: 1 },
   fixBtn: { paddingHorizontal: 10, paddingVertical: 6 },
   fixBtnText: { color: '#FFFFFF', fontSize: 11, fontFamily: Typography.family.bold },
+  quickReserveRow: { flexDirection: 'row', gap: 10 },
+  quickReserveBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderWidth: 1 },
+  quickReserveTitle: { fontSize: 13, fontFamily: Typography.family.bold },
+  quickReserveSub: { fontSize: 11, fontFamily: Typography.family.regular, marginTop: 1 },
   pressed: { opacity: 0.92, transform: [{ scale: 0.97 }] },
 });

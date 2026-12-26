@@ -9,6 +9,7 @@ import {
   KeyboardTypeOptions 
 } from 'react-native';
 import { Colors, Typography, Layout } from '../constants/Theme';
+import { useTheme } from '../context/ThemeContext';
 
 interface FormFieldProps {
   label: string;
@@ -39,6 +40,7 @@ export const FormField: React.FC<FormFieldProps> = ({
   editable = true,
   children
 }) => {
+  const { colors, radius } = useTheme();
   const borderColor = useRef(new Animated.Value(0)).current; // 0: default, 1: focus, 2: error
   const errorOpacity = useRef(new Animated.Value(0)).current;
   const errorTranslateY = useRef(new Animated.Value(-4)).current;
@@ -98,7 +100,7 @@ export const FormField: React.FC<FormFieldProps> = ({
 
   const animatedBorderColor = borderColor.interpolate({
     inputRange: [0, 1, 2],
-    outputRange: [Colors.gray[200], Colors.primary[600], '#F04438'],
+    outputRange: [colors.gray[200], colors.primary[600], '#F04438'],
   });
 
   const animatedBorderWidth = borderColor.interpolate({
@@ -109,7 +111,7 @@ export const FormField: React.FC<FormFieldProps> = ({
   return (
     <View style={styles.container}>
       <View style={styles.labelRow}>
-        <Text style={styles.label}>{label}</Text>
+        <Text style={[styles.label, { color: colors.gray[500] }]}>{label}</Text>
         {required && <Text style={styles.required}>*</Text>}
       </View>
 
@@ -117,6 +119,8 @@ export const FormField: React.FC<FormFieldProps> = ({
         style={[
           styles.inputContainer, 
           { 
+            backgroundColor: colors.gray[100],
+            borderRadius: radius.md,
             borderColor: animatedBorderColor,
             borderWidth: animatedBorderWidth
           }
@@ -128,8 +132,9 @@ export const FormField: React.FC<FormFieldProps> = ({
           <TouchableOpacity style={styles.pressable} onPress={onPress} activeOpacity={0.7}>
             <Text 
               style={[
-                styles.inputText, 
-                !value && { color: Colors.gray[400] }
+                styles.inputText,
+                { color: colors.gray[900] },
+                !value && { color: colors.gray[400] }
               ]}
               numberOfLines={1}
             >
@@ -140,11 +145,11 @@ export const FormField: React.FC<FormFieldProps> = ({
         ) : (
           <View style={styles.inputWrapper}>
             <TextInput
-              style={styles.input}
+              style={[styles.input, { color: colors.gray[900] }]}
               value={value}
               onChangeText={onChangeText}
               placeholder={placeholder}
-              placeholderTextColor={Colors.gray[400]}
+              placeholderTextColor={colors.gray[400]}
               onFocus={onFocus}
               onBlur={onBlur}
               keyboardType={keyboardType}

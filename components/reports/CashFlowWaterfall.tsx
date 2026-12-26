@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { View, Text, StyleSheet, Animated, Dimensions } from 'react-native';
-import { Colors, Typography, Layout } from '../../constants/Theme';
+import { Typography } from '../../constants/Theme';
+import { useTheme } from '../../context/ThemeContext';
 import { formatCurrency } from '../../utils/currency';
 
 interface CashFlowWaterfallProps {
@@ -14,14 +15,15 @@ const BAR_WIDTH = 48;
 const CHART_HEIGHT = 180;
 
 export function CashFlowWaterfall({ startBalance, income, expense }: CashFlowWaterfallProps) {
+  const { colors } = useTheme();
   const endBalance = startBalance + income - expense;
   const maxVal = Math.max(startBalance + income, expense, Math.abs(endBalance), 1);
 
   const bars = [
-    { label: 'Start', value: startBalance, color: Colors.primary[500], type: 'base' as const },
-    { label: '+Income', value: income, color: Colors.success[500], type: 'add' as const },
-    { label: '-Expense', value: expense, color: Colors.danger[500], type: 'sub' as const },
-    { label: 'End', value: endBalance, color: endBalance >= 0 ? Colors.success[600] : Colors.danger[600], type: 'result' as const },
+    { label: 'Start', value: startBalance, color: colors.primary[500], type: 'base' as const },
+    { label: '+Income', value: income, color: colors.success[500], type: 'add' as const },
+    { label: '-Expense', value: expense, color: colors.danger[500], type: 'sub' as const },
+    { label: 'End', value: endBalance, color: endBalance >= 0 ? colors.success[600] : colors.danger[600], type: 'result' as const },
   ];
 
   const anims = useRef(bars.map(() => new Animated.Value(0))).current;
@@ -53,7 +55,7 @@ export function CashFlowWaterfall({ startBalance, income, expense }: CashFlowWat
                   { backgroundColor: bar.color, height: barH, width: BAR_WIDTH, borderRadius: 6 },
                 ]}
               />
-              <Text style={styles.barLabel}>{bar.label}</Text>
+              <Text style={[styles.barLabel, { color: colors.gray[600] }]}>{bar.label}</Text>
               <Text style={[styles.barValue, { color: bar.color }]} numberOfLines={1}>
                 {formatCurrency(Math.round(Math.abs(bar.value)))}
               </Text>
@@ -84,7 +86,6 @@ const styles = StyleSheet.create({
   barLabel: {
     fontSize: 10,
     fontFamily: Typography.family.medium,
-    color: Colors.gray[600],
     marginTop: 4,
     textAlign: 'center',
   },

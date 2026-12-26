@@ -1,9 +1,12 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { View, Text, Modal, Pressable, StyleSheet, ScrollView } from 'react-native';
 import { X } from 'lucide-react-native';
+import { useRouter } from 'expo-router';
 import { BucketType } from '../../constants/bucketTypes';
+import { ROUTES } from '../../constants/routes';
 import { Layout, Typography } from '../../constants/Theme';
 import { useTheme } from '../../context/ThemeContext';
+import { ActiveRuleBucketsContext, getActiveRuleBucketsContext } from '../../services/salary/salaryEngine';
 import { BucketPickerGrid } from './BucketPickerGrid';
 
 interface BucketOverrideSheetProps {
@@ -15,7 +18,8 @@ interface BucketOverrideSheetProps {
 }
 
 /**
- * Compact modal bottom sheet allowing a one-off bucket override on a single transaction.
+ * Compact modal bottom sheet allowing a one-off bucket override on a single transaction,
+ * restricted to active Salary Rule buckets.
  */
 export const BucketOverrideSheet: React.FC<BucketOverrideSheetProps> = ({
   visible,
@@ -24,7 +28,19 @@ export const BucketOverrideSheet: React.FC<BucketOverrideSheetProps> = ({
   onSelect,
   onClose,
 }) => {
+  const router = useRouter();
   const { colors, radius } = useTheme();
+  const [ruleCtx, setRuleCtx] = useState<ActiveRuleBucketsContext>({
+    hasActiveRule: true,
+    ruleSetId: null,
+    ruleSetName: null,
+    allowedBuckets: [],
+  });
+
+  useEffect(() => {
+    if (!visible) return;
+    getActiveRuleBucketsContext().then(setRuleCtx).catch(() => {});
+  }, [visible]);
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
@@ -58,6 +74,12 @@ export const BucketOverrideSheet: React.FC<BucketOverrideSheetProps> = ({
               selectedBucket={selectedOverride}
               allowInherit={true}
               inheritFromBucket={inheritedBucket}
+              hasActiveRule={ruleCtx.hasActiveRule}
+              allowedBuckets={ruleCtx.allowedBuckets}
+              onNavigateToRules={() => {
+                onClose();
+                router.push(ROUTES.SALARY_RULES as any);
+              }}
               onSelect={(picked) => {
                 if (picked === null || picked === inheritedBucket) {
                   onSelect(null);

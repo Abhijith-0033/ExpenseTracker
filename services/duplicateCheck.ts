@@ -61,8 +61,10 @@ export async function getSmartSuggestions(
     const query = `
         SELECT t.category, t.subcategory, t.account_id, a.name as accountName
         FROM transactions t
-        LEFT JOIN accounts a ON t.account_id = a.id
-        WHERE t.amount = ? AND t.category != 'Transfer' AND t.category != 'Income'
+        INNER JOIN accounts a ON t.account_id = a.id
+        WHERE t.amount = ?
+          AND t.category NOT IN ('Transfer', 'Income', 'Debt/Credit')
+          AND COALESCE(a.is_system, 0) = 0
         ORDER BY t.created_at DESC
         LIMIT 10
     `;

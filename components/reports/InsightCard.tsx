@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { View, Text, StyleSheet, Animated } from 'react-native';
 import { Colors, Typography, Layout } from '../../constants/Theme';
+import { useTheme } from '../../context/ThemeContext';
 import { Insight } from '../../services/reportsEngine';
 
 interface InsightCardProps {
@@ -9,6 +10,7 @@ interface InsightCardProps {
 }
 
 export function InsightCard({ insight, index = 0 }: InsightCardProps) {
+  const { colors } = useTheme();
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const slideAnim = useRef(new Animated.Value(20)).current;
   const scaleAnim = useRef(new Animated.Value(1)).current;
@@ -54,8 +56,8 @@ export function InsightCard({ insight, index = 0 }: InsightCardProps) {
         <Text style={styles.iconEmoji}>{insight.icon}</Text>
       </View>
       <View style={styles.content}>
-        <Text style={styles.title}>{insight.title}</Text>
-        <Text style={styles.body}>{insight.body}</Text>
+        <Text style={[styles.title, { color: colors.gray[900] }]}>{insight.title}</Text>
+        <Text style={[styles.body, { color: colors.gray[600] }]}>{insight.body}</Text>
       </View>
     </Animated.View>
   );

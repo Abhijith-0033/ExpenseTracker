@@ -48,6 +48,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             setCategories(cats);
             queryClient.invalidateQueries();
             setDataVersion(v => v + 1);
+            import('../widgets/widgetTaskHandler')
+                .then(({ syncAndRefreshHomeWidgets }) => syncAndRefreshHomeWidgets())
+                .catch(() => {});
+            import('../services/sync/SyncEngine')
+                .then(({ scheduleDebouncedSync }) => scheduleDebouncedSync(3000))
+                .catch(() => {});
         } catch (error) {
             console.error("Failed to fetch data", error);
         }

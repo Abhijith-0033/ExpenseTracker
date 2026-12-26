@@ -24,6 +24,12 @@ import {
 } from '../utils/investmentMath';
 import { getBucketMeta } from '../constants/bucketTypes';
 import { getAccountPurposeMeta } from '../constants/accountPurposes';
+import {
+  computeProjectedAccountBalance,
+  sanitizeCappedAmountInput,
+  sliderRatioToAmount,
+  validateSettlementAmount,
+} from '../utils/debtUtils';
 
 test('safeDivide guards zero and NaN denominators', () => {
   assert.equal(safeDivide(100, 0, -1), -1);
@@ -167,4 +173,51 @@ test('constants bucketTypes & accountPurposes & assetClass inference fallbacks w
   assert.equal(inferAssetClass('mutual_fund', 'Open Ended Schemes (Equity Scheme - ELSS)'), 'equity');
   assert.equal(inferAssetClass('mutual_fund', 'Open Ended Schemes (Debt Scheme - Liquid Fund)'), 'debt');
   assert.equal(inferAssetClass('mutual_fund', 'Gold ETF'), 'gold');
+});
+
+test('debtUtils blocks inputs above remaining balance (e.g. 500 cap) and handles drag/settlement accurately', () => {
+  // Cannot enter > 500 on a 500 debt
+  const okTyped = sanitizeCappedAmountInput('500', 500, '50');
+  assert.equal(okTyped.text, '500');
+  assert.equal(okTyped.numeric, 500);
+  assert.equal(okTyped.exceeded, false);
+
+  const singleDigitOver = sanitizeCappedAmountInput('5000', 500, '500');
+  assert.equal(singleDigitOver.text, '500');
+  assert.equal(singleDigitOver.numeric, 500);
+  assert.equal(singleDigitOver.exceeded, true);
+
+  const overSixHundred = sanitizeCappedAmountInput('600', 500, '60');
+  assert.equal(overSixHundred.text, '60');
+  assert.equal(overSixHundred.numeric, 60);
+  assert.equal(overSixHundred.exceeded, true);
+
+  const pastedOver = sanitizeCappedAmountInput('1200', 500, '');
+  assert.equal(pastedOver.text, '500');
+  assert.equal(pastedOver.numeric, 500);
+  assert.equal(pastedOver.exceeded, true);
+
+  // Drag bar snaps cleanly within [0, 500]
+  assert.equal(sliderRatioToAmount(0, 500), 0);
+  assert.equal(sliderRatioToAmount(0.5, 500), 250);
+  assert.equal(sliderRatioToAmount(1.4, 500), 500);
+
+  // Validation & completion threshold
+  const partial = validateSettlementAmount(200, 500);
+  assert.equal(partial.valid, true);
+  assert.equal(partial.isFullSettlement, false);
+  assert.equal(partial.newRemaining, 300);
+
+  const full = validateSettlementAmount(500, 500);
+  assert.equal(full.valid, true);
+  assert.equal(full.isFullSettlement, true);
+  assert.equal(full.newRemaining, 0);
+
+  const invalidOver = validateSettlementAmount(550, 500);
+  assert.equal(invalidOver.valid, false);
+  assert.equal(invalidOver.reason, 'EXCEEDS_REMAINING');
+
+  // Projected balance: receivable reduce adds money (+), borrowed reduce deducts (-)
+  assert.equal(computeProjectedAccountBalance(1000, 500, true, 'reduce'), 1500);
+  assert.equal(computeProjectedAccountBalance(1000, 500, false, 'reduce'), 500);
 });

@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, FlatList, Pressable, TouchableOpacity } from 'r
 import { Check, ChevronRight, ChevronLeft, Briefcase, Tag, TrendingUp, Gift, DollarSign, Home, Globe, User } from 'lucide-react-native';
 import { BottomSheet } from './BottomSheet';
 import { Colors, Typography, Layout } from '../../../constants/Theme';
+import { useTheme } from '../../../context/ThemeContext';
 import { IncomeSource, IncomeSourceSubcategory } from '../../../services/database';
 
 const renderSourceIcon = (iconName?: string, size = 18, color = Colors.gray[600]) => {
@@ -42,6 +43,7 @@ export const IncomeSourceSheet: React.FC<IncomeSourceSheetProps> = ({
   onSelect,
   typeColor,
 }) => {
+  const { colors } = useTheme();
   const [activeSource, setActiveSource] = useState<IncomeSource | null>(null);
 
   const handleClose = () => {
@@ -91,7 +93,7 @@ export const IncomeSourceSheet: React.FC<IncomeSourceSheetProps> = ({
               }}
             >
               <Text style={[styles.selectMainText, { color: typeColor }]}>
-                Select "{activeSource.name}" Only
+                {`Select "${activeSource.name}" Only`}
               </Text>
             </TouchableOpacity>
           </View>
@@ -109,14 +111,15 @@ export const IncomeSourceSheet: React.FC<IncomeSourceSheetProps> = ({
                   onPress={() => handleSelectSubcategory(item)}
                   style={({ pressed }) => [
                     styles.row,
+                    { backgroundColor: colors.white, borderColor: colors.gray[100] },
                     isSelected && [styles.selectedRow, { borderColor: typeColor, backgroundColor: typeColor + '0A' }],
                     pressed && styles.pressed,
                   ]}
                 >
-                  <Text style={styles.name}>{item.name}</Text>
+                  <Text style={[styles.name, { color: colors.gray[900] }]}>{item.name}</Text>
                   {isSelected && (
                     <View style={[styles.checkCircle, { backgroundColor: typeColor }]}>
-                      <Check size={12} color={Colors.white} />
+                      <Check size={12} color="#FFFFFF" />
                     </View>
                   )}
                 </Pressable>
@@ -138,28 +141,29 @@ export const IncomeSourceSheet: React.FC<IncomeSourceSheetProps> = ({
                 onPress={() => handleSelectSource(item)}
                 style={({ pressed }) => [
                   styles.row,
+                  { backgroundColor: colors.white, borderColor: colors.gray[100] },
                   isSelected && [styles.selectedRow, { borderColor: typeColor, backgroundColor: typeColor + '0A' }],
                   pressed && styles.pressed,
                 ]}
               >
-                <View style={styles.iconCircle}>
+                <View style={[styles.iconCircle, { backgroundColor: colors.gray[100] }]}>
                   {renderSourceIcon(item.icon, 18, typeColor)}
                 </View>
 
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.name}>{item.name}</Text>
+                  <Text style={[styles.name, { color: colors.gray[900] }]}>{item.name}</Text>
                   {hasSubs && (
-                    <Text style={styles.subHint}>
+                    <Text style={[styles.subHint, { color: colors.gray[400] }]}>
                       {item.subcategories!.length} subcategor{item.subcategories!.length === 1 ? 'y' : 'ies'}
                     </Text>
                   )}
                 </View>
 
                 {hasSubs ? (
-                  <ChevronRight size={18} color={Colors.gray[400]} />
+                  <ChevronRight size={18} color={colors.gray[400]} />
                 ) : isSelected ? (
                   <View style={[styles.checkCircle, { backgroundColor: typeColor }]}>
-                    <Check size={12} color={Colors.white} />
+                    <Check size={12} color="#FFFFFF" />
                   </View>
                 ) : null}
               </Pressable>
@@ -181,9 +185,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     padding: 12,
     borderRadius: 16,
-    backgroundColor: Colors.white,
     borderWidth: 1.5,
-    borderColor: Colors.gray[100],
     ...Layout.shadows.sm,
   },
   selectedRow: {
@@ -196,7 +198,6 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: Colors.gray[100],
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 12,
@@ -207,12 +208,10 @@ const styles = StyleSheet.create({
   name: {
     fontSize: Typography.size.sm,
     fontFamily: Typography.family.bold,
-    color: Colors.gray[900],
   },
   subHint: {
     fontSize: 11,
     fontFamily: Typography.family.regular,
-    color: Colors.gray[400],
     marginTop: 2,
   },
   checkCircle: {

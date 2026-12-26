@@ -3,6 +3,20 @@ import { SinkingFund, SinkingFundContribution, calculateMonthlyContribution } fr
 
 const ensureDb = async () => { await initDatabase(); return getDatabase(); };
 
+const ALLOWED_SINKING_FUND_FIELDS = new Set([
+  'name',
+  'target_amount',
+  'target_date',
+  'category_id',
+  'start_date',
+  'monthly_contribution',
+  'current_saved',
+  'linked_account_id',
+  'status',
+  'is_recurring_annual',
+  'notes',
+]);
+
 export const getSinkingFunds = async (): Promise<SinkingFund[]> => {
   const db = await ensureDb();
   return await db.getAllAsync<SinkingFund>("SELECT * FROM sinking_funds WHERE status != 'completed' ORDER BY target_date ASC");
@@ -31,9 +45,14 @@ export const addSinkingFund = async (fund: Omit<SinkingFund, 'id' | 'created_at'
 };
 
 export const updateSinkingFund = async (id: number, updates: Partial<SinkingFund>): Promise<void> => {
+  const entries = Object.entries(updates).filter(
+    ([k, v]) => ALLOWED_SINKING_FUND_FIELDS.has(k) && v !== undefined
+  );
+  if (entries.length === 0) return;
+
   const db = await ensureDb();
-  const fields = Object.keys(updates).filter(k => k !== 'id').map(k => `${k} = ?`).join(', ');
-  const values = [...Object.entries(updates).filter(([k]) => k !== 'id').map(([,v]) => v), id];
+  const fields = entries.map(([k]) => `${k} = ?`).join(', ');
+  const values = [...entries.map(([, v]) => v ?? null), id];
   await db.runAsync(`UPDATE sinking_funds SET ${fields}, updated_at = datetime('now') WHERE id = ?`, values);
 };
 
@@ -64,7 +83,9 @@ export const addContributionWithinTx = async (
 
 export const addContribution = async (contribution: Omit<SinkingFundContribution, 'id' | 'created_at'>): Promise<void> => {
   const db = await ensureDb();
-  await addContributionWithinTx(db, contribution);
+  await db.withTransactionAsync(async () => {
+    await addContributionWithinTx(db, contribution);
+  });
 };
 
 export const getTotalSaved = async (fundId: number): Promise<number> => {

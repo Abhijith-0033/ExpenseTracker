@@ -1,23 +1,40 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { View, Text, StyleSheet, FlatList, Pressable, TextInput, Alert, Modal, Switch, ScrollView } from 'react-native';
-import { useRouter, useFocusEffect } from 'expo-router';
+import { useRouter, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useApp } from '../context/AppContext';
-import { saveCategories } from '../services/database';
-import { Plus, X, Trash2, Sparkles, ChevronRight } from 'lucide-react-native';
+import { saveCategories, CategoryNode } from '../services/database';
+import { Plus, X, Trash2 } from 'lucide-react-native';
 import { Colors, Layout, Typography } from '../constants/Theme';
 import { BucketType, getBucketMeta } from '../constants/bucketTypes';
 import { ROUTES } from '../constants/routes';
 import { getBucketReviewBannerState, BucketReviewBannerState } from '../services/bucketAutoSuggest';
+import { ActiveRuleBucketsContext, getActiveRuleBucketsContext } from '../services/salary/salaryEngine';
 import { BucketIcon } from '../components/buckets/BucketIcon';
 import { BucketPickerGrid } from '../components/buckets/BucketPickerGrid';
+import { ReviewCategoryTypesView } from '../components/buckets/ReviewCategoryTypesView';
 import { useTheme } from '../context/ThemeContext';
 import { ConfirmActionSheet, ConfirmActionType } from '../components/ConfirmActionSheet';
 
+const cloneCategories = (cats: CategoryNode[]): CategoryNode[] =>
+    cats.map((cat) => ({
+        ...cat,
+        subcategories: [...cat.subcategories],
+        subcategory_settings: cat.subcategory_settings
+            ? Object.fromEntries(
+                  Object.entries(cat.subcategory_settings).map(([k, v]) => [k, { ...v }])
+              )
+            : undefined,
+    }));
+
 export default function ManageCategoriesScreen() {
     const router = useRouter();
+    const params = useLocalSearchParams<{ tab?: string }>();
     const { categories, refreshData } = useApp();
     const { colors, radius } = useTheme();
+    const [activeTab, setActiveTab] = useState<'categories' | 'review'>(
+        params.tab === 'review' ? 'review' : 'categories'
+    );
     const [modalVisible, setModalVisible] = useState(false);
 
     // Form
@@ -28,16 +45,33 @@ export default function ManageCategoriesScreen() {
     const [isRepetitive, setIsRepetitive] = useState(false);
     const [defaultValidity, setDefaultValidity] = useState('28');
     const [selectedBucket, setSelectedBucket] = useState<BucketType | null>(null);
+    const [ruleCtx, setRuleCtx] = useState<ActiveRuleBucketsContext>({
+        hasActiveRule: false,
+        ruleSetId: null,
+        ruleSetName: null,
+        allowedBuckets: [],
+    });
     const [bannerState, setBannerState] = useState<BucketReviewBannerState>({
         showBanner: false,
         suggestedCount: 0,
         unassignedCount: 0,
+        outOfRuleCount: 0,
         suggestedIds: [],
     });
 
+    useEffect(() => {
+        if (params.tab === 'review') {
+            setActiveTab('review');
+        }
+    }, [params.tab]);
+
     const loadBannerState = useCallback(async () => {
-        const state = await getBucketReviewBannerState();
+        const [state, ctx] = await Promise.all([
+            getBucketReviewBannerState(),
+            getActiveRuleBucketsContext(),
+        ]);
         setBannerState(state);
+        setRuleCtx(ctx);
     }, []);
 
     useFocusEffect(
@@ -75,7 +109,7 @@ export default function ManageCategoriesScreen() {
     const handleSave = async () => {
         if (!newCatName.trim()) return;
 
-        const updatedCats = [...categories];
+        const updatedCats = cloneCategories(categories);
 
         if (editingCatId) {
             // Edit existing category
@@ -161,7 +195,7 @@ export default function ManageCategoriesScreen() {
     };
 
     const handleDelete = async (catName: string, subName?: string) => {
-        const updatedCats = [...categories];
+        const updatedCats = cloneCategories(categories);
         if (subName) {
             const parent = updatedCats.find(c => c.name === catName);
             if (parent) {
@@ -172,8 +206,13 @@ export default function ManageCategoriesScreen() {
             const idx = updatedCats.findIndex(c => c.name === catName);
             if (idx !== -1) updatedCats.splice(idx, 1);
         }
-        await saveCategories(updatedCats);
-        await refreshData();
+        try {
+            await saveCategories(updatedCats);
+            await refreshData();
+            await loadBannerState();
+        } catch (_e) {
+            Alert.alert('Error', 'Failed to delete category');
+        }
     };
 
     const requestDelete = (catName: string, subName?: string) => {
@@ -189,63 +228,79 @@ export default function ManageCategoriesScreen() {
         });
     };
 
+    const reviewPendingCount =
+        bannerState.unassignedCount + bannerState.outOfRuleCount + bannerState.suggestedCount;
+
     return (
         <View style={[styles.container, { backgroundColor: colors.gray[50] }]}>
             <View style={[styles.header, { backgroundColor: colors.white, borderBottomColor: colors.gray[100] }]}>
                 <Text style={[styles.title, { color: colors.gray[900] }]}>Categories</Text>
-                <Pressable
-                    onPress={() => {
-                        setParentCat(null);
-                        setEditingCatId(null);
-                        setEditingSubName(null);
-                        setNewCatName('');
-                        setSelectedBucket(null);
-                        setModalVisible(true);
-                    }}
-                    style={({ pressed }) => [styles.addBtn, { backgroundColor: colors.primary[50] }, pressed && styles.pressed]}
-                >
-                    <Text style={[styles.addBtnText, { color: colors.primary[600] }]}>+ New Category</Text>
-                </Pressable>
+                {activeTab === 'categories' ? (
+                    <Pressable
+                        onPress={() => {
+                            setParentCat(null);
+                            setEditingCatId(null);
+                            setEditingSubName(null);
+                            setNewCatName('');
+                            setSelectedBucket(null);
+                            setModalVisible(true);
+                        }}
+                        style={({ pressed }) => [styles.addBtn, { backgroundColor: colors.primary[50] }, pressed && styles.pressed]}
+                    >
+                        <Text style={[styles.addBtnText, { color: colors.primary[600] }]}>+ New Category</Text>
+                    </Pressable>
+                ) : (
+                    <View style={{ width: 90 }} />
+                )}
             </View>
 
+            {/* 2-Tab Switcher: Categories | Review Category Types */}
+            <View style={[styles.tabBarWrap, { backgroundColor: colors.white, borderBottomColor: colors.gray[100] }]}>
+                <View style={[styles.tabBar, { backgroundColor: colors.gray[100], borderRadius: radius.full }]}>
+                    <Pressable
+                        onPress={() => setActiveTab('categories')}
+                        style={({ pressed }) => [
+                            styles.tabItem,
+                            { backgroundColor: activeTab === 'categories' ? colors.white : 'transparent', borderRadius: radius.full },
+                            activeTab === 'categories' && Layout.shadows.sm,
+                            pressed && { opacity: 0.9 },
+                        ]}
+                    >
+                        <Text style={[styles.tabText, { color: activeTab === 'categories' ? colors.primary[600] : colors.gray[600] }]}>
+                            Categories
+                        </Text>
+                    </Pressable>
+
+                    <Pressable
+                        onPress={() => setActiveTab('review')}
+                        style={({ pressed }) => [
+                            styles.tabItem,
+                            { backgroundColor: activeTab === 'review' ? colors.white : 'transparent', borderRadius: radius.full },
+                            activeTab === 'review' && Layout.shadows.sm,
+                            pressed && { opacity: 0.9 },
+                        ]}
+                    >
+                        <View style={styles.tabBadgeRow}>
+                            <Text style={[styles.tabText, { color: activeTab === 'review' ? colors.primary[600] : colors.gray[600] }]}>
+                                Review Types
+                            </Text>
+                            {reviewPendingCount > 0 && (
+                                <View style={[styles.tabBadge, { backgroundColor: colors.warning[500] }]}>
+                                    <Text style={styles.tabBadgeText}>{reviewPendingCount}</Text>
+                                </View>
+                            )}
+                        </View>
+                    </Pressable>
+                </View>
+            </View>
+
+            {activeTab === 'review' ? (
+                <ReviewCategoryTypesView onStatusChange={loadBannerState} />
+            ) : (
             <FlatList
                 data={categories}
                 keyExtractor={(item) => item.id}
                 contentContainerStyle={{ padding: 16 }}
-                ListHeaderComponent={
-                    bannerState.showBanner ? (
-                        <Pressable
-                            onPress={() => router.push(ROUTES.REVIEW_BUCKETS as any)}
-                            style={({ pressed }) => [
-                                styles.reviewBanner,
-                                {
-                                    backgroundColor: colors.primary[50],
-                                    borderColor: `${colors.primary[500]}33`,
-                                    borderRadius: radius.lg,
-                                },
-                                pressed && styles.pressed,
-                            ]}
-                        >
-                            <View style={[styles.reviewIcon, { backgroundColor: colors.primary[600] }]}>
-                                <Sparkles size={16} color="#FFFFFF" />
-                            </View>
-                            <View style={{ flex: 1 }}>
-                                <Text style={[styles.reviewTitle, { color: colors.gray[900] }]}>
-                                    Review suggested types
-                                </Text>
-                                <Text style={[styles.reviewSub, { color: colors.gray[600] }]}>
-                                    {bannerState.suggestedCount > 0
-                                        ? `${bannerState.suggestedCount} auto-suggested`
-                                        : ''}{bannerState.suggestedCount > 0 && bannerState.unassignedCount > 0 ? ' • ' : ''}
-                                    {bannerState.unassignedCount > 0
-                                        ? `${bannerState.unassignedCount} unassigned`
-                                        : ''}
-                                </Text>
-                            </View>
-                            <ChevronRight size={18} color={colors.primary[600]} />
-                        </Pressable>
-                    ) : null
-                }
                 renderItem={({ item }) => {
                     const catBucket = getBucketMeta(item.bucket_type);
                     return (
@@ -352,6 +407,7 @@ export default function ManageCategoriesScreen() {
                     );
                 }}
             />
+            )}
 
             <Modal visible={modalVisible} animationType="slide" transparent>
                 <View style={styles.modalOverlay}>
@@ -381,11 +437,17 @@ export default function ManageCategoriesScreen() {
                                 autoFocus
                             />
 
-                            <Text style={[styles.pickerHeading, { color: colors.gray[700] }]}>Bucket Type</Text>
+                            <Text style={[styles.pickerHeading, { color: colors.gray[700] }]}>Salary Rule Bucket</Text>
                             <BucketPickerGrid
                                 selectedBucket={selectedBucket}
                                 allowInherit={!!parentCat}
                                 inheritFromBucket={(categories.find(c => c.name === parentCat)?.bucket_type as BucketType) ?? 'unassigned'}
+                                hasActiveRule={ruleCtx.hasActiveRule}
+                                allowedBuckets={ruleCtx.allowedBuckets}
+                                onNavigateToRules={() => {
+                                    setModalVisible(false);
+                                    router.push(ROUTES.SALARY_RULES as any);
+                                }}
                                 onSelect={setSelectedBucket}
                             />
 
@@ -608,29 +670,44 @@ const styles = StyleSheet.create({
         paddingLeft: 12,
         paddingBottom: 8,
     },
-    reviewBanner: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 12,
-        padding: 12,
-        borderWidth: 1,
-        marginBottom: 16,
+    tabBarWrap: {
+        paddingHorizontal: 16,
+        paddingBottom: 12,
+        paddingTop: 4,
+        borderBottomWidth: 1,
     },
-    reviewIcon: {
-        width: 32,
-        height: 32,
-        borderRadius: 10,
+    tabBar: {
+        flexDirection: 'row',
+        padding: 4,
+        gap: 4,
+    },
+    tabItem: {
+        flex: 1,
+        paddingVertical: 8,
         alignItems: 'center',
         justifyContent: 'center',
     },
-    reviewTitle: {
-        fontSize: 14,
+    tabText: {
+        fontSize: 13,
         fontFamily: Typography.family.bold,
     },
-    reviewSub: {
-        fontSize: 12,
-        fontFamily: Typography.family.regular,
-        marginTop: 1,
+    tabBadgeRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+    },
+    tabBadge: {
+        minWidth: 18,
+        height: 18,
+        borderRadius: 9,
+        paddingHorizontal: 5,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    tabBadgeText: {
+        color: '#FFFFFF',
+        fontSize: 10,
+        fontFamily: Typography.family.bold,
     },
     bucketPill: {
         flexDirection: 'row',

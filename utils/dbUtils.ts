@@ -1,4 +1,4 @@
-import { getDatabase } from '../services/database';
+import { initDatabase, getDatabase } from '../services/database';
 
 /**
  * Utility wrapper for SQLite operations providing standardized error handling,
@@ -6,42 +6,41 @@ import { getDatabase } from '../services/database';
  */
 
 export async function executeQuery<T>(sql: string, params: any[] = []): Promise<T[]> {
+    await initDatabase();
     const db = getDatabase();
     try {
-        // Enforce parameterization - warn if inline variables are detected (rough check)
-        if (sql.includes('${') && !sql.includes('?')) {
-            console.warn(`[SECURITY WARNING] Potential SQL injection in query: ${sql}`);
-        }
-        
         return await db.getAllAsync<T>(sql, params);
     } catch (error) {
-        console.error(`[DB ERROR] Query execution failed: ${sql}`, error, params);
+        console.error(`[DB ERROR] Query execution failed: ${sql}`, error);
         throw new Error(`Database error executing query. See logs for details.`);
     }
 }
 
 export async function executeFirst<T>(sql: string, params: any[] = []): Promise<T | null> {
+    await initDatabase();
     const db = getDatabase();
     try {
         return await db.getFirstAsync<T>(sql, params);
     } catch (error) {
-        console.error(`[DB ERROR] Query (first) execution failed: ${sql}`, error, params);
+        console.error(`[DB ERROR] Query (first) execution failed: ${sql}`, error);
         throw new Error(`Database error executing query. See logs for details.`);
     }
 }
 
 export async function executeRun(sql: string, params: any[] = []): Promise<number> {
+    await initDatabase();
     const db = getDatabase();
     try {
         const result = await db.runAsync(sql, params);
         return result.lastInsertRowId;
     } catch (error) {
-        console.error(`[DB ERROR] Run execution failed: ${sql}`, error, params);
+        console.error(`[DB ERROR] Run execution failed: ${sql}`, error);
         throw new Error(`Database error executing run. See logs for details.`);
     }
 }
 
 export async function executeTransaction(operations: (() => Promise<void>)[]): Promise<void> {
+    await initDatabase();
     const db = getDatabase();
     try {
         await db.withTransactionAsync(async () => {
