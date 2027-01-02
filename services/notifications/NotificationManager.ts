@@ -105,6 +105,7 @@ export const checkAndRequestPermission = async (): Promise<boolean> => {
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 export const cancelByPrefix = async (prefix: string): Promise<void> => {
+  if (Platform.OS === 'web') return;
   try {
     const scheduled = await Notifications.getAllScheduledNotificationsAsync();
     for (const notification of scheduled) {
@@ -502,6 +503,7 @@ export const updateDailyReportContent = async (): Promise<void> => {
       return;
     }
 
+    if (Platform.OS === 'web') return;
     const scheduled = await Notifications.getAllScheduledNotificationsAsync();
     const reportNotification = scheduled.find(n => n.identifier === NOTIFICATION_IDS.DAILY_EXPENSE_REPORT);
     
@@ -1381,6 +1383,7 @@ export const migrateExistingNotifications = async (): Promise<void> => {
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 export const rescheduleAll = async (): Promise<void> => {
+  if (Platform.OS === 'web') return;
   try {
     console.log('🔄 Rescheduling all notifications...');
     

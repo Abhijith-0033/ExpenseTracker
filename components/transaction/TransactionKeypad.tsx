@@ -31,9 +31,7 @@ export const TransactionKeypad: React.FC<TransactionKeypadProps> = ({
   activeOperator,
 }) => {
   const insets = useSafeAreaInsets();
-  const { themeConfig } = useTheme();
-  const isFloating = themeConfig.tabBarStyle !== 'standard';
-  const extraBottomPadding = isFloating ? 88 : Math.max(insets.bottom, 8);
+  const extraBottomPadding = Math.max(insets.bottom, 12);
   const renderKey = (label: string, value: string, isOperator = false, isDanger = false) => {
     const isActiveOp = activeOperator === value;
 

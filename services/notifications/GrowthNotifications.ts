@@ -1,3 +1,4 @@
+import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { format, setHours, setMinutes } from 'date-fns';
@@ -50,6 +51,7 @@ function clampDateInMonth(year: number, month: number, day: number): Date {
 
 // Cancel all growth notifications
 export async function cancelAllGrowthNotifications(): Promise<void> {
+  if (Platform.OS === 'web') return;
   try {
     const scheduled = await Notifications.getAllScheduledNotificationsAsync();
     for (const notif of scheduled) {

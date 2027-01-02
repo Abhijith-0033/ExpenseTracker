@@ -1,3 +1,4 @@
+import { Platform } from 'react-native';
 import { format, addWeeks } from 'date-fns';
 import * as Notifications from 'expo-notifications';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -306,7 +307,7 @@ async function runCheckDueSips(): Promise<void> {
         } catch (e) {
           console.warn(`Auto-pending SIP ${sip.id} failed:`, e);
         }
-      } else if (remindersEnabled) {
+      } else if (remindersEnabled && Platform.OS !== 'web') {
         const cleanDate = sip.next_due_date.replace(/-/g, '');
         const notifId = `sip_due_${sip.id}_${cleanDate}`;
         const existing = await Notifications.getAllScheduledNotificationsAsync();

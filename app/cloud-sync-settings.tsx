@@ -36,7 +36,6 @@ import { Layout, Typography } from '../constants/Theme';
 import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
 import { useApp } from '../context/AppContext';
-import { getSupabaseUrl } from '../services/supabase/client';
 import {
   clearSyncLogs,
   deleteOrphanedRecords,
@@ -72,7 +71,6 @@ export default function CloudSyncSettingsScreen() {
     deleteAccountPermanently,
   } = useAuth();
   const { refreshData } = useApp();
-  const supabaseHost = getSupabaseUrl().replace(/^https?:\/\//, '');
 
   const [status, setStatus] = useState<SyncStatusSnapshot>({
     isSyncing: false,
@@ -496,8 +494,8 @@ export default function CloudSyncSettingsScreen() {
           <View style={[styles.sep, { backgroundColor: colors.gray[100] }]} />
           <View style={styles.detailRow}>
             <Text style={[styles.detailLabel, { color: colors.gray[500] }]}>Cloud Server</Text>
-            <Text style={[styles.detailValue, { color: isConfigured ? '#059669' : '#DC2626' }]} numberOfLines={1}>
-              {isConfigured ? supabaseHost : 'Not configured'}
+            <Text style={[styles.detailValue, { color: isConfigured ? '#265E3F' : '#B53737' }]} numberOfLines={1}>
+              {isConfigured ? 'Gastos Cloud' : 'Not configured'}
             </Text>
           </View>
           <View style={[styles.sep, { backgroundColor: colors.gray[100] }]} />

@@ -1,7 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
+import { useFocusEffect } from 'expo-router';
 import { Typography } from '../../constants/Theme';
 import { useTheme } from '../../context/ThemeContext';
+import { useApp } from '../../context/AppContext';
 import { formatCurrency } from '../../utils/currency';
 import { getTodayExpenseTotal, getMonthIncomeTotal } from '../../services/smartSuggestionQueries';
 
@@ -15,26 +17,30 @@ export const RunningTotal: React.FC<RunningTotalProps> = ({
   accountBalance,
 }) => {
   const { colors } = useTheme();
+  const { dataVersion } = useApp();
   const [total, setTotal] = useState<number | null>(null);
 
-  useEffect(() => {
-    let isMounted = true;
-    async function load() {
-      try {
-        if (type === 'expense') {
-          const val = await getTodayExpenseTotal();
-          if (isMounted) setTotal(val);
-        } else if (type === 'income') {
-          const val = await getMonthIncomeTotal();
-          if (isMounted) setTotal(val);
-        }
-      } catch (_e) {}
-    }
-    load();
-    return () => {
-      isMounted = false;
-    };
+  const loadTotal = useCallback(async () => {
+    try {
+      if (type === 'expense') {
+        const val = await getTodayExpenseTotal();
+        setTotal(val);
+      } else if (type === 'income') {
+        const val = await getMonthIncomeTotal();
+        setTotal(val);
+      }
+    } catch (_e) {}
   }, [type]);
+
+  useEffect(() => {
+    loadTotal();
+  }, [loadTotal, dataVersion]);
+
+  useFocusEffect(
+    useCallback(() => {
+      loadTotal();
+    }, [loadTotal])
+  );
 
   let subtitle = '';
   if (type === 'expense' && total !== null) {
@@ -49,7 +55,7 @@ export const RunningTotal: React.FC<RunningTotalProps> = ({
 
   return (
     <View style={styles.container}>
-      <Text style={[styles.text, { color: colors.gray[400] }]}>{subtitle}</Text>
+      <Text style={[styles.text, { color: colors.gray[500] }]}>{subtitle}</Text>
     </View>
   );
 };
@@ -58,7 +64,7 @@ const styles = StyleSheet.create({
   container: {
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: 2,
+    marginTop: 4,
     marginBottom: 8,
   },
   text: {

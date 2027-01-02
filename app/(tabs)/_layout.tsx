@@ -131,7 +131,7 @@ export default function TabLayout() {
           <Tabs
             screenOptions={{
               headerShown: false,
-              tabBarStyle: dynamicTabBarStyle,
+              tabBarStyle: isAddScreen ? { display: 'none' } : dynamicTabBarStyle,
               tabBarShowLabel: showLabels,
               tabBarActiveTintColor: colors.primary[500],
               tabBarInactiveTintColor: colors.gray[400],

@@ -41,7 +41,6 @@ import { StatusBadge } from '../../components/shared/StatusBadge';
 import { BucketIcon } from '../../components/buckets/BucketIcon';
 import { EmptyState } from '../../components/shared/EmptyState';
 import { SkeletonBox } from '../../components/shared/SkeletonBox';
-import { DisclaimerFooter } from '../../components/shared/DisclaimerFooter';
 import { AllocationWizardSheet } from '../../components/salary/AllocationWizardSheet';
 import { SweepSheet } from '../../components/salary/SweepSheet';
 import { QuickReserveTransferSheet, ReserveTransferTarget } from '../../components/salary/QuickReserveTransferSheet';
@@ -678,7 +677,6 @@ export default function SalaryHubScreen() {
           </>
         )}
 
-        <DisclaimerFooter />
       </ScrollView>
 
       {snapshot?.pendingRun && snapshot?.activeRuleSet && (

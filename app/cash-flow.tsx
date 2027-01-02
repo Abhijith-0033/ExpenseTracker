@@ -141,28 +141,46 @@ export default function CashFlowScreen() {
                 </View>
 
                 <Text style={[styles.sectionTitle, { color: colors.gray[900] }]}>Balance Trend</Text>
-                {forecast.length > 0 && (
-                    <Card style={{ padding: 16, marginBottom: 24, paddingRight: 0 }}>
-                        <LineChart
-                            data={forecast.map(d => ({
-                                value: d.runningBalance,
-                                label: format(parseISO(d.date), 'dd')
-                            }))}
-                            color={negativeDays > 0 ? colors.danger[500] : colors.success[500]}
-                            thickness={3}
-                            hideDataPoints
-                            spacing={20}
-                            height={120}
-                            adjustToWidth
-                            yAxisTextStyle={{ color: colors.gray[500], fontSize: 11 }}
-                            xAxisLabelTextStyle={{ color: colors.gray[400], fontSize: 11 }}
-                            noOfSections={3}
-                            yAxisColor={colors.gray[200]}
-                            xAxisColor={colors.gray[200]}
-                            isAnimated
-                        />
-                    </Card>
-                )}
+                {forecast.length > 0 && (() => {
+                    const values = forecast.map(d => d.runningBalance);
+                    const rawMax = Math.max(...values, 0);
+                    const rawMin = Math.min(...values, 0);
+                    const span = Math.max(rawMax - rawMin, 100);
+                    const roughStep = span / 4;
+                    const mag = Math.pow(10, Math.floor(Math.log10(roughStep)));
+                    const niceStep = Math.ceil(roughStep / mag) * mag;
+                    const chartMax = Math.max(Math.ceil(rawMax / niceStep) * niceStep, 0);
+                    const chartMin = Math.min(Math.floor(rawMin / niceStep) * niceStep, 0);
+                    const posSections = Math.max(Math.round(chartMax / niceStep), chartMin === 0 ? 3 : 1);
+                    const negSections = chartMin < 0 ? Math.max(Math.round(Math.abs(chartMin) / niceStep), 1) : 0;
+
+                    return (
+                        <Card style={{ padding: 16, marginBottom: 24, paddingRight: 0 }}>
+                            <LineChart
+                                data={forecast.map(d => ({
+                                    value: d.runningBalance,
+                                    label: format(parseISO(d.date), 'dd')
+                                }))}
+                                color={negativeDays > 0 ? colors.danger[500] : colors.success[500]}
+                                thickness={3}
+                                hideDataPoints
+                                spacing={20}
+                                height={140}
+                                adjustToWidth
+                                maxValue={chartMax || niceStep * posSections}
+                                mostNegativeValue={chartMin}
+                                stepValue={niceStep}
+                                noOfSections={posSections}
+                                noOfSectionsBelowXAxis={negSections}
+                                yAxisTextStyle={{ color: colors.gray[500], fontSize: 11 }}
+                                xAxisLabelTextStyle={{ color: colors.gray[500], fontSize: 11 }}
+                                yAxisColor={colors.gray[200]}
+                                xAxisColor={colors.gray[200]}
+                                isAnimated
+                            />
+                        </Card>
+                    );
+                })()}
 
                 <Text style={[styles.sectionTitle, { color: colors.gray[900] }]}>Forecast Calendar</Text>
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{paddingRight: 16}}>

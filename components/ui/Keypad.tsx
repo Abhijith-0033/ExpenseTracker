@@ -62,7 +62,9 @@ export const Keypad: React.FC<KeypadProps> = ({
                             onPress={() => handlePress(key)}
                             activeOpacity={0.6}
                         >
-                            <Text style={[styles.keyText, { color: colors.gray[900] }, isOp && [styles.opKeyText, { color: colors.primary[600] }]]}>{key}</Text>
+                            <Text style={[styles.keyText, { color: colors.gray[900] }, isOp && [styles.opKeyText, { color: colors.primary[600] }]]}>
+                                {key === '/' ? '÷' : key === '*' ? '×' : key}
+                            </Text>
                         </TouchableOpacity>
                     );
                 })}

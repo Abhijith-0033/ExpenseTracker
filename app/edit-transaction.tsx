@@ -6,7 +6,7 @@ import { useApp } from '../context/AppContext';
 import { updateTransaction, deleteTransaction, getTransactionById } from '../services/database';
 import { Keypad } from '../components/ui/Keypad';
 import { CategoryPicker } from '../components/CategoryPicker';
-import { Calendar as CalendarIcon, Wallet as WalletIcon, Tag as TagIcon, Trash2 } from 'lucide-react-native';
+import { ArrowLeft, Calendar as CalendarIcon, Wallet as WalletIcon, Tag as TagIcon, Trash2 } from 'lucide-react-native';
 import { ConfirmActionSheet } from '../components/ConfirmActionSheet';
 import { format } from 'date-fns';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -251,9 +251,22 @@ export default function EditTransactionScreen() {
                     showsVerticalScrollIndicator={false}
                 >
                     <View style={[styles.header, { paddingTop: insets.top || 16 }]}>
+                        <TouchableOpacity
+                            onPress={() => safeBack(router)}
+                            accessibilityRole="button"
+                            accessibilityLabel="Go back"
+                            style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginLeft: -8 }}
+                        >
+                            <ArrowLeft size={24} color={colors.gray[900]} />
+                        </TouchableOpacity>
                         <Text style={[styles.title, { color: colors.gray[900], fontSize: typography.size.xl }]}>{category === 'Income' ? 'Edit Income' : 'Edit Expense'}</Text>
-                        <TouchableOpacity onPress={handleDeleteTx}>
-                            <Trash2 size={24} color={isDark ? colors.danger[400] : '#ef4444'} />
+                        <TouchableOpacity
+                            onPress={handleDeleteTx}
+                            accessibilityRole="button"
+                            accessibilityLabel="Delete transaction"
+                            style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginRight: -8 }}
+                        >
+                            <Trash2 size={22} color={isDark ? colors.danger[400] : '#B53737'} />
                         </TouchableOpacity>
                     </View>
 
