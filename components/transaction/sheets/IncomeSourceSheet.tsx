@@ -197,7 +197,7 @@ const styles = StyleSheet.create({
   iconCircle: {
     width: 36,
     height: 36,
-    borderRadius: 18,
+    borderRadius: 20,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 12,
@@ -217,7 +217,7 @@ const styles = StyleSheet.create({
   checkCircle: {
     width: 20,
     height: 20,
-    borderRadius: 10,
+    borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -240,7 +240,7 @@ const styles = StyleSheet.create({
   },
   selectMainBtn: {
     paddingHorizontal: 12,
-    paddingVertical: 6,
+    paddingVertical: 8,
     borderRadius: 12,
   },
   selectMainText: {

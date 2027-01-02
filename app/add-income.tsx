@@ -22,6 +22,7 @@ import { checkDuplicate } from '../services/duplicateCheck';
 import { DuplicateWarningSheet } from '../components/DuplicateWarningSheet';
 import { safeBack } from '../utils/navigation';
 import { TransactionForm } from '../components/transaction/TransactionForm';
+import { evaluateMathExpression } from '../utils/mathExpression';
 import {
     detectSalaryCredit,
     getActiveRuleSet,
@@ -40,13 +41,6 @@ export default function AddIncomeScreen() {
     const [display, setDisplay] = useState('0');
     const [description, setDescription] = useState('');
     const [selectedAccount, setSelectedAccount] = useState<any>(null);
-    const [initializing, setInitializing] = useState(true);
-    useEffect(() => {
-        const task = InteractionManager.runAfterInteractions(() => {
-            setInitializing(false);
-        });
-        return () => task.cancel();
-    }, []);
     // Fixed category for Income, but subcategory is selectable
     const category = 'Income';
     const [subcategory, setSubcategory] = useState('Salary');
@@ -72,18 +66,20 @@ export default function AddIncomeScreen() {
     const [duplicateTransaction, setDuplicateTransaction] = useState<any>(null);
     const pendingSaveDataRef = React.useRef<number | null>(null);
 
+    const subcategoryRef = React.useRef(subcategory);
+    subcategoryRef.current = subcategory;
+
     const loadIncomeSources = React.useCallback(async () => {
         try {
             const sources = await getIncomeSourcesWithSubs();
             if (sources.length > 0) {
                 setIncomeSources(sources);
 
-                // If current subcategory exists in sources, sync icon
-                const current = sources.find(s => s.name === subcategory);
+                // Read latest subcategory via ref so user selection is never overwritten by a stale closure
+                const current = sources.find(s => s.name === subcategoryRef.current);
                 if (current) {
                     setSelectedSourceIcon(current.icon);
                 } else {
-                    // Initialize with first source
                     setSubcategory(sources[0].name);
                     setSelectedSourceIcon(sources[0].icon);
                     setIncomeSubcategory(undefined);
@@ -94,40 +90,28 @@ export default function AddIncomeScreen() {
         }
     }, []);
 
+    // Load income sources once on mount (never re-run on account change)
+    useEffect(() => {
+        loadIncomeSources();
+    }, [loadIncomeSources]);
+
+    // Default to first account when accounts finish loading
     useEffect(() => {
         if (accounts.length > 0 && !selectedAccount) {
             setSelectedAccount(accounts[0]);
         }
-        loadIncomeSources();
-    }, [accounts, loadIncomeSources, selectedAccount]);
+    }, [accounts, selectedAccount]);
 
     useFocusEffect(
         React.useCallback(() => {
             setShowSuccess(false);
             setDisplay('0');
             setDescription('');
+            setDate(new Date());
+            setIncomeSubcategory(undefined);
+            setErrors({});
         }, [])
     );
-
-
-    const evaluateExpression = (expr: string): number => {
-        const safe = expr.replace(/[^0-9+\-*/.]/g, '');
-        if (!safe) return 0;
-        const tokens = safe.match(/(\d+\.?\d*)|([-+*/])/g);
-        if (!tokens) return parseFloat(safe) || 0;
-        let result = parseFloat(tokens[0]);
-        if (isNaN(result)) return 0;
-        for (let i = 1; i < tokens.length; i += 2) {
-            const op = tokens[i];
-            const val = parseFloat(tokens[i + 1]);
-            if (isNaN(val)) continue;
-            if (op === '+') result += val;
-            else if (op === '-') result -= val;
-            else if (op === '*') result *= val;
-            else if (op === '/') result = val !== 0 ? result / val : result;
-        }
-        return isFinite(result) ? result : 0;
-    };
 
     const handleKeyPress = (val: string) => {
         const operators = ['+', '-', '*', '/'];
@@ -152,7 +136,7 @@ export default function AddIncomeScreen() {
     const handleClear = () => setDisplay('0');
 
     const handleEvaluate = () => {
-        setDisplay(evaluateExpression(display).toString());
+        setDisplay(evaluateMathExpression(display).toString());
     };
 
     const [isSubmitting, setIsSubmitting] = useState(false);
@@ -163,7 +147,7 @@ export default function AddIncomeScreen() {
         isSubmittingRef.current = true;
 
         try {
-            const finalAmount = evaluateExpression(display);
+            const finalAmount = evaluateMathExpression(display);
             const newErrors: Record<string, string> = {};
 
             if (finalAmount <= 0) {
@@ -212,7 +196,8 @@ export default function AddIncomeScreen() {
                 subcategory: finalSubcategory,
                 account_id: selectedAccount.id,
                 date: date.toISOString(),
-                description
+                description,
+                type: 'income',
             });
             await refreshData();
             DeviceEventEmitter.emit('RECOMPUTE_SATISFACTION');
@@ -250,9 +235,6 @@ export default function AddIncomeScreen() {
             // Sound Feedback
             playIncomeSound(soundEnabled);
 
-            setDisplay('0');
-            setDescription('');
-            setIncomeSubcategory(undefined);
             setShowSuccess(true);
         } catch (_e) {
             Alert.alert('Error', 'Failed to save income.');
@@ -279,14 +261,6 @@ export default function AddIncomeScreen() {
         setSelectedSourceIcon(nextSource.icon);
     }
 
-
-    if (initializing) {
-        return (
-            <View style={[commonStyles.screenContainer, { backgroundColor: colors.gray[50], paddingTop: insets.top, justifyContent: 'center', alignItems: 'center' }]}>
-                <ActivityIndicator size="large" color={colors.primary[500]} />
-            </View>
-        );
-    }
 
     return (
         <>
@@ -315,6 +289,10 @@ export default function AddIncomeScreen() {
                 showSuccess={showSuccess}
                 onSuccessFinish={() => {
                     setShowSuccess(false);
+                    setDisplay('0');
+                    setDescription('');
+                    setIncomeSubcategory(undefined);
+                    setErrors({});
                     if (salaryHook?.detection.matched) {
                         if (salaryHook.detection.isHike) {
                             setShowHikeSheet(true);
@@ -395,9 +373,9 @@ const styles = StyleSheet.create({
         marginBottom: 20,
     },
     closeBtn: {
-        padding: 10,
+        padding: 12,
         backgroundColor: Colors.gray[100],
-        borderRadius: 14,
+        borderRadius: 16,
     },
     headerTitleContainer: {
         alignItems: 'center',
@@ -419,7 +397,7 @@ const styles = StyleSheet.create({
         height: 160,
         justifyContent: 'center',
         alignItems: 'center',
-        marginBottom: 10,
+        marginBottom: 12,
     },
     amountWrapper: {
         flexDirection: 'row',
@@ -427,7 +405,7 @@ const styles = StyleSheet.create({
     },
     currencySymbol: {
         fontSize: Typography.size.xxxl,
-        marginRight: 6,
+        marginRight: 8,
         fontFamily: Typography.family.bold,
     },
     amountDisplay: {
@@ -443,7 +421,7 @@ const styles = StyleSheet.create({
         marginTop: 8,
     },
     pillErrorText: {
-        fontSize: 10,
+        fontSize: 11,
         color: Colors.danger[600],
         fontFamily: Typography.family.bold,
         marginTop: 4,
@@ -453,11 +431,11 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         backgroundColor: Colors.success[50],
-        paddingVertical: 6,
+        paddingVertical: 8,
         paddingHorizontal: 12,
         borderRadius: 20,
         marginTop: 12,
-        gap: 6,
+        gap: 8,
     },
     incomeBadgeText: {
         fontSize: Typography.size.xs,
@@ -483,7 +461,7 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         backgroundColor: Colors.white,
         paddingHorizontal: 16,
-        paddingVertical: 18,
+        paddingVertical: 20,
         borderRadius: 24,
         borderWidth: 1,
         borderColor: Colors.gray[100],
@@ -492,11 +470,11 @@ const styles = StyleSheet.create({
     pillIconContainer: {
         width: 48,
         height: 48,
-        borderRadius: 14,
+        borderRadius: 16,
         backgroundColor: Colors.success[50],
         justifyContent: 'center',
         alignItems: 'center',
-        marginRight: 14,
+        marginRight: 16,
     },
     pillContent: {
         flex: 1,

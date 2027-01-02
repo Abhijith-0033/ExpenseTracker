@@ -288,7 +288,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: Layout.spacing.lg,
-    paddingTop: 54,
+    paddingTop: 56,
     paddingBottom: Layout.spacing.md,
     borderBottomWidth: 1,
     borderBottomColor: Colors.gray[100],
@@ -368,7 +368,7 @@ const styles = StyleSheet.create({
     borderColor: Colors.danger[100],
   },
   pillLabel: {
-    fontSize: 10,
+    fontSize: 11,
     color: Colors.gray[600],
     fontWeight: '600',
   },
@@ -380,7 +380,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     marginBottom: Layout.spacing.sm,
-    gap: 6,
+    gap: 8,
   },
   sectionTitle: {
     fontSize: Typography.size.md,

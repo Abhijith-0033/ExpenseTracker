@@ -495,7 +495,7 @@ export default function DebtDetailScreen() {
               hideDataPoints={false}
               dataPointsRadius={4}
               dataPointsColor={accent}
-              yAxisTextStyle={{ color: colors.gray[500], fontSize: 10 }}
+              yAxisTextStyle={{ color: colors.gray[500], fontSize: 11 }}
             />
           </View>
         )}
@@ -514,7 +514,7 @@ export default function DebtDetailScreen() {
               barWidth={20}
               frontColor={colors.primary[500]}
               backgroundColor={colors.white}
-              yAxisTextStyle={{ color: colors.gray[500], fontSize: 10 }}
+              yAxisTextStyle={{ color: colors.gray[500], fontSize: 11 }}
             />
           </View>
         )}
@@ -655,7 +655,7 @@ const styles = StyleSheet.create({
     borderRadius: Layout.radius.lg,
     padding: 20,
     marginTop: 16,
-    marginBottom: 14,
+    marginBottom: 16,
     ...Layout.shadows.md,
   },
   heroHeader: {
@@ -686,8 +686,8 @@ const styles = StyleSheet.create({
   },
   statusText: { fontSize: Typography.size.xs, fontFamily: Typography.family.bold, marginLeft: 4 },
   balanceSection: { marginBottom: 20 },
-  balanceLabel: { fontSize: Typography.size.sm, marginBottom: 6 },
-  balanceAmount: { fontSize: Typography.size.xxxl, fontFamily: Typography.family.bold, marginBottom: 14 },
+  balanceLabel: { fontSize: Typography.size.sm, marginBottom: 8 },
+  balanceAmount: { fontSize: Typography.size.xxxl, fontFamily: Typography.family.bold, marginBottom: 16 },
   progressContainer: { alignItems: 'center' },
   progressTrack: {
     height: 8,
@@ -702,7 +702,7 @@ const styles = StyleSheet.create({
   statItem: { flex: 1, alignItems: 'center' },
   statLabel: { fontSize: Typography.size.xs, marginTop: 4, marginBottom: 2 },
   statValue: { fontSize: Typography.size.sm, fontFamily: Typography.family.bold },
-  actionCardRow: { gap: 10, marginBottom: 16 },
+  actionCardRow: { gap: 12, marginBottom: 16 },
   completeBtn: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -716,7 +716,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 14,
+    paddingVertical: 16,
     borderWidth: 1.5,
     gap: 8,
   },
@@ -748,7 +748,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 12,
-    paddingVertical: 6,
+    paddingVertical: 8,
     borderRadius: Layout.radius.sm,
   },
   addPaymentText: { fontSize: Typography.size.sm, fontFamily: Typography.family.medium, marginLeft: 4 },
@@ -764,17 +764,17 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     borderBottomWidth: 1,
   },
-  paymentLeft: { flex: 1, paddingRight: 10 },
+  paymentLeft: { flex: 1, paddingRight: 12 },
   paymentAmount: { fontSize: Typography.size.md, fontFamily: Typography.family.bold, marginBottom: 4 },
   paymentDate: { fontSize: Typography.size.sm, marginBottom: 4 },
   paymentTypeBadge: {
-    paddingHorizontal: 6,
+    paddingHorizontal: 8,
     paddingVertical: 2,
     borderRadius: Layout.radius.sm,
     alignSelf: 'flex-start',
   },
   paymentTypeText: { fontSize: Typography.size.xs, fontFamily: Typography.family.medium },
-  deletePaymentBtn: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: Layout.radius.sm },
+  deletePaymentBtn: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: Layout.radius.sm },
   deletePaymentText: { fontSize: Typography.size.sm, fontFamily: Typography.family.medium },
   emptyHistory: { alignItems: 'center', paddingVertical: 20 },
   emptyHistoryText: { fontSize: Typography.size.md },

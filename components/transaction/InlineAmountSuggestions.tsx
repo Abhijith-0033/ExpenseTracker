@@ -12,6 +12,7 @@ import { useTheme } from '../../context/ThemeContext';
 import { useApp } from '../../context/AppContext';
 import { formatCurrency } from '../../utils/currency';
 import { getRecentTransactions, RecentTx } from '../../services/smartSuggestionQueries';
+import { evaluateMathExpression } from '../../utils/mathExpression';
 
 export interface InlineAmountSuggestionsProps {
   display: string;
@@ -49,11 +50,12 @@ export const InlineAmountSuggestions: React.FC<InlineAmountSuggestionsProps> = (
     };
   }, [dataVersion]);
 
-  // Filter by prefix match on amount
+  // Filter by prefix match on evaluated amount (so "70+30" matches "100", not "7030")
   const suggestions = useMemo(() => {
     if (!display || display === '0') return [];
-    const prefix = display.replace(/[^0-9.]/g, '');
-    if (!prefix) return [];
+    const evaluated = /[+\-*/]/.test(display) ? evaluateMathExpression(display) : null;
+    const prefix = evaluated !== null ? evaluated.toString() : display.replace(/[^0-9.]/g, '');
+    if (!prefix || prefix === '0') return [];
 
     // Find transactions whose amount starts with the typed prefix
     return allTransactions
@@ -136,9 +138,9 @@ const styles = StyleSheet.create({
   chip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 8,
     paddingHorizontal: 12,
-    paddingVertical: 7,
+    paddingVertical: 8,
     borderRadius: 20,
     borderWidth: 1.5,
     ...Layout.shadows.sm,

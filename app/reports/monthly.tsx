@@ -407,34 +407,34 @@ const styles = StyleSheet.create({
   gaugeWrapper: { alignItems: 'center', marginBottom: 20 },
   gaugeOuter: { width: 140, height: 140, borderRadius: 70, borderWidth: 6, justifyContent: 'center', alignItems: 'center' },
   gaugeInner: { width: 112, height: 112, borderRadius: 56, borderWidth: 4, justifyContent: 'center', alignItems: 'center' },
-  gaugeLabel: { fontSize: 10, color: 'rgba(255,255,255,0.7)', textAlign: 'center' },
-  gaugeSub: { fontSize: 9, color: 'rgba(255,255,255,0.6)', textAlign: 'center' },
+  gaugeLabel: { fontSize: 11, color: 'rgba(255,255,255,0.7)', textAlign: 'center' },
+  gaugeSub: { fontSize: 11, color: 'rgba(255,255,255,0.6)', textAlign: 'center' },
   heroTilesRow: { flexDirection: 'row', gap: 8 },
   heroTile: { flex: 1, backgroundColor: 'rgba(255,255,255,0.12)', borderRadius: 12, padding: 12 },
-  heroTileLabel: { fontSize: 10, color: 'rgba(255,255,255,0.7)', marginBottom: 4 },
+  heroTileLabel: { fontSize: 11, color: 'rgba(255,255,255,0.7)', marginBottom: 4 },
   heroTileValue: { fontSize: 14, fontFamily: Typography.family.bold, color: Colors.white },
-  heroChangeText: { fontSize: 10, fontFamily: Typography.family.bold, color: Colors.white, marginTop: 4 },
+  heroChangeText: { fontSize: 11, fontFamily: Typography.family.bold, color: Colors.white, marginTop: 4 },
   savingsRingValue: { fontSize: 28, fontFamily: Typography.family.bold, color: Colors.white, width: '80%', textAlign: 'center' },
-  catPerfChange: { minWidth: 44, maxWidth: 54, fontSize: 10, fontFamily: Typography.family.bold, textAlign: 'right' },
+  catPerfChange: { minWidth: 44, maxWidth: 54, fontSize: 11, fontFamily: Typography.family.bold, textAlign: 'right' },
 
   // Chart / donut
   donutCenter: { fontSize: 14, fontFamily: Typography.family.bold, color: Colors.gray[900] },
-  donutSub: { fontSize: 9, color: Colors.gray[500] },
+  donutSub: { fontSize: 11, color: Colors.gray[500] },
   legendRow: { flexDirection: 'row', justifyContent: 'center', gap: 20, marginTop: 8 },
-  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   legendDot: { width: 8, height: 8, borderRadius: 4 },
   legendText: { fontSize: 11, color: Colors.gray[600] },
 
   // Category table
-  catDot: { width: 8, height: 8, borderRadius: 4, marginRight: 6 },
+  catDot: { width: 8, height: 8, borderRadius: 4, marginRight: 8 },
   catTableHeader: { flexDirection: 'row', paddingBottom: 8, borderBottomWidth: 1, borderBottomColor: Colors.gray[200], marginBottom: 4 },
-  catTableHead: { fontSize: 10, fontFamily: Typography.family.bold, color: Colors.gray[500], textTransform: 'uppercase', flex: 1 },
+  catTableHead: { fontSize: 11, fontFamily: Typography.family.bold, color: Colors.gray[500], textTransform: 'uppercase', flex: 1 },
   catTableRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: Colors.gray[100] },
   catTableCell: { flex: 1, fontSize: Typography.size.sm, color: Colors.gray[700] },
 
   // Budgets
   budgetRow: { marginBottom: 16 },
-  budgetCat: { fontSize: Typography.size.sm, fontFamily: Typography.family.bold, color: Colors.gray[800], marginBottom: 6 },
+  budgetCat: { fontSize: Typography.size.sm, fontFamily: Typography.family.bold, color: Colors.gray[800], marginBottom: 8 },
   budgetBarWrapper: { height: 8, backgroundColor: Colors.gray[100], borderRadius: 4, overflow: 'hidden', marginBottom: 4 },
   budgetBarFill: { height: 8, borderRadius: 4 },
   budgetOverFill: { position: 'absolute', height: 8 },
@@ -445,7 +445,7 @@ const styles = StyleSheet.create({
 
   // Net Worth
   breakdownTable: { marginTop: 16, borderTopWidth: 1, borderTopColor: Colors.gray[200], paddingTop: 12 },
-  breakdownRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 6 },
+  breakdownRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 8 },
   breakdownLabel: { fontSize: Typography.size.sm, fontFamily: Typography.family.medium, color: Colors.gray[600] },
   breakdownValue: { fontSize: Typography.size.sm, fontFamily: Typography.family.bold },
 
@@ -455,7 +455,7 @@ const styles = StyleSheet.create({
   personalityProfile: { fontSize: Typography.size.lg, fontFamily: Typography.family.bold, marginBottom: 8 },
   personalityDesc: { fontSize: Typography.size.sm, fontFamily: Typography.family.regular, color: Colors.gray[600], textAlign: 'center', lineHeight: 22, marginBottom: 16 },
   personalityTips: { width: '100%', marginBottom: 20 },
-  tipRow: { flexDirection: 'row', alignItems: 'flex-start', marginBottom: 6 },
+  tipRow: { flexDirection: 'row', alignItems: 'flex-start', marginBottom: 8 },
   tipBullet: { fontSize: 14, color: Colors.primary[500], marginRight: 8, marginTop: 2 },
   tipText: { flex: 1, fontSize: Typography.size.sm, color: Colors.gray[700], lineHeight: 20 },
 
@@ -473,7 +473,7 @@ const styles = StyleSheet.create({
   gradeScoreWrapper: { flexDirection: 'row', alignItems: 'center', flex: 2, marginRight: 12 },
   scoreBar: { flex: 1, height: 6, backgroundColor: Colors.gray[100], borderRadius: 3, marginRight: 8 },
   scoreBarFill: { height: 6, borderRadius: 3 },
-  scoreNum: { fontSize: 10, color: Colors.gray[500], width: 44 },
+  scoreNum: { fontSize: 11, color: Colors.gray[500], width: 44 },
   gradeBadge: { width: 36, height: 36, borderRadius: 8, borderWidth: 1.5, justifyContent: 'center', alignItems: 'center' },
   gradeText: { fontSize: 12, fontFamily: Typography.family.bold },
 });

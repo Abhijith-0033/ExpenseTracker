@@ -84,14 +84,14 @@ export const HikeDetectedSheet: React.FC<HikeDetectedSheetProps> = ({
 
 const styles = StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.52)', justifyContent: 'center', padding: 24 },
-  card: { padding: 22, alignItems: 'center', gap: 10, ...Layout.shadows.lg },
+  card: { padding: 24, alignItems: 'center', gap: 12, ...Layout.shadows.lg },
   iconWrap: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center' },
   title: { fontSize: Typography.size.lg, fontFamily: Typography.family.bold, textAlign: 'center' },
   subtitle: { fontSize: 15, fontFamily: Typography.family.bold, fontVariant: ['tabular-nums'], textAlign: 'center' },
   tipBox: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, padding: 12, marginTop: 4 },
   tipText: { flex: 1, fontSize: 12, fontFamily: Typography.family.medium, lineHeight: 17 },
-  btnRow: { flexDirection: 'row', gap: 10, width: '100%', marginTop: 8 },
-  btn: { flex: 1, paddingVertical: 13, alignItems: 'center', justifyContent: 'center' },
+  btnRow: { flexDirection: 'row', gap: 12, width: '100%', marginTop: 8 },
+  btn: { flex: 1, paddingVertical: 12, alignItems: 'center', justifyContent: 'center' },
   btnTextDark: { fontSize: 12, fontFamily: Typography.family.bold },
   btnTextLight: { color: '#FFFFFF', fontSize: 12, fontFamily: Typography.family.bold },
   pressed: { opacity: 0.92, transform: [{ scale: 0.97 }] },

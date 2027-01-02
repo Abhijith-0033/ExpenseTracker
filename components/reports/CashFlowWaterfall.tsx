@@ -52,7 +52,7 @@ export function CashFlowWaterfall({ startBalance, income, expense }: CashFlowWat
               <Animated.View
                 style={[
                   styles.bar,
-                  { backgroundColor: bar.color, height: barH, width: BAR_WIDTH, borderRadius: 6 },
+                  { backgroundColor: bar.color, height: barH, width: BAR_WIDTH, borderRadius: 8 },
                 ]}
               />
               <Text style={[styles.barLabel, { color: colors.gray[600] }]}>{bar.label}</Text>
@@ -81,16 +81,16 @@ const styles = StyleSheet.create({
     width: BAR_WIDTH + 10,
   },
   bar: {
-    borderRadius: 6,
+    borderRadius: 8,
   },
   barLabel: {
-    fontSize: 10,
+    fontSize: 11,
     fontFamily: Typography.family.medium,
     marginTop: 4,
     textAlign: 'center',
   },
   barValue: {
-    fontSize: 9,
+    fontSize: 11,
     fontFamily: Typography.family.bold,
     textAlign: 'center',
     marginTop: 2,

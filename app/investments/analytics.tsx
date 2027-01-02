@@ -123,8 +123,8 @@ export default function InvestmentAnalyticsScreen() {
                   endFillColor={`${colors.primary[500]}02`}
                   hideDataPoints={valueSeries.length > 10}
                   noOfSections={4}
-                  yAxisTextStyle={{ color: colors.gray[500], fontSize: 10 }}
-                  xAxisLabelTextStyle={{ color: colors.gray[500], fontSize: 9 }}
+                  yAxisTextStyle={{ color: colors.gray[500], fontSize: 11 }}
+                  xAxisLabelTextStyle={{ color: colors.gray[500], fontSize: 11 }}
                 />
               </View>
             )}
@@ -133,7 +133,7 @@ export default function InvestmentAnalyticsScreen() {
             <View style={[styles.card, { backgroundColor: colors.white, borderColor: colors.gray[200], borderRadius: radius.lg }]}>
               <Text style={[styles.cardTitle, { color: colors.gray[900] }]}>Asset Mix & Target Drift</Text>
               {pieData.length > 0 && (
-                <View style={{ alignItems: 'center', marginVertical: 10 }}>
+                <View style={{ alignItems: 'center', marginVertical: 12 }}>
                   <PieChart
                     data={pieData}
                     donut
@@ -152,7 +152,7 @@ export default function InvestmentAnalyticsScreen() {
                 </View>
               )}
 
-              <View style={{ gap: 8, marginTop: 6 }}>
+              <View style={{ gap: 8, marginTop: 8 }}>
                 {Object.entries(TARGET_DEFAULTS).map(([cls, targetPct]) => {
                   const actualPct =
                     cls === 'debt'
@@ -215,7 +215,7 @@ export default function InvestmentAnalyticsScreen() {
                 </View>
               ))}
 
-              <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
+              <View style={{ flexDirection: 'row', gap: 12, marginTop: 12 }}>
                 <Pressable
                   onPress={() => exportPortfolioCSV(summary)}
                   style={({ pressed }) => [
@@ -256,17 +256,17 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: Layout.spacing.md, paddingVertical: Layout.spacing.sm + 4 },
   iconBtn: { width: 40, height: 40, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   title: { fontSize: Typography.size.lg, fontFamily: Typography.family.bold },
-  scrollContent: { padding: Layout.spacing.md, gap: 14, paddingBottom: 40 },
-  card: { padding: 16, borderWidth: 1, gap: 10, ...Layout.shadows.sm },
+  scrollContent: { padding: Layout.spacing.md, gap: 16, paddingBottom: 40 },
+  card: { padding: 16, borderWidth: 1, gap: 12, ...Layout.shadows.sm },
   cardTitle: { fontSize: Typography.size.md, fontFamily: Typography.family.bold },
   driftRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  dot: { width: 9, height: 9, borderRadius: 5 },
+  dot: { width: 9, height: 9, borderRadius: 4 },
   driftName: { fontSize: 12, fontFamily: Typography.family.bold, width: 60 },
   driftMeta: { flex: 1, fontSize: 11, fontFamily: Typography.family.regular },
   driftDelta: { fontSize: 12, fontFamily: Typography.family.bold, fontVariant: ['tabular-nums'] },
   subHeading: { fontSize: 11, fontFamily: Typography.family.bold, marginTop: 4, textTransform: 'uppercase' },
   gainerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 4 },
-  gainerName: { flex: 1, marginRight: 10, fontSize: 13, fontFamily: Typography.family.medium },
-  exportBtn: { flex: 1, paddingVertical: 11, alignItems: 'center' },
+  gainerName: { flex: 1, marginRight: 12, fontSize: 13, fontFamily: Typography.family.medium },
+  exportBtn: { flex: 1, paddingVertical: 12, alignItems: 'center' },
   pressed: { opacity: 0.92, transform: [{ scale: 0.97 }] },
 });

@@ -5,6 +5,7 @@ import { ArrowLeft, Clock, ChevronDown, Check, Tag } from 'lucide-react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Typography, Layout } from '../../constants/Theme';
 import { useTheme } from '../../context/ThemeContext';
+import { evaluateMathExpression } from '../../utils/mathExpression';
 import { getDatabase, getScheduledExpenseById, insertScheduledExpense, updateScheduledExpense } from '../../services/database';
 import { scheduleNotificationsForExpense, cancelNotificationsForExpense } from '../../src/scheduled/ScheduledExpenseEngine';
 import DateTimePicker from '@react-native-community/datetimepicker';
@@ -147,7 +148,7 @@ export default function AddEditScheduledExpense() {
       Alert.alert('Error', 'Please enter a name for the schedule');
       return;
     }
-    const amtNum = parseFloat(amount);
+    const amtNum = evaluateMathExpression(amount);
     if (isNaN(amtNum) || amtNum <= 0) {
       Alert.alert('Error', 'Please enter a valid amount');
       return;
@@ -476,7 +477,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     ...Layout.shadows.sm
   },
   backBtn: { 
-    padding: 10, 
+    padding: 12, 
     backgroundColor: colors.white, 
     borderRadius: 12,
     ...Layout.shadows.sm
@@ -517,7 +518,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   pickerIconContainer: {
     width: 20,
     height: 20,
-    borderRadius: 10,
+    borderRadius: 12,
     backgroundColor: isDark ? `${colors.primary[500]}22` : colors.primary[50],
     justifyContent: 'center',
     alignItems: 'center',
@@ -619,7 +620,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingVertical: 14,
+    paddingVertical: 16,
     borderBottomWidth: 1,
     borderBottomColor: colors.gray[100]
   },
@@ -638,7 +639,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   },
   categoryHeaderPrefix: {
     fontSize: 18,
-    marginRight: 10
+    marginRight: 12
   },
   categoryHeaderText: {
     fontSize: 16,
@@ -653,7 +654,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingVertical: 10,
+    paddingVertical: 12,
     borderBottomWidth: 1,
     borderBottomColor: colors.gray[50]
   },

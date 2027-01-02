@@ -69,7 +69,7 @@ export const IncomeExpenseLineChart: React.FC<{ data: MonthlyComparison[], width
                 rulesType="solid"
                 rulesColor={colors.gray[200]}
                 yAxisTextStyle={{ color: colors.gray[500] }}
-                xAxisLabelTextStyle={{ color: colors.gray[500], fontSize: 10 }}
+                xAxisLabelTextStyle={{ color: colors.gray[500], fontSize: 11 }}
             />
         </View>
     );
@@ -115,7 +115,7 @@ export const TrendLineChart: React.FC<{ data: any[], type: 'daily' | 'monthly', 
                 yAxisThickness={0}
                 rulesType="solid"
                 rulesColor={colors.gray[200]}
-                yAxisTextStyle={{ color: colors.gray[600], fontSize: 10, fontFamily: Typography.family.medium }}
+                yAxisTextStyle={{ color: colors.gray[600], fontSize: 11, fontFamily: Typography.family.medium }}
                 xAxisLabelTextStyle={{ color: colors.gray[600], fontSize: 11, fontFamily: Typography.family.bold }}
                 isAnimated
                 curved
@@ -142,7 +142,7 @@ export const WeeklyBarChart: React.FC<{ data: { week: string, total: number }[],
         value: item.total,
         label: item.week,
         frontColor: colors.primary[600],
-        topLabelComponent: () => <Text style={{ color: colors.gray[800], fontSize: 10, fontWeight: '700', marginBottom: 2 }}>{formatCurrency(Math.round(item.total))}</Text>,
+        topLabelComponent: () => <Text style={{ color: colors.gray[800], fontSize: 11, fontWeight: '700', marginBottom: 2 }}>{formatCurrency(Math.round(item.total))}</Text>,
     }));
 
     return (
@@ -194,7 +194,7 @@ export const ExpenseHistogram: React.FC<{ data: ExpenseDistribution[], width?: n
                 yAxisThickness={0}
                 xAxisThickness={0}
                 isAnimated
-                xAxisLabelTextStyle={{ color: colors.gray[500], fontSize: 10, width: 60, textAlign: 'center' }}
+                xAxisLabelTextStyle={{ color: colors.gray[500], fontSize: 11, width: 60, textAlign: 'center' }}
             />
         </View>
     );
@@ -269,7 +269,7 @@ export const CategoryDrillDown: React.FC<CategoryDrilldownProps> = ({ categoryDa
                             noOfSections={3}
                             isAnimated
                             yAxisThickness={0}
-                            xAxisLabelTextStyle={{ fontSize: 10, color: colors.gray[500] }}
+                            xAxisLabelTextStyle={{ fontSize: 11, color: colors.gray[500] }}
                         />
                     ) : (
                         <Text style={[styles.noData, { color: colors.gray[500] }]}>No subcategory data</Text>
@@ -316,7 +316,7 @@ export const MonthlyStackedBarChart: React.FC<{ data: MonthlyCategoryTotal[], wi
                 isAnimated
                 yAxisThickness={0}
                 xAxisThickness={0}
-                xAxisLabelTextStyle={{ color: colors.gray[500], fontSize: 10 }}
+                xAxisLabelTextStyle={{ color: colors.gray[500], fontSize: 11 }}
             />
             <View style={styles.legendContainer}>
                 {categories.map((cat, index) => (
@@ -343,7 +343,7 @@ export const getValueColor = (index: number) => {
 
 const styles = StyleSheet.create({
     chartContainer: {
-        marginVertical: 10,
+        marginVertical: 12,
         alignItems: 'center',
         width: '100%',
     },
@@ -353,7 +353,7 @@ const styles = StyleSheet.create({
     },
     pieContainer: {
         alignItems: 'center',
-        marginVertical: 10,
+        marginVertical: 12,
     },
     noData: {
         textAlign: 'center',
@@ -363,7 +363,7 @@ const styles = StyleSheet.create({
     },
     topLabel: {
         color: Colors.gray[800],
-        fontSize: 10,
+        fontSize: 11,
         fontWeight: '700',
         marginBottom: 4,
     },
@@ -371,9 +371,9 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         flexWrap: 'wrap',
         justifyContent: 'center',
-        marginTop: 10,
-        marginBottom: 10,
-        paddingHorizontal: 10,
+        marginTop: 12,
+        marginBottom: 12,
+        paddingHorizontal: 12,
     },
     legendItem: {
         flexDirection: 'row',
@@ -390,7 +390,7 @@ const styles = StyleSheet.create({
         width: 8,
         height: 8,
         borderRadius: 4,
-        marginRight: 6,
+        marginRight: 8,
     },
     legendText: {
         color: Colors.gray[700],
@@ -404,7 +404,7 @@ const styles = StyleSheet.create({
     },
     subCatContainer: {
         marginTop: 20,
-        padding: 10,
+        padding: 12,
         backgroundColor: Colors.gray[50],
         borderRadius: Layout.radius.md,
         alignItems: 'center',
@@ -413,7 +413,7 @@ const styles = StyleSheet.create({
         fontSize: 14,
         fontWeight: '600',
         color: Colors.gray[800],
-        marginBottom: 10,
+        marginBottom: 12,
         alignSelf: 'flex-start',
     },
 });

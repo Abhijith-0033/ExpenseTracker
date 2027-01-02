@@ -197,7 +197,7 @@ export default function ScheduledExpenseDetail() {
           </View>
           {item.description && (
             <View style={[styles.infoRow, { borderBottomWidth: 0 }]}>
-              <View style={{ flex: 1, marginLeft: 30 }}>
+              <View style={{ flex: 1, marginLeft: 32 }}>
                 <Text style={[styles.infoLabel, { color: colors.gray[500] }]}>Description</Text>
                 <Text style={[styles.infoValue, { color: colors.gray[900] }]}>{item.description}</Text>
               </View>
@@ -277,13 +277,13 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     ...Layout.shadows.sm
   },
   backBtn: { 
-    padding: 10, 
+    padding: 12, 
     backgroundColor: colors.white, 
     borderRadius: 12,
     ...Layout.shadows.sm
   },
   editBtn: { 
-    padding: 10, 
+    padding: 12, 
     backgroundColor: colors.white, 
     borderRadius: 12,
     ...Layout.shadows.sm
@@ -334,7 +334,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     marginTop: 12
   },
   pausedBadgeText: {
-    fontSize: 10,
+    fontSize: 11,
     fontFamily: Typography.family.bold,
     color: colors.warning[700]
   },

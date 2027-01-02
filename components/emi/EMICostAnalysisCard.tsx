@@ -198,7 +198,7 @@ const createStyles = (colors: any, _isDark: boolean) => StyleSheet.create({
     color: colors.gray[900],
   },
   metricSub: {
-    fontSize: 10,
+    fontSize: 11,
     fontFamily: Typography.family.regular,
     color: colors.gray[500],
     marginTop: 2,
@@ -238,7 +238,7 @@ const createStyles = (colors: any, _isDark: boolean) => StyleSheet.create({
   affordabilityBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 8,
   },
   dot: {
     width: 8,

@@ -327,7 +327,7 @@ export default function TelegramSettingsScreen() {
 
               {connectError ? (
                 <View style={[styles.errorContainer, { backgroundColor: isDark ? `${colors.danger[500]}22` : Colors.danger[50] }]}>
-                  <AlertCircle size={16} color={isDark ? colors.danger[400] : Colors.danger[600]} style={{ marginRight: 6 }} />
+                  <AlertCircle size={16} color={isDark ? colors.danger[400] : Colors.danger[600]} style={{ marginRight: 8 }} />
                   <Text style={[styles.errorText, { color: isDark ? colors.danger[400] : Colors.danger[700] }]}>{connectError}</Text>
                 </View>
               ) : null}
@@ -414,14 +414,14 @@ export default function TelegramSettingsScreen() {
 
               {testResult === 'success' && (
                 <View style={[styles.testResultContainer, { backgroundColor: isDark ? `${colors.success[500]}22` : Colors.success[50] }]}>
-                  <CheckCircle size={16} color={isDark ? colors.success[400] : Colors.success[700]} style={{ marginRight: 6 }} />
+                  <CheckCircle size={16} color={isDark ? colors.success[400] : Colors.success[700]} style={{ marginRight: 8 }} />
                   <Text style={[styles.successResultText, { color: isDark ? colors.success[400] : Colors.success[700] }]}>Connection active. Categories synced successfully!</Text>
                 </View>
               )}
 
               {testResult === 'fail' && (
                 <View style={[styles.testResultContainer, { backgroundColor: isDark ? `${colors.danger[500]}22` : Colors.danger[50] }]}>
-                  <AlertCircle size={16} color={isDark ? colors.danger[400] : Colors.danger[700]} style={{ marginRight: 6 }} />
+                  <AlertCircle size={16} color={isDark ? colors.danger[400] : Colors.danger[700]} style={{ marginRight: 8 }} />
                   <Text style={[styles.failResultText, { color: isDark ? colors.danger[400] : Colors.danger[700] }]}>Connection failed. Check server status.</Text>
                 </View>
               )}
@@ -558,7 +558,7 @@ const styles = StyleSheet.create({
     fontSize: Typography.size.sm,
     fontFamily: Typography.family.medium,
     color: Colors.gray[700],
-    marginBottom: 6,
+    marginBottom: 8,
   },
   input: {
     backgroundColor: Colors.gray[50],
@@ -566,7 +566,7 @@ const styles = StyleSheet.create({
     borderColor: Colors.gray[200],
     borderRadius: Layout.radius.md,
     paddingHorizontal: 12,
-    paddingVertical: 10,
+    paddingVertical: 12,
     fontSize: Typography.size.md,
     fontFamily: Typography.family.regular,
     color: Colors.gray[900],
@@ -576,7 +576,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: Colors.danger[50],
-    padding: 10,
+    padding: 12,
     borderRadius: Layout.radius.md,
     marginBottom: 16,
   },
@@ -628,7 +628,7 @@ const styles = StyleSheet.create({
   },
   statusRow: {
     flexDirection: 'row',
-    marginBottom: 6,
+    marginBottom: 8,
   },
   statusLabel: {
     width: 80,
@@ -678,7 +678,7 @@ const styles = StyleSheet.create({
   testResultContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 10,
+    padding: 12,
     borderRadius: Layout.radius.md,
     marginTop: 12,
   },

@@ -230,8 +230,8 @@ export const FlippableBalanceCard: React.FC<FlippableBalanceCardProps> = ({
                   <Text
                     style={{
                       color: 'rgba(255,255,255,0.4)',
-                      fontSize: 10,
-                      marginTop: 6,
+                      fontSize: 11,
+                      marginTop: 8,
                       textAlign: 'center',
                     }}
                   >
@@ -359,7 +359,7 @@ export const FlippableBalanceCard: React.FC<FlippableBalanceCardProps> = ({
 const styles = StyleSheet.create({
   container: {
     marginHorizontal: 0,
-    marginVertical: 10,
+    marginVertical: 12,
     height: 200,
   },
   cardContainer: {
@@ -425,7 +425,7 @@ const styles = StyleSheet.create({
   main: {
     flex: 1,
     justifyContent: 'center',
-    marginTop: 10,
+    marginTop: 12,
   },
   balanceText: {
     color: 'white',
@@ -460,19 +460,19 @@ const styles = StyleSheet.create({
   iconBadge: {
     width: 44,
     height: 44,
-    borderRadius: 14,
+    borderRadius: 16,
     justifyContent: 'center',
     alignItems: 'center',
   },
   backGradient: {
     flex: 1,
-    padding: 18,
+    padding: 20,
   },
   backHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 6,
+    marginBottom: 8,
   },
   backTitle: {
     color: 'white',
@@ -483,12 +483,12 @@ const styles = StyleSheet.create({
     color: 'rgba(255,255,255,0.75)',
     fontSize: 11,
     fontFamily: 'DMSans_500Medium',
-    marginBottom: 6,
+    marginBottom: 8,
   },
   flipBackBtn: {
     width: 28,
     height: 28,
-    borderRadius: 14,
+    borderRadius: 16,
     backgroundColor: 'rgba(255,255,255,0.2)',
     justifyContent: 'center',
     alignItems: 'center',
@@ -519,7 +519,7 @@ const styles = StyleSheet.create({
   },
   accountType: {
     color: 'rgba(255,255,255,0.5)',
-    fontSize: 10,
+    fontSize: 11,
     fontFamily: 'DMSans_500Medium',
   },
   accountBalance: {
@@ -535,12 +535,12 @@ const styles = StyleSheet.create({
   compactAccountChip: {
     flex: 1,
     backgroundColor: 'rgba(255,255,255,0.1)',
-    padding: 10,
+    padding: 12,
     borderRadius: 12,
   },
   compactAccountName: {
     color: 'rgba(255,255,255,0.7)',
-    fontSize: 10,
+    fontSize: 11,
     fontFamily: 'DMSans_500Medium',
   },
   compactAccountBalance: {

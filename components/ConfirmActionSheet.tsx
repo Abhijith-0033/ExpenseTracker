@@ -215,7 +215,7 @@ const styles = StyleSheet.create({
     gap: 4,
     backgroundColor: Colors.danger[50],
     paddingHorizontal: 12,
-    paddingVertical: 6,
+    paddingVertical: 8,
     borderRadius: 8,
     marginBottom: 24,
   },

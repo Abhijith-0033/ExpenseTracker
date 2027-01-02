@@ -105,7 +105,7 @@ export function PublishModal({ bookId, book, onClose, onPublished }: PublishModa
                     <Text style={[styles.previewSection, { color: colors.gray[400] }]}>{item.section_name || 'General'}</Text>
                   </View>
                   <Text style={[styles.previewAmount, { color: colors.danger[600] }]}>₹{item.amount.toLocaleString()}</Text>
-                  {!item.account_id && <Text style={{ color: colors.danger[500], fontSize: 10, marginLeft: 4 }}>No Account</Text>}
+                  {!item.account_id && <Text style={{ color: colors.danger[500], fontSize: 11, marginLeft: 4 }}>No Account</Text>}
                 </View>
               ))}
               {preview.itemCount > 10 && (
@@ -145,13 +145,13 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 20 },
   title: { fontSize: Typography.size.lg, fontFamily: Typography.family.bold, flex: 1, marginRight: 12 },
   subtitle: { fontSize: Typography.size.sm, paddingHorizontal: 20, marginBottom: 16, fontFamily: Typography.family.regular },
-  summaryCard: { marginHorizontal: 20, marginBottom: 16, borderRadius: Layout.radius.lg, padding: 16, gap: 6 },
+  summaryCard: { marginHorizontal: 20, marginBottom: 16, borderRadius: Layout.radius.lg, padding: 16, gap: 8 },
   summaryRow: { fontSize: Typography.size.sm, fontFamily: Typography.family.medium },
   summaryValue: { fontFamily: Typography.family.bold },
   warningCard: { marginHorizontal: 20, borderRadius: Layout.radius.lg, padding: 12, marginBottom: 16 },
   warningText: { fontSize: Typography.size.sm, fontFamily: Typography.family.medium, lineHeight: 20 },
   sectionLabel: { fontSize: Typography.size.xs, fontFamily: Typography.family.bold, textTransform: 'uppercase', letterSpacing: 0.8, marginHorizontal: 20, marginBottom: 8, marginTop: 16 },
-  impactRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 20, paddingVertical: 10, borderBottomWidth: 1 },
+  impactRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 20, paddingVertical: 12, borderBottomWidth: 1 },
   impactAccount: { fontSize: Typography.size.sm, fontFamily: Typography.family.medium },
   impactDeduction: { fontSize: Typography.size.sm, fontFamily: Typography.family.bold },
   previewRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, paddingVertical: 8, borderBottomWidth: 1 },
@@ -159,8 +159,8 @@ const styles = StyleSheet.create({
   previewSection: { fontSize: Typography.size.xs, marginTop: 2 },
   previewAmount: { fontSize: Typography.size.sm, fontFamily: Typography.family.bold },
   buttons: { flexDirection: 'row', paddingHorizontal: 20, gap: 12, marginTop: 16 },
-  cancelBtn: { flex: 1, padding: 14, borderRadius: Layout.radius.lg, borderWidth: 1.5, alignItems: 'center' },
+  cancelBtn: { flex: 1, padding: 16, borderRadius: Layout.radius.lg, borderWidth: 1.5, alignItems: 'center' },
   cancelBtnText: { fontSize: Typography.size.md, fontFamily: Typography.family.bold },
-  confirmBtn: { flex: 2, padding: 14, borderRadius: Layout.radius.lg, alignItems: 'center' },
+  confirmBtn: { flex: 2, padding: 16, borderRadius: Layout.radius.lg, alignItems: 'center' },
   confirmBtnText: { fontSize: Typography.size.md, fontFamily: Typography.family.bold, color: '#FFFFFF' },
 });

@@ -96,7 +96,7 @@ export const Button: React.FC<ButtonProps> = ({
 
 const styles = StyleSheet.create({
     button: {
-        paddingVertical: 14,
+        paddingVertical: 16,
         paddingHorizontal: 24,
         borderRadius: Layout.radius.md,
         alignItems: 'center',

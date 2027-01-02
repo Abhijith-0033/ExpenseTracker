@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, Modal, ScrollView, TextInput, Pressable } from 'react-native';
 import { Colors, Layout, Typography } from '../constants/Theme';
 import { useTheme } from '../context/ThemeContext';
+import { evaluateMathExpression } from '../utils/mathExpression';
 import { Keypad } from './ui/Keypad';
 import { X, ChevronDown } from 'lucide-react-native';
 import { getDatabase, initDatabase } from '../services/database';
@@ -78,7 +79,7 @@ export function AddEntrySheet({ visible, bookId, bookColor, existingSections, ed
   ])).slice(0, 8);
 
   const handleSave = async () => {
-    const amount = parseFloat(amountDisplay);
+    const amount = evaluateMathExpression(amountDisplay);
     if (!amount || amount <= 0) {
       setErrorMsg('Please enter a valid amount');
       return;
@@ -109,8 +110,19 @@ export function AddEntrySheet({ visible, bookId, bookColor, existingSections, ed
   };
 
   const handleKeyPress = (val: string) => {
+    const operators = ['+', '-', '*', '/'];
     setAmountDisplay(prev => {
-      if (val === '.') return prev.includes('.') ? prev : prev + '.';
+      if (operators.includes(val)) {
+        if (!prev || prev === '0') return prev;
+        const lastChar = prev.slice(-1);
+        return operators.includes(lastChar) ? prev.slice(0, -1) + val : prev + val;
+      }
+      if (val === '.') {
+        const segments = prev.split(/[+\-*/]/);
+        const lastSeg = segments[segments.length - 1] || '';
+        if (lastSeg.includes('.')) return prev;
+        return lastSeg === '' ? prev + '0.' : prev + '.';
+      }
       return prev === '0' ? val : prev + val;
     });
   };
@@ -232,16 +244,16 @@ const styles = StyleSheet.create({
   sheetTitle: { fontSize: Typography.size.xl, fontFamily: Typography.family.bold, color: Colors.gray[900] },
   errorBanner: { marginHorizontal: 20, marginBottom: 12, padding: 12, backgroundColor: Colors.danger[50], borderRadius: Layout.radius.lg, borderWidth: 1, borderColor: Colors.danger[200] },
   errorBannerText: { color: Colors.danger[700], fontSize: Typography.size.sm, fontFamily: Typography.family.bold },
-  label: { fontSize: Typography.size.sm, fontFamily: Typography.family.bold, color: Colors.gray[700], marginBottom: 6, paddingHorizontal: 20 },
+  label: { fontSize: Typography.size.sm, fontFamily: Typography.family.bold, color: Colors.gray[700], marginBottom: 8, paddingHorizontal: 20 },
   input: {
     marginHorizontal: 20, backgroundColor: Colors.gray[50],
-    padding: 14, borderRadius: Layout.radius.lg, marginBottom: 12,
+    padding: 16, borderRadius: Layout.radius.lg, marginBottom: 12,
     fontSize: Typography.size.md, fontFamily: Typography.family.medium,
     borderWidth: 1, borderColor: Colors.gray[200],
     color: Colors.gray[900],
   },
   suggestionChip: {
-    paddingHorizontal: 14, paddingVertical: 7,
+    paddingHorizontal: 16, paddingVertical: 8,
     borderRadius: Layout.radius.full,
     backgroundColor: Colors.gray[100], marginRight: 8,
   },
@@ -250,14 +262,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
     marginHorizontal: 20, marginBottom: 12,
     backgroundColor: Colors.gray[50], borderRadius: Layout.radius.lg,
-    padding: 14, borderWidth: 1, borderColor: Colors.gray[200],
+    padding: 16, borderWidth: 1, borderColor: Colors.gray[200],
   },
   amountCurrency: { fontSize: Typography.size.xl, fontFamily: Typography.family.bold, color: Colors.gray[400], marginRight: 4 },
   amountValue: { fontSize: Typography.size.xxl, fontFamily: Typography.family.bold, color: Colors.gray[900] },
   pickerBtn: {
     flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
     marginHorizontal: 20, marginBottom: 12, backgroundColor: Colors.gray[50],
-    padding: 14, borderRadius: Layout.radius.lg, borderWidth: 1, borderColor: Colors.gray[200],
+    padding: 16, borderRadius: Layout.radius.lg, borderWidth: 1, borderColor: Colors.gray[200],
   },
   pickerText: { fontSize: Typography.size.md, fontFamily: Typography.family.medium, color: Colors.gray[800] },
   pickerOption: {

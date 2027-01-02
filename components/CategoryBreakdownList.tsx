@@ -103,7 +103,7 @@ export const CategoryBreakdownList: React.FC<Props> = ({
 
 const styles = StyleSheet.create({
     container: {
-        marginTop: 10,
+        marginTop: 12,
     },
     card: {
         backgroundColor: Colors.white,
@@ -174,7 +174,7 @@ const styles = StyleSheet.create({
         textAlign: 'center',
         color: Colors.gray[400],
         fontStyle: 'italic',
-        padding: 10,
+        padding: 12,
     },
     totalRow: {
         flexDirection: 'row',

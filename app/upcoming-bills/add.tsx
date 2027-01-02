@@ -9,6 +9,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { Colors, Typography, Layout } from '../../constants/Theme';
 import { useTheme } from '../../context/ThemeContext';
+import { evaluateMathExpression } from '../../utils/mathExpression';
 import { getDatabase } from '../../services/database';
 import { addUpcomingBill, updateUpcomingBill, UpcomingBill } from '../../services/upcomingBills';
 import { format, parseISO } from 'date-fns';
@@ -16,7 +17,7 @@ import { formatCurrency } from '../../utils/currency';
 import { CategoryPicker } from '../../components/CategoryPicker';
 
 const EMOJI_ICONS = ['📄', '🔌', '🏠', '🍔', '🚗', '✈️', '💻', '🛍️', '📦', '📶', '💸', '💡', '🏥', '🎓', '🛡️', '🍿'];
-const THEME_COLORS = ['#2563EB', '#E11D48', '#059669', '#D97706', '#7C3AED', '#0BA5EC', '#14B8A6', '#8B5CF6', '#F43F5E', '#10B981'];
+const THEME_COLORS = ['#2563EB', '#E11D48', '#059669', '#D97706', '#7C3AED', '#0369A1', '#14B8A6', '#8B5CF6', '#F43F5E', '#10B981'];
 
 export default function AddEditUpcomingBill() {
   const router = useRouter();
@@ -95,7 +96,7 @@ export default function AddEditUpcomingBill() {
       Alert.alert('Error', 'Please enter a name for the bill');
       return;
     }
-    const amtNum = parseFloat(amount);
+    const amtNum = evaluateMathExpression(amount);
     if (isNaN(amtNum) || amtNum <= 0) {
       Alert.alert('Error', 'Please enter a valid amount');
       return;
@@ -436,7 +437,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Colors.gray[200],
     borderRadius: Layout.radius.md,
-    paddingVertical: 10,
+    paddingVertical: 12,
     alignItems: 'center',
   },
   activeRecurrenceOption: {
@@ -444,7 +445,7 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.primary[50],
   },
   recurrenceText: {
-    fontSize: 9,
+    fontSize: 11,
     fontFamily: Typography.family.bold,
     color: Colors.gray[500],
   },
@@ -454,7 +455,7 @@ const styles = StyleSheet.create({
   emojiGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 10,
+    gap: 12,
     justifyContent: 'space-between',
   },
   emojiItem: {
@@ -474,7 +475,7 @@ const styles = StyleSheet.create({
   colorGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 10,
+    gap: 12,
     justifyContent: 'space-between',
   },
   colorItem: {
@@ -526,7 +527,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingVertical: 14,
+    paddingVertical: 16,
     borderBottomWidth: 1,
     borderBottomColor: Colors.gray[100],
   },

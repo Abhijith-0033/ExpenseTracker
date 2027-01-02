@@ -278,7 +278,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   rowCenter: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 8,
   },
   loanName: {
     fontSize: Typography.size.lg,
@@ -339,7 +339,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   },
   quickPill: {
     paddingHorizontal: Layout.spacing.sm,
-    paddingVertical: 6,
+    paddingVertical: 8,
     borderRadius: Layout.radius.full,
     borderWidth: 1,
     borderColor: colors.gray[200],
@@ -385,7 +385,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     color: colors.primary[700],
   },
   strategyDesc: {
-    fontSize: 10,
+    fontSize: 11,
     fontFamily: Typography.family.regular,
     color: colors.gray[500],
     textAlign: 'center',
@@ -452,7 +452,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     marginTop: 2,
   },
   resultMetricSub: {
-    fontSize: 10,
+    fontSize: 11,
     fontFamily: Typography.family.regular,
     color: colors.gray[500],
     marginTop: 2,

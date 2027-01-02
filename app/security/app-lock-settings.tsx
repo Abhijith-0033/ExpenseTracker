@@ -492,7 +492,7 @@ const styles = StyleSheet.create({
   setupBtnText: { color: Colors.white, fontSize: Typography.size.md, fontFamily: Typography.family.bold },
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'center', alignItems: 'center', padding: 24 },
   modalCard: { width: '100%', maxWidth: 340, backgroundColor: Colors.white, borderRadius: Layout.radius.xl, padding: 24, ...Layout.shadows.lg },
-  modalTitle: { fontSize: Typography.size.lg, fontFamily: Typography.family.bold, color: Colors.gray[900], textAlign: 'center', marginBottom: 6 },
+  modalTitle: { fontSize: Typography.size.lg, fontFamily: Typography.family.bold, color: Colors.gray[900], textAlign: 'center', marginBottom: 8 },
   modalSubtitle: { fontSize: Typography.size.sm, fontFamily: Typography.family.regular, color: Colors.gray[500], textAlign: 'center', marginBottom: 16 },
   modalInput: { backgroundColor: Colors.gray[50], borderWidth: 1, borderColor: Colors.gray[200], borderRadius: Layout.radius.md, paddingVertical: 12, paddingHorizontal: 16, fontSize: Typography.size.xl, fontFamily: Typography.family.bold, color: Colors.gray[900], textAlign: 'center', letterSpacing: 12, marginBottom: 12 },
   modalError: { fontSize: Typography.size.xs, fontFamily: Typography.family.medium, color: Colors.danger[600], textAlign: 'center', marginBottom: 12 },

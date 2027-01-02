@@ -102,7 +102,7 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         marginBottom: Layout.spacing.md,
-        paddingLeft: 10,
+        paddingLeft: 12,
     },
     actionBtn: {
         width: 70,

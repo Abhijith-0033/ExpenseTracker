@@ -248,7 +248,7 @@ const styles = StyleSheet.create({
         right: 30,
         width: 60,
         height: 60,
-        borderRadius: 30,
+        borderRadius: 32,
         backgroundColor: Colors.primary[600],
         justifyContent: 'center',
         alignItems: 'center',

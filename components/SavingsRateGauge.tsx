@@ -227,7 +227,7 @@ const styles = StyleSheet.create({
   titleRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 8,
   },
   sectionTitleCaps: {
     fontSize: Typography.size.xs,
@@ -270,14 +270,14 @@ const styles = StyleSheet.create({
     lineHeight: 24,
   },
   centerSubLabel: {
-    fontSize: 9,
+    fontSize: 11,
     fontFamily: Typography.family.medium,
     letterSpacing: 0.5,
     marginTop: -2,
   },
   metricsCol: {
     flex: 1,
-    gap: 6,
+    gap: 8,
   },
   metricItem: {
     gap: 2,
@@ -304,7 +304,7 @@ const styles = StyleSheet.create({
     gap: 1,
   },
   flowSubLabel: {
-    fontSize: 10,
+    fontSize: 11,
     fontFamily: Typography.family.regular,
   },
   flowSubVal: {

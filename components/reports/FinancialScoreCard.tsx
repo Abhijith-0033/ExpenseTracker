@@ -66,11 +66,11 @@ const styles = StyleSheet.create({
     fontFamily: Typography.family.bold,
   },
   outOf: {
-    fontSize: 10,
+    fontSize: 11,
     fontFamily: Typography.family.regular,
   },
   levelLabel: {
-    fontSize: 10,
+    fontSize: 11,
     fontFamily: Typography.family.bold,
     marginTop: 2,
   },

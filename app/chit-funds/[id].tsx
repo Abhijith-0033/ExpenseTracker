@@ -359,8 +359,8 @@ export default function ChitFundDetailScreen() {
               hideDataPoints={false}
               dataPointsRadius={4}
               dataPointsColor={roiColor}
-              yAxisTextStyle={{ color: colors.gray[500], fontSize: 10 }}
-              xAxisLabelTextStyle={{ color: colors.gray[500], fontSize: 10 }}
+              yAxisTextStyle={{ color: colors.gray[500], fontSize: 11 }}
+              xAxisLabelTextStyle={{ color: colors.gray[500], fontSize: 11 }}
             />
           </View>
         )}
@@ -377,8 +377,8 @@ export default function ChitFundDetailScreen() {
               barWidth={20}
               frontColor={colors.primary[500]}
               backgroundColor={colors.white}
-              yAxisTextStyle={{ color: colors.gray[500], fontSize: 10 }}
-              xAxisLabelTextStyle={{ color: colors.gray[500], fontSize: 10 }}
+              yAxisTextStyle={{ color: colors.gray[500], fontSize: 11 }}
+              xAxisLabelTextStyle={{ color: colors.gray[500], fontSize: 11 }}
             />
           </View>
         )}

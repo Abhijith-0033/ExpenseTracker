@@ -28,6 +28,7 @@ import DateTimePicker from '@react-native-community/datetimepicker';
 import { format } from 'date-fns';
 import { Layout, Typography } from '../../constants/Theme';
 import { useTheme } from '../../context/ThemeContext';
+import { evaluateMathExpression } from '../../utils/mathExpression';
 import {
   getGroupMembers,
   addExpense,
@@ -165,7 +166,7 @@ export default function AddGroupExpenseScreen() {
     }
   };
 
-  const parsedAmount = parseFloat(amount) || 0;
+  const parsedAmount = evaluateMathExpression(amount);
   const totalPaise = toPaise(parsedAmount);
 
   // Multi-Payer handlers
@@ -174,7 +175,7 @@ export default function AddGroupExpenseScreen() {
   };
 
   const totalMultiPaid = useMemo(() => {
-    return Object.values(multiPayers).reduce((sum, v) => sum + (parseFloat(v) || 0), 0);
+    return Object.values(multiPayers).reduce((sum, v) => sum + evaluateMathExpression(v), 0);
   }, [multiPayers]);
 
   // Splits handlers
@@ -718,7 +719,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   iconCircle: {
     width: 44,
     height: 44,
-    borderRadius: 22,
+    borderRadius: 24,
     backgroundColor: isDark ? `${colors.primary[500]}22` : colors.primary[50],
     justifyContent: 'center',
     alignItems: 'center',
@@ -740,7 +741,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     fontSize: 32,
     fontWeight: '700',
     color: colors.gray[400],
-    marginRight: 6,
+    marginRight: 8,
   },
   amountInput: {
     fontSize: 44,
@@ -771,7 +772,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   },
   catEmoji: {
     fontSize: 14,
-    marginRight: 6,
+    marginRight: 8,
   },
   catLabel: {
     fontSize: Typography.size.xs,
@@ -814,7 +815,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     padding: 2,
   },
   modePill: {
-    paddingHorizontal: 10,
+    paddingHorizontal: 12,
     paddingVertical: 4,
     borderRadius: Layout.radius.sm,
   },
@@ -837,7 +838,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     gap: Layout.spacing.xs,
   },
   payerChip: {
-    paddingHorizontal: 14,
+    paddingHorizontal: 16,
     paddingVertical: 8,
     borderRadius: Layout.radius.full,
     backgroundColor: colors.gray[100],
@@ -879,7 +880,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     borderRadius: Layout.radius.md,
     borderWidth: 1,
     borderColor: colors.gray[200],
-    paddingHorizontal: 10,
+    paddingHorizontal: 12,
     paddingVertical: 4,
     width: 120,
   },
@@ -903,7 +904,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   },
   dateValue: {
     paddingHorizontal: 12,
-    paddingVertical: 6,
+    paddingVertical: 8,
     borderRadius: Layout.radius.md,
     backgroundColor: colors.gray[50],
   },
@@ -961,12 +962,12 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   checkbox: {
     width: 22,
     height: 22,
-    borderRadius: 6,
+    borderRadius: 8,
     borderWidth: 1.5,
     borderColor: colors.gray[300],
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 10,
+    marginRight: 12,
   },
   checkboxChecked: {
     backgroundColor: colors.primary[600],
@@ -1015,9 +1016,9 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     gap: 8,
   },
   stepperBtn: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
+    width: 44,
+    height: 44,
+    borderRadius: 24,
     backgroundColor: colors.gray[100],
     alignItems: 'center',
     justifyContent: 'center',
@@ -1059,7 +1060,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     fontSize: Typography.size.xs,
     fontWeight: '700',
     color: colors.gray[700],
-    marginBottom: 6,
+    marginBottom: 8,
   },
   notesInput: {
     backgroundColor: colors.gray[50],

@@ -172,7 +172,7 @@ export default function SalarySetupScreen() {
             })}
           </View>
 
-          <Text style={[styles.label, { color: colors.gray[600], marginTop: 6 }]}>Default Salary Account</Text>
+          <Text style={[styles.label, { color: colors.gray[600], marginTop: 8 }]}>Default Salary Account</Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
             {accounts.map((a) => {
               const active = a.id === primaryAccountId;
@@ -245,18 +245,18 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: Layout.spacing.md, paddingVertical: Layout.spacing.sm + 4 },
   backBtn: { width: 40, height: 40, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   title: { fontSize: Typography.size.lg, fontFamily: Typography.family.bold },
-  scrollContent: { padding: Layout.spacing.md, gap: 14, paddingBottom: 40 },
-  card: { padding: 16, borderWidth: 1, gap: 10, ...Layout.shadows.sm },
+  scrollContent: { padding: Layout.spacing.md, gap: 16, paddingBottom: 40 },
+  card: { padding: 16, borderWidth: 1, gap: 12, ...Layout.shadows.sm },
   sectionTitle: { fontSize: 15, fontFamily: Typography.family.bold },
   label: { fontSize: 12, fontFamily: Typography.family.bold },
   sub: { fontSize: 12, fontFamily: Typography.family.regular },
-  input: { padding: 12, borderRadius: 10, borderWidth: 1, fontSize: 14, fontFamily: Typography.family.medium },
+  input: { padding: 12, borderRadius: 12, borderWidth: 1, fontSize: 14, fontFamily: Typography.family.medium },
   chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { paddingHorizontal: 12, paddingVertical: 7 },
-  tplCard: { flexDirection: 'row', alignItems: 'center', padding: 12, borderWidth: 1.5, gap: 10 },
+  chip: { paddingHorizontal: 12, paddingVertical: 8 },
+  tplCard: { flexDirection: 'row', alignItems: 'center', padding: 12, borderWidth: 1.5, gap: 12 },
   tplName: { fontSize: 13, fontFamily: Typography.family.bold },
   tplDesc: { fontSize: 11, fontFamily: Typography.family.regular, marginTop: 2 },
-  saveBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 15 },
+  saveBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 16 },
   saveBtnText: { color: '#FFFFFF', fontSize: 15, fontFamily: Typography.family.bold },
   pressed: { opacity: 0.92, transform: [{ scale: 0.97 }] },
 });

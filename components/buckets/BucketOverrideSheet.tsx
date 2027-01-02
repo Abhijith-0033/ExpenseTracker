@@ -105,7 +105,7 @@ const styles = StyleSheet.create({
   },
   sheet: {
     paddingHorizontal: Layout.spacing.lg,
-    paddingTop: 10,
+    paddingTop: 12,
     paddingBottom: 24,
   },
   handle: {
@@ -113,7 +113,7 @@ const styles = StyleSheet.create({
     height: 4,
     borderRadius: 2,
     alignSelf: 'center',
-    marginBottom: 14,
+    marginBottom: 16,
   },
   header: {
     flexDirection: 'row',
@@ -133,7 +133,7 @@ const styles = StyleSheet.create({
   closeBtn: {
     width: 34,
     height: 34,
-    borderRadius: 17,
+    borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
   },

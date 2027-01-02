@@ -535,8 +535,8 @@ const styles = StyleSheet.create({
   hero: {
     padding: 28,
     alignItems: 'center',
-    borderBottomLeftRadius: 30,
-    borderBottomRightRadius: 30,
+    borderBottomLeftRadius: 32,
+    borderBottomRightRadius: 32,
   },
   heroLabel: {
     fontSize: Typography.size.sm,
@@ -547,9 +547,9 @@ const styles = StyleSheet.create({
   settledBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 8,
     paddingHorizontal: 12,
-    paddingVertical: 5,
+    paddingVertical: 4,
     marginBottom: 8,
   },
   settledBadgeText: { fontSize: 12, fontWeight: '800', letterSpacing: 0.6 },
@@ -562,7 +562,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    paddingVertical: 15,
+    paddingVertical: 16,
     paddingHorizontal: 20,
     ...Layout.shadows.sm,
   },
@@ -570,7 +570,7 @@ const styles = StyleSheet.create({
   actions: { flexDirection: 'row', gap: 12 },
   actionBtn: {
     flex: 1,
-    padding: 15,
+    padding: 16,
     borderRadius: 16,
     flexDirection: 'row',
     justifyContent: 'center',
@@ -585,7 +585,7 @@ const styles = StyleSheet.create({
   historyIcon: {
     width: 34,
     height: 34,
-    borderRadius: 17,
+    borderRadius: 16,
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 16,

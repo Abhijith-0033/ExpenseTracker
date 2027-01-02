@@ -10,10 +10,16 @@ import {
 } from './tableRegistry';
 import { computeLedgerAdjustments, recomputeDerivedAggregates, TxBalanceLike } from './balanceReconciler';
 import { deterministicSeedUuid } from './uuid';
+import {
+  computeTopologicalPushOrder,
+  getBlockingFailedParent,
+  isForeignKeyViolationError,
+  isUniqueViolationError,
+  withSyncRetry,
+} from './syncHardening';
 
 const BATCH_SIZE = 200;
 const PULL_PAGE_SIZE = 500;
-const CURSOR_OVERLAP_MS = 2000;
 const LAST_SYNCED_KEY = '@gastos_sync_last_at_ms_v1';
 const INITIAL_SYNC_USER_KEY = '@gastos_sync_initialized_user_v1';
 
@@ -472,114 +478,149 @@ async function pushPendingChanges(db: SQLiteDatabase, userId: string): Promise<{
 
   let pushed = 0;
   const errors: string[] = [];
+  const failedTables = new Set<string>();
+  const isolatedOrphans: string[] = [];
 
-  for (const layerTables of TABLES_BY_LAYER) {
-    for (const spec of layerTables) {
-      if (spec.isVirtualSettings) continue;
+  // Push in strict topological order across ALL foreignKeys (including pass2 FKs)
+  const orderedSpecs = computeTopologicalPushOrder(SQLITE_SYNC_TABLES);
 
-      const outboxItems = await db.getAllAsync<{ row_sync_id: string; op: 'upsert' | 'delete' }>(
-        `SELECT row_sync_id, op FROM sync_outbox WHERE table_name = ? ORDER BY queued_at_ms ASC`,
+  for (const spec of orderedSpecs) {
+    if (spec.isVirtualSettings) continue;
+
+    // Transitive parent-failure gating: if any parent failed or was skipped, defer this child too.
+    const blockingParent = getBlockingFailedParent(spec, failedTables);
+    if (blockingParent) {
+      const pendingCount = await db.getFirstAsync<{ count: number }>(
+        `SELECT COUNT(*) as count FROM sync_outbox WHERE table_name = ?`,
         [spec.name]
       );
-      if (outboxItems.length === 0) continue;
+      if ((pendingCount?.count ?? 0) > 0) {
+        failedTables.add(spec.name);
+        errors.push(`push ${spec.name}: deferred because parent "${blockingParent}" failed`);
+      }
+      continue;
+    }
 
-      const upserts = outboxItems.filter((i) => i.op === 'upsert');
-      const deletes = outboxItems.filter((i) => i.op === 'delete');
+    const outboxItems = await db.getAllAsync<{ row_sync_id: string; op: 'upsert' | 'delete' }>(
+      `SELECT row_sync_id, op FROM sync_outbox WHERE table_name = ? ORDER BY queued_at_ms ASC`,
+      [spec.name]
+    );
+    if (outboxItems.length === 0) continue;
 
-      // 1. Upserts in batches
-      for (let i = 0; i < upserts.length; i += BATCH_SIZE) {
-        const batch = upserts.slice(i, i + BATCH_SIZE);
-        const payload: Record<string, any>[] = [];
-        const missingSyncIds: string[] = [];
+    const upserts = outboxItems.filter((i) => i.op === 'upsert');
+    const deletes = outboxItems.filter((i) => i.op === 'delete');
+    let tableHadBlockingFailure = false;
 
-        for (const item of batch) {
-          const localRow = await db.getFirstAsync<any>(
-            `SELECT * FROM "${spec.name}" WHERE sync_id = ? LIMIT 1`,
-            [item.row_sync_id]
-          );
-          if (!localRow) {
-            missingSyncIds.push(item.row_sync_id);
-            continue;
-          }
-          payload.push(await serializeLocalRowForRemote(db, spec, localRow, userId));
+    // 1. Upserts in batches
+    for (let i = 0; i < upserts.length; i += BATCH_SIZE) {
+      const batch = upserts.slice(i, i + BATCH_SIZE);
+      const payload: Record<string, any>[] = [];
+      const missingSyncIds: string[] = [];
+
+      for (const item of batch) {
+        const localRow = await db.getFirstAsync<any>(
+          `SELECT * FROM "${spec.name}" WHERE sync_id = ? LIMIT 1`,
+          [item.row_sync_id]
+        );
+        if (!localRow) {
+          missingSyncIds.push(item.row_sync_id);
+          continue;
         }
+        payload.push(await serializeLocalRowForRemote(db, spec, localRow, userId));
+      }
 
-        const acked: string[] = [...missingSyncIds];
-        if (payload.length > 0) {
-          const { error } = await supabase
-            .from(spec.name)
-            .upsert(payload, { onConflict: 'sync_id' });
-          if (!error) {
-            pushed += payload.length;
-            acked.push(...payload.map((p) => p.sync_id));
-          } else if (
-            error.code === '23505' ||
-            /duplicate key value violates unique constraint/i.test(error.message)
-          ) {
-            // Fall back to row-by-row push and auto-reconcile natural unique key collisions
-            for (const rowPayload of payload) {
-              const { error: rowErr } = await supabase
-                .from(spec.name)
-                .upsert(rowPayload, { onConflict: 'sync_id' });
-              if (!rowErr) {
+      const acked: string[] = [...missingSyncIds];
+      if (payload.length > 0) {
+        const { error } = await withSyncRetry(() =>
+          supabase.from(spec.name).upsert(payload, { onConflict: 'sync_id' })
+        );
+        if (!error) {
+          pushed += payload.length;
+          acked.push(...payload.map((p) => p.sync_id));
+        } else if (isUniqueViolationError(error) || isForeignKeyViolationError(error)) {
+          // Fall back to row-by-row push so valid rows succeed while unique conflicts reconcile
+          // and orphan rows (23503) are isolated instead of blocking the entire batch.
+          for (const rowPayload of payload) {
+            const { error: rowErr } = await withSyncRetry(() =>
+              supabase.from(spec.name).upsert(rowPayload, { onConflict: 'sync_id' })
+            );
+            if (!rowErr) {
+              pushed += 1;
+              acked.push(rowPayload.sync_id);
+              continue;
+            }
+            if (isUniqueViolationError(rowErr)) {
+              const resolved = await reconcileUniqueConflictOnPush(
+                db,
+                supabase,
+                spec,
+                rowPayload,
+                rowPayload.sync_id,
+                userId
+              );
+              if (resolved) {
                 pushed += 1;
-                acked.push(rowPayload.sync_id);
                 continue;
               }
-              if (
-                rowErr.code === '23505' ||
-                /duplicate key value violates unique constraint/i.test(rowErr.message)
-              ) {
-                const resolved = await reconcileUniqueConflictOnPush(
-                  db,
-                  supabase,
-                  spec,
-                  rowPayload,
-                  rowPayload.sync_id,
-                  userId
-                );
-                if (resolved) {
-                  pushed += 1;
-                  continue;
-                }
-              }
-              errors.push(`push ${spec.name}: ${rowErr.message}`);
             }
-          } else {
-            errors.push(`push ${spec.name}: ${error.message}`);
+            if (isForeignKeyViolationError(rowErr)) {
+              const reason = `23503 orphan: ${rowErr.message}`;
+              isolatedOrphans.push(`${spec.name}(${rowPayload.sync_id}): ${reason}`);
+              await db.runAsync(
+                `UPDATE sync_outbox SET attempts = attempts + 1, last_error = ? WHERE table_name = ? AND row_sync_id = ?`,
+                [reason, spec.name, rowPayload.sync_id]
+              );
+              errors.push(`orphan ${spec.name} (${rowPayload.sync_id}): ${rowErr.message}`);
+              continue;
+            }
+            tableHadBlockingFailure = true;
+            errors.push(`push ${spec.name}: ${rowErr.message}`);
           }
-        }
-
-        if (acked.length > 0) {
-          const ph = acked.map(() => '?').join(',');
-          await db.runAsync(
-            `DELETE FROM sync_outbox WHERE table_name = ? AND row_sync_id IN (${ph})`,
-            [spec.name, ...acked]
-          );
+        } else {
+          tableHadBlockingFailure = true;
+          errors.push(`push ${spec.name}: ${error.message}`);
         }
       }
 
-      // 2. Soft-delete tombstones in batches
-      const now = Date.now();
-      for (let i = 0; i < deletes.length; i += BATCH_SIZE) {
-        const batchIds = deletes.slice(i, i + BATCH_SIZE).map((d) => d.row_sync_id);
-        const { error } = await supabase
-          .from(spec.name)
-          .update({ deleted_at_ms: now, updated_at_ms: now })
-          .eq('user_id', userId)
-          .in('sync_id', batchIds);
-        if (error) {
-          errors.push(`delete ${spec.name}: ${error.message}`);
-          continue;
-        }
-        pushed += batchIds.length;
-        const ph = batchIds.map(() => '?').join(',');
+      if (acked.length > 0) {
+        const ph = acked.map(() => '?').join(',');
         await db.runAsync(
           `DELETE FROM sync_outbox WHERE table_name = ? AND row_sync_id IN (${ph})`,
-          [spec.name, ...batchIds]
+          [spec.name, ...acked]
         );
       }
     }
+
+    if (tableHadBlockingFailure) {
+      failedTables.add(spec.name);
+    }
+
+    // 2. Soft-delete tombstones in batches
+    const now = Date.now();
+    for (let i = 0; i < deletes.length; i += BATCH_SIZE) {
+      const batchIds = deletes.slice(i, i + BATCH_SIZE).map((d) => d.row_sync_id);
+      const { error } = await withSyncRetry(() =>
+        supabase
+          .from(spec.name)
+          .update({ deleted_at_ms: now, updated_at_ms: now })
+          .eq('user_id', userId)
+          .in('sync_id', batchIds)
+      );
+      if (error) {
+        errors.push(`delete ${spec.name}: ${error.message}`);
+        continue;
+      }
+      pushed += batchIds.length;
+      const ph = batchIds.map(() => '?').join(',');
+      await db.runAsync(
+        `DELETE FROM sync_outbox WHERE table_name = ? AND row_sync_id IN (${ph})`,
+        [spec.name, ...batchIds]
+      );
+    }
+  }
+
+  if (isolatedOrphans.length > 0) {
+    console.warn(`[SyncEngine] Isolated ${isolatedOrphans.length} orphan row(s) on push due to 23503:`, isolatedOrphans);
   }
 
   const settingsPush = await pushUserSettings(userId);
@@ -594,7 +635,7 @@ async function pullRemoteChanges(db: SQLiteDatabase, userId: string): Promise<{ 
 
   let pulled = 0;
   const errors: string[] = [];
-  const pass2Queue: Array<{ spec: TableSyncSpec; remote: Record<string, any> }> = [];
+  const pass2Queue: { spec: TableSyncSpec; remote: Record<string, any> }[] = [];
   const affectedGoals = new Set<number>();
   const affectedFunds = new Set<number>();
   const affectedInvestments = new Set<number>();
@@ -1076,12 +1117,12 @@ export interface OrphanScanReport {
   error?: string;
 }
 
-const ORPHAN_AUDIT_SPECS: Array<{
+const ORPHAN_AUDIT_SPECS: {
   table: string;
   localFk: string;
   remoteFk: string;
   refTable: string;
-}> = [
+}[] = [
   { table: 'debt_history', localFk: 'debt_id', remoteFk: 'debt_sync_id', refTable: 'debts' },
   { table: 'debt_repayments', localFk: 'debt_id', remoteFk: 'debt_sync_id', refTable: 'debt_records' },
   { table: 'expense_book_items', localFk: 'book_id', remoteFk: 'book_sync_id', refTable: 'expense_books' },

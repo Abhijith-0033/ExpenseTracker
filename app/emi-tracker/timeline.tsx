@@ -185,7 +185,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   heroIconWrap: {
     width: 52,
     height: 52,
-    borderRadius: 26,
+    borderRadius: 28,
     backgroundColor: 'rgba(255, 255, 255, 0.2)',
     justifyContent: 'center',
     alignItems: 'center',
@@ -260,7 +260,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   timelineIndex: {
     width: 28,
     height: 28,
-    borderRadius: 14,
+    borderRadius: 16,
     backgroundColor: isDark ? `${colors.primary[500]}22` : colors.primary[50],
     justifyContent: 'center',
     alignItems: 'center',
@@ -297,7 +297,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     color: colors.success[700],
   },
   cumulativeText: {
-    fontSize: 10,
+    fontSize: 11,
     fontFamily: Typography.family.regular,
     color: colors.gray[400],
     marginTop: 4,

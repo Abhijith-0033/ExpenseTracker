@@ -295,8 +295,8 @@ export default function EMIDetailScreen() {
                 barWidth={20}
                 spacing={10}
                 frontColor={colors.primary[600]}
-                xAxisLabelTextStyle={{ color: colors.gray[500], fontSize: 10 }}
-                yAxisTextStyle={{ color: colors.gray[500], fontSize: 10 }}
+                xAxisLabelTextStyle={{ color: colors.gray[500], fontSize: 11 }}
+                yAxisTextStyle={{ color: colors.gray[500], fontSize: 11 }}
                 noOfSections={4}
                 isAnimated
               />

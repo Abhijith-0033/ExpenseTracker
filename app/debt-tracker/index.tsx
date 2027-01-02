@@ -568,7 +568,7 @@ const styles = StyleSheet.create({
   },
   filterTab: {
     flex: 1,
-    paddingVertical: 10,
+    paddingVertical: 12,
     paddingHorizontal: 8,
     borderRadius: Layout.radius.md,
     alignItems: 'center',
@@ -583,7 +583,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     marginBottom: 12,
-    paddingLeft: 10,
+    paddingLeft: 12,
   },
   actionBtn: {
     width: 72,
@@ -624,8 +624,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
+    paddingHorizontal: 12,
+    paddingVertical: 4,
     borderWidth: 1,
   },
   quickSettleText: { fontSize: 11, fontWeight: '700' },

@@ -170,7 +170,7 @@ export default function SipPlansScreen() {
             onAction={() => router.push(ROUTES.INVESTMENT_SIP_ADD as any)}
           />
         ) : (
-          <View style={{ gap: 10 }}>
+          <View style={{ gap: 12 }}>
             {sips.map((sip) => (
               <View
                 key={sip.id}
@@ -212,7 +212,7 @@ export default function SipPlansScreen() {
                     )}
                   </View>
 
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
                     <Pressable
                       onPress={() => handleRunNow(sip)}
                       disabled={processingId !== null}
@@ -265,20 +265,20 @@ const styles = StyleSheet.create({
   iconBtn: { width: 40, height: 40, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   addBtn: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
   title: { fontSize: Typography.size.xl, fontFamily: Typography.family.bold },
-  scrollContent: { padding: Layout.spacing.md, gap: 14, paddingBottom: 40 },
+  scrollContent: { padding: Layout.spacing.md, gap: 16, paddingBottom: 40 },
   hero: { padding: Layout.spacing.lg, ...Layout.shadows.lg },
   heroLabel: { color: 'rgba(255,255,255,0.65)', fontSize: 11, fontFamily: Typography.family.bold, letterSpacing: 0.7 },
   heroVal: { color: '#FFFFFF', fontSize: 30, fontFamily: Typography.family.bold, fontVariant: ['tabular-nums'], marginVertical: 4 },
   heroSub: { color: 'rgba(255,255,255,0.72)', fontSize: 12, fontFamily: Typography.family.medium },
-  card: { padding: 14, borderWidth: 1, gap: 10, ...Layout.shadows.sm },
-  cardTop: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  card: { padding: 16, borderWidth: 1, gap: 12, ...Layout.shadows.sm },
+  cardTop: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   sipTitle: { fontSize: 14, fontFamily: Typography.family.bold },
   sipMeta: { fontSize: 11, fontFamily: Typography.family.regular, marginTop: 2 },
   cardBottom: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   amountVal: { fontSize: 16, fontFamily: Typography.family.bold, fontVariant: ['tabular-nums'] },
   stepPill: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999 },
-  stepText: { fontSize: 10, fontFamily: Typography.family.bold },
-  runBtn: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, paddingVertical: 6 },
+  stepText: { fontSize: 11, fontFamily: Typography.family.bold },
+  runBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 12, paddingVertical: 8 },
   runBtnText: { fontSize: 12, fontFamily: Typography.family.bold },
   pressed: { opacity: 0.92, transform: [{ scale: 0.97 }] },
 });

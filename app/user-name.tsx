@@ -96,7 +96,7 @@ export default function UserNameScreen() {
 
   const borderColor = borderColorAnim.interpolate({
     inputRange: [0, 1, 2],
-    outputRange: [colors.gray[200], colors.primary[600], '#F04438'],
+    outputRange: [colors.gray[200], colors.primary[600], '#B53737'],
   });
 
   const borderWidth = borderAnim.interpolate({
@@ -349,7 +349,7 @@ const styles = StyleSheet.create({
   errorText: {
     fontSize: Typography.size.xs,
     fontFamily: Typography.family.medium,
-    color: '#F04438',
+    color: '#B53737',
     marginTop: Layout.spacing.xs,
     marginLeft: 2,
   },

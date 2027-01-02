@@ -55,6 +55,7 @@ import {
 } from '../services/sync/SyncEngine';
 import { exportData } from '../services/backup';
 import { Snackbar } from '../components/Snackbar';
+import { LightTokens, Radius, Spacing, TouchTarget, TypeScale } from '../theme/tokens';
 
 const OTP_LENGTH = 8;
 
@@ -358,7 +359,7 @@ export default function CloudSyncSettingsScreen() {
         {/* Account & Status Card */}
         <View style={[styles.card, { backgroundColor: colors.white, borderColor: colors.gray[200], borderRadius: radius.xl }]}>
           <View style={styles.rowBetween}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 }}>
               <View style={[styles.avatarBox, { backgroundColor: isOnline ? '#ECFDF5' : '#FEF2F2' }]}>
                 {isOnline ? <Cloud size={20} color="#059669" /> : <CloudOff size={20} color="#DC2626" />}
               </View>
@@ -409,7 +410,7 @@ export default function CloudSyncSettingsScreen() {
                         <Text style={styles.logErrDetail} numberOfLines={2}>{item.last_error}</Text>
                       ) : null}
                     </View>
-                    <View style={{ flexDirection: 'row', gap: 6 }}>
+                    <View style={{ flexDirection: 'row', gap: 8 }}>
                       <Pressable onPress={() => handleRetryItem(item)} style={styles.smallBtn}>
                         <Text style={styles.smallBtnText}>Retry</Text>
                       </Pressable>
@@ -692,7 +693,7 @@ export default function CloudSyncSettingsScreen() {
                   value={newEmail}
                   onChangeText={setNewEmail}
                   placeholder="new-email@example.com"
-                  placeholderTextColor="#94A3B8"
+                  placeholderTextColor="#64748B"
                   autoCapitalize="none"
                   keyboardType="email-address"
                   style={styles.modalInput}
@@ -714,7 +715,7 @@ export default function CloudSyncSettingsScreen() {
                   value={emailOtp}
                   onChangeText={(t) => setEmailOtp(t.replace(/[^0-9]/g, '').slice(0, OTP_LENGTH))}
                   placeholder="00000000"
-                  placeholderTextColor="#94A3B8"
+                  placeholderTextColor="#64748B"
                   keyboardType="number-pad"
                   maxLength={OTP_LENGTH}
                   style={[styles.modalInput, { textAlign: 'center', letterSpacing: 6, fontSize: 20, fontFamily: Typography.family.bold }]}
@@ -737,8 +738,14 @@ export default function CloudSyncSettingsScreen() {
         <View style={styles.modalBackdrop}>
           <View style={[styles.modalCard, { backgroundColor: colors.white }]}>
             <View style={styles.rowBetween}>
-              <Text style={[styles.sectionTitle, { color: '#B91C1C', fontSize: 16 }]}>Delete Account Permanently</Text>
-              <Pressable onPress={() => setDeleteModalVisible(false)}>
+              <Text style={[styles.sectionTitle, { color: LightTokens.danger, fontSize: 16 }]}>Delete Account Permanently</Text>
+              <Pressable
+                onPress={() => setDeleteModalVisible(false)}
+                accessibilityRole="button"
+                accessibilityLabel="Close Delete Account dialog"
+                style={styles.modalCloseBtn}
+                hitSlop={8}
+              >
                 <X size={20} color={colors.gray[500]} />
               </Pressable>
             </View>
@@ -755,7 +762,7 @@ export default function CloudSyncSettingsScreen() {
               value={deleteConfirmText}
               onChangeText={setDeleteConfirmText}
               placeholder="Type DELETE"
-              placeholderTextColor="#94A3B8"
+              placeholderTextColor="#64748B"
               autoCapitalize="characters"
               style={styles.modalInput}
             />
@@ -773,51 +780,52 @@ export default function CloudSyncSettingsScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: Layout.spacing.md, paddingVertical: Layout.spacing.sm + 4 },
-  iconBtn: { width: 40, height: 40, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  title: { fontSize: Typography.size.lg, fontFamily: Typography.family.bold },
-  scroll: { padding: Layout.spacing.md, gap: 14, paddingBottom: 40 },
-  card: { padding: 16, borderWidth: 1, gap: 12, ...Layout.shadows.sm },
-  rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
-  avatarBox: { width: 42, height: 42, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  email: { fontSize: 15, fontFamily: Typography.family.bold },
-  meta: { fontSize: 12, fontFamily: Typography.family.regular },
-  statsRow: { flexDirection: 'row', padding: 12, alignItems: 'center' },
-  statCell: { flex: 1, gap: 2 },
-  statDivider: { width: 1, height: 28, backgroundColor: '#E2E8F0', marginHorizontal: 12 },
-  statLabel: { fontSize: 10, fontFamily: Typography.family.bold, textTransform: 'uppercase' },
-  statVal: { fontSize: 13, fontFamily: Typography.family.bold },
-  queuePanel: { borderWidth: 1, borderRadius: 12, padding: 10, gap: 8 },
-  queueItem: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 4 },
-  queueTitle: { fontSize: 12, fontFamily: Typography.family.bold },
-  queueSub: { fontSize: 10.5, fontFamily: Typography.family.regular },
-  smallBtn: { backgroundColor: '#E2E8F0', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8 },
-  smallBtnDanger: { backgroundColor: '#FEE2E2' },
-  smallBtnText: { fontSize: 11, fontFamily: Typography.family.bold, color: '#0F172A' },
-  errBox: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#FEF2F2', padding: 10, borderRadius: 10 },
-  errText: { flex: 1, fontSize: 11, color: '#B91C1C', fontFamily: Typography.family.medium },
-  primaryBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 13 },
-  dangerBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 13, borderRadius: 12, backgroundColor: '#DC2626' },
-  primaryBtnText: { color: '#FFFFFF', fontSize: 14, fontFamily: Typography.family.bold },
-  actionRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 4 },
-  actionTitle: { fontSize: 14, fontFamily: Typography.family.bold },
-  actionSub: { fontSize: 11, fontFamily: Typography.family.regular, marginTop: 1 },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: Spacing.base, paddingVertical: Spacing.md },
+  iconBtn: { width: TouchTarget.compact, height: TouchTarget.compact, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  modalCloseBtn: { width: TouchTarget.compact, height: TouchTarget.compact, alignItems: 'center', justifyContent: 'center' },
+  title: { ...TypeScale.h3 },
+  scroll: { padding: Spacing.base, gap: Spacing.md, paddingBottom: 40 },
+  card: { padding: Spacing.base, borderWidth: 1, gap: Spacing.md, ...Layout.shadows.sm },
+  rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.sm },
+  avatarBox: { width: TouchTarget.compact, height: TouchTarget.compact, borderRadius: Radius.md, alignItems: 'center', justifyContent: 'center' },
+  email: { ...TypeScale.bodyBold },
+  meta: { ...TypeScale.caption },
+  statsRow: { flexDirection: 'row', padding: Spacing.md, alignItems: 'center' },
+  statCell: { flex: 1, gap: Spacing.xs },
+  statDivider: { width: 1, height: 28, backgroundColor: LightTokens.border, marginHorizontal: Spacing.md },
+  statLabel: { ...TypeScale.overline },
+  statVal: { ...TypeScale.bodyBold },
+  queuePanel: { borderWidth: 1, borderRadius: Radius.md, padding: Spacing.md, gap: Spacing.sm },
+  queueItem: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, paddingVertical: Spacing.xs },
+  queueTitle: { ...TypeScale.caption },
+  queueSub: { ...TypeScale.overline, fontFamily: Typography.family.regular },
+  smallBtn: { backgroundColor: LightTokens.surfaceAlt, paddingHorizontal: Spacing.md, paddingVertical: Spacing.sm, minHeight: 36, justifyContent: 'center', borderRadius: Radius.sm },
+  smallBtnDanger: { backgroundColor: LightTokens.dangerSoft },
+  smallBtnText: { ...TypeScale.caption, color: LightTokens.textPrimary },
+  errBox: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, backgroundColor: LightTokens.dangerSoft, padding: Spacing.md, borderRadius: Radius.md },
+  errText: { flex: 1, ...TypeScale.caption, color: LightTokens.onDangerSoft },
+  primaryBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: Spacing.sm, minHeight: TouchTarget.min, paddingVertical: Spacing.md },
+  dangerBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: Spacing.sm, minHeight: TouchTarget.min, paddingVertical: Spacing.md, borderRadius: Radius.md, backgroundColor: LightTokens.danger },
+  primaryBtnText: { color: LightTokens.textInverse, ...TypeScale.bodyBold },
+  actionRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, minHeight: TouchTarget.min, paddingVertical: Spacing.xs },
+  actionTitle: { ...TypeScale.bodyBold },
+  actionSub: { ...TypeScale.caption, marginTop: 2 },
   sep: { height: 1 },
-  sectionTitle: { fontSize: 14, fontFamily: Typography.family.bold },
-  detailsHeaderRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  detailRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingVertical: 2 },
-  detailLabel: { fontSize: 12, fontFamily: Typography.family.medium },
-  detailValue: { flex: 1, fontSize: 12, fontFamily: Typography.family.bold, textAlign: 'right' },
-  detailValueMono: { flex: 1, fontSize: 12, fontFamily: Typography.family.medium, textAlign: 'right' },
-  orphanBox: { backgroundColor: '#FFFBEB', borderColor: '#FDE68A', borderWidth: 1, borderRadius: 12, padding: 12, gap: 4 },
-  orphanTitle: { fontSize: 12, fontFamily: Typography.family.bold, color: '#92400E' },
-  orphanLine: { fontSize: 11, fontFamily: Typography.family.regular, color: '#78350F' },
-  logItem: { gap: 2, paddingVertical: 3 },
-  logRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  logText: { flex: 1, fontSize: 12, fontFamily: Typography.family.medium },
-  logTime: { fontSize: 11, fontFamily: Typography.family.regular },
-  logErrDetail: { fontSize: 10.5, color: '#B91C1C', fontFamily: Typography.family.regular, paddingLeft: 22 },
-  modalBackdrop: { flex: 1, backgroundColor: 'rgba(15,23,42,0.55)', justifyContent: 'center', padding: 20 },
-  modalCard: { borderRadius: 20, padding: 20, gap: 12, ...Layout.shadows.lg },
-  modalInput: { borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12, fontSize: 14, color: '#0F172A', backgroundColor: '#F8FAFC' },
+  sectionTitle: { ...TypeScale.bodyBold },
+  detailsHeaderRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
+  detailRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.md, paddingVertical: Spacing.xs },
+  detailLabel: { ...TypeScale.caption },
+  detailValue: { flex: 1, ...TypeScale.caption, fontFamily: Typography.family.bold, textAlign: 'right' },
+  detailValueMono: { flex: 1, ...TypeScale.caption, textAlign: 'right' },
+  orphanBox: { backgroundColor: LightTokens.warningSoft, borderColor: LightTokens.warning, borderWidth: 1, borderRadius: Radius.md, padding: Spacing.md, gap: Spacing.xs },
+  orphanTitle: { ...TypeScale.caption, fontFamily: Typography.family.bold, color: LightTokens.onWarningSoft },
+  orphanLine: { ...TypeScale.caption, color: LightTokens.onWarningSoft },
+  logItem: { gap: 2, paddingVertical: Spacing.xs },
+  logRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
+  logText: { flex: 1, ...TypeScale.caption },
+  logTime: { ...TypeScale.caption },
+  logErrDetail: { ...TypeScale.overline, fontFamily: Typography.family.regular, color: LightTokens.onDangerSoft, paddingLeft: Spacing.lg },
+  modalBackdrop: { flex: 1, backgroundColor: LightTokens.overlay, justifyContent: 'center', padding: Spacing.base },
+  modalCard: { borderRadius: Radius.xl, padding: Spacing.lg, gap: Spacing.md, ...Layout.shadows.lg },
+  modalInput: { borderWidth: 1, borderColor: LightTokens.border, borderRadius: Radius.md, paddingHorizontal: Spacing.base, minHeight: TouchTarget.min, fontSize: 14, color: LightTokens.textPrimary, backgroundColor: LightTokens.surfaceAlt },
 });

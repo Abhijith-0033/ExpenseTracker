@@ -154,8 +154,8 @@ export default function CashFlowScreen() {
                             spacing={20}
                             height={120}
                             adjustToWidth
-                            yAxisTextStyle={{ color: colors.gray[500], fontSize: 10 }}
-                            xAxisLabelTextStyle={{ color: colors.gray[400], fontSize: 10 }}
+                            yAxisTextStyle={{ color: colors.gray[500], fontSize: 11 }}
+                            xAxisLabelTextStyle={{ color: colors.gray[400], fontSize: 11 }}
                             noOfSections={3}
                             yAxisColor={colors.gray[200]}
                             xAxisColor={colors.gray[200]}
@@ -230,12 +230,12 @@ const styles = StyleSheet.create({
     dayNum: { fontSize: Typography.size.md, fontFamily: Typography.family.bold, color: Colors.gray[900] },
     selectedText: { color: Colors.white },
     negativeText: { color: Colors.danger[700] },
-    dotContainer: { flexDirection: 'row', gap: 2, marginTop: 6, height: 4 },
+    dotContainer: { flexDirection: 'row', gap: 2, marginTop: 8, height: 4 },
     dot: { width: 4, height: 4, borderRadius: 2 },
     detailsSection: { marginTop: 32 },
     detailsHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: 16, paddingBottom: 16, borderBottomWidth: 1, borderBottomColor: Colors.gray[200] },
     detailsTitle: { fontSize: Typography.size.lg, fontFamily: Typography.family.bold, color: Colors.gray[900] },
-    balanceBadge: { alignItems: 'flex-end', backgroundColor: Colors.gray[100], paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8 },
+    balanceBadge: { alignItems: 'flex-end', backgroundColor: Colors.gray[100], paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8 },
     balanceLabel: { fontSize: Typography.size.xs, color: Colors.gray[500] },
     balanceVal: { fontSize: Typography.size.md, fontFamily: Typography.family.bold, color: Colors.gray[900] },
     emptyEvents: { color: Colors.gray[500], fontStyle: 'italic', textAlign: 'center', padding: 32 },
@@ -248,6 +248,6 @@ const styles = StyleSheet.create({
     errorCard: { padding: 24, alignItems: 'center', marginTop: 24 },
     errorTitle: { fontSize: Typography.size.md, fontFamily: Typography.family.bold, color: Colors.gray[900], marginBottom: 4 },
     errorSub: { fontSize: Typography.size.sm, color: Colors.gray[500], textAlign: 'center', marginBottom: 16 },
-    retryBtn: { backgroundColor: Colors.primary[600], paddingHorizontal: 20, paddingVertical: 10, borderRadius: 10 },
+    retryBtn: { backgroundColor: Colors.primary[600], paddingHorizontal: 20, paddingVertical: 12, borderRadius: 12 },
     retryBtnText: { color: Colors.white, fontSize: Typography.size.sm, fontFamily: Typography.family.bold },
 });

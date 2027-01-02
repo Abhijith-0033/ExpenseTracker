@@ -47,7 +47,7 @@ export default function SalaryHistoryScreen() {
       <FlatList
         data={cycles}
         keyExtractor={(item) => String(item.id)}
-        contentContainerStyle={{ padding: Layout.spacing.md, gap: 10 }}
+        contentContainerStyle={{ padding: Layout.spacing.md, gap: 12 }}
         initialNumToRender={10}
         maxToRenderPerBatch={10}
         windowSize={5}
@@ -93,7 +93,7 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: Layout.spacing.md, paddingVertical: Layout.spacing.sm + 4 },
   backBtn: { width: 40, height: 40, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   title: { fontSize: Typography.size.lg, fontFamily: Typography.family.bold },
-  card: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderWidth: 1, ...Layout.shadows.sm },
+  card: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16, borderWidth: 1, ...Layout.shadows.sm },
   cycleDates: { fontSize: 14, fontFamily: Typography.family.bold },
   cycleSub: { fontSize: 12, fontFamily: Typography.family.regular, marginTop: 2 },
   pressed: { opacity: 0.92, transform: [{ scale: 0.97 }] },

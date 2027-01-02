@@ -132,7 +132,7 @@ const styles = StyleSheet.create({
     marginRight: 8,
   },
   sparkleIcon: {
-    marginRight: 6,
+    marginRight: 8,
   },
   title: {
     fontSize: Typography.size.sm + 1,
@@ -154,7 +154,7 @@ const styles = StyleSheet.create({
   ctaBtn: {
     backgroundColor: Colors.primary[500],
     borderRadius: Layout.radius.md,
-    paddingVertical: 10,
+    paddingVertical: 12,
     alignItems: 'center',
   },
   ctaText: {

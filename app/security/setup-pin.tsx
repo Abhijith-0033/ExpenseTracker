@@ -234,7 +234,7 @@ export default function SetupPinScreen() {
         ))}
       </Animated.View>
 
-      {!!errorMsg && <Text style={[styles.errorMsg, { color: isDark ? colors.danger[400] : '#F04438' }]}>{errorMsg}</Text>}
+      {!!errorMsg && <Text style={[styles.errorMsg, { color: isDark ? colors.danger[400] : '#B53737' }]}>{errorMsg}</Text>}
 
       <View style={styles.numpad}>
         {['1','2','3','4','5','6','7','8','9'].map(digit => (
@@ -277,7 +277,7 @@ const styles = StyleSheet.create({
   dot: { width: 16, height: 16, borderRadius: 8 },
   dotEmpty: { borderWidth: 2, borderColor: Colors.gray[300], backgroundColor: 'transparent' },
   dotFilled: { backgroundColor: Colors.primary[600] },
-  errorMsg: { fontSize: Typography.size.sm, color: '#F04438', fontFamily: Typography.family.medium, marginBottom: 16, textAlign: 'center' },
+  errorMsg: { fontSize: Typography.size.sm, color: '#B53737', fontFamily: Typography.family.medium, marginBottom: 16, textAlign: 'center' },
   numpad: { flexDirection: 'row', flexWrap: 'wrap', width: 290, marginTop: 32, justifyContent: 'center' },
   numKey: { width: 80, height: 80, justifyContent: 'center', alignItems: 'center', margin: 8, borderRadius: 40, backgroundColor: Colors.white, ...Layout.shadows.sm },
   numKeyText: { fontSize: Typography.size.xxl, fontFamily: Typography.family.bold, color: Colors.gray[900] },

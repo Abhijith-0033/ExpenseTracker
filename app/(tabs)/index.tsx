@@ -278,7 +278,7 @@ function DashboardContent() {
 
           <View style={styles.obsidianCardHeader}>
             <View style={styles.cardBrandBadge}>
-              <Building2 size={15} color="#38BDF8" style={{ marginRight: 6 }} />
+              <Building2 size={15} color="#38BDF8" style={{ marginRight: 8 }} />
               <Text style={styles.cardBrandText}>PREMIER WEALTH</Text>
             </View>
 
@@ -642,7 +642,7 @@ function DashboardContent() {
         <PressableScale
           key="safe_to_spend"
           onPress={() => router.push('/salary-hub/setup' as any)}
-          style={{ marginTop: 14, marginBottom: 4 }}
+          style={{ marginTop: 16, marginBottom: 4 }}
         >
           <View
             style={[
@@ -725,7 +725,7 @@ function DashboardContent() {
       <PressableScale
         key="safe_to_spend"
         onPress={() => router.push('/salary-hub' as any)}
-        style={{ marginTop: 14, marginBottom: 4 }}
+        style={{ marginTop: 16, marginBottom: 4 }}
       >
         <View
           style={[
@@ -1063,7 +1063,7 @@ function DashboardContent() {
             <View style={{ flex: 1, marginHorizontal: 12 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
                 <Text style={[styles.proFeatureTitle, { color: colors.gray[700] }]}>Loan & EMI Facilities</Text>
-                <View style={{ flexDirection: 'row', gap: 6 }}>
+                <View style={{ flexDirection: 'row', gap: 8 }}>
                   {emiSummary.total_overdue > 0 && (
                     <View style={[styles.alertPill, { backgroundColor: '#FEE2E2' }]}>
                       <Text style={[styles.alertPillText, { color: '#DC2626' }]}>
@@ -1257,7 +1257,7 @@ function DashboardContent() {
     investments_snapshot: () => (
       <PressableScale
         key="investments_snapshot"
-        style={[styles.proDebtCard, { backgroundColor: colors.white, borderRadius: radius.xl, marginBottom: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }]}
+        style={[styles.proDebtCard, { backgroundColor: colors.white, borderRadius: radius.xl, marginBottom: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }]}
         onPress={() => router.push('/investments' as any)}
       >
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 }}>
@@ -1296,7 +1296,7 @@ function DashboardContent() {
         >
           {/* Executive Top Bar */}
           <View style={styles.header}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
               {(themeConfig.showRupeeCoin !== false) && (
                 <View style={{ width: 44, height: 44, justifyContent: 'center', alignItems: 'center' }}>
                   <LottieView
@@ -1322,7 +1322,7 @@ function DashboardContent() {
               </View>
             </View>
 
-            <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
+            <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
               <TouchableOpacity
                 activeOpacity={0.7}
                 style={[styles.profilePlaceholder, { backgroundColor: colors.primary[50], borderColor: colors.primary[100] }]}
@@ -1412,8 +1412,8 @@ const styles = StyleSheet.create({
   },
   profilePlaceholder: {
     width: 40,
-    height: 40,
-    borderRadius: 20,
+    height: 44,
+    borderRadius: 24,
     backgroundColor: Colors.primary[50],
     justifyContent: 'center',
     alignItems: 'center',
@@ -1421,9 +1421,9 @@ const styles = StyleSheet.create({
     borderColor: Colors.primary[100],
   },
   gridBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 14,
+    width: 44,
+    height: 44,
+    borderRadius: 12,
     backgroundColor: Colors.gray[100],
     justifyContent: 'center',
     alignItems: 'center',
@@ -1474,7 +1474,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 6,
+    marginBottom: 8,
     paddingHorizontal: 2,
   },
   obsidianBackTitle: {
@@ -1483,36 +1483,36 @@ const styles = StyleSheet.create({
     fontFamily: Typography.family.bold,
   },
   obsidianBackSubtitle: {
-    color: 'rgba(255, 255, 255, 0.5)',
-    fontSize: 10,
+    color: 'rgba(255, 255, 255, 0.78)',
+    fontSize: 11,
     fontFamily: Typography.family.regular,
-    marginTop: 1,
+    marginTop: 2,
   },
   flipBackCircleBtn: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
+    width: 44,
+    height: 44,
+    borderRadius: 24,
     backgroundColor: 'rgba(56, 189, 248, 0.15)',
     justifyContent: 'center',
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: 'rgba(56, 189, 248, 0.3)',
+    borderColor: 'rgba(56, 189, 248, 0.35)',
   },
   backAccountList: {
     flex: 1,
     marginVertical: 4,
   },
   backAccountListContent: {
-    gap: 6,
+    gap: 8,
     paddingBottom: 2,
   },
   backAccountRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 7,
-    paddingHorizontal: 10,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
     backgroundColor: 'rgba(255, 255, 255, 0.05)',
-    borderRadius: 10,
+    borderRadius: 12,
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.06)',
   },
@@ -1524,7 +1524,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(56, 189, 248, 0.12)',
     justifyContent: 'center',
     alignItems: 'center',
-    marginRight: 10,
+    marginRight: 12,
   },
   backAccountName: {
     color: '#FFF',
@@ -1533,7 +1533,7 @@ const styles = StyleSheet.create({
   },
   backAccountType: {
     color: 'rgba(255, 255, 255, 0.4)',
-    fontSize: 9,
+    fontSize: 11,
     fontFamily: Typography.family.bold,
     letterSpacing: 0.5,
   },
@@ -1548,7 +1548,7 @@ const styles = StyleSheet.create({
   },
   backFooterHintText: {
     color: 'rgba(255, 255, 255, 0.4)',
-    fontSize: 10,
+    fontSize: 11,
     fontFamily: Typography.family.medium,
   },
   cardGlowTop: {
@@ -1573,7 +1573,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 18,
+    marginBottom: 20,
   },
   cardBrandBadge: {
     flexDirection: 'row',
@@ -1600,11 +1600,11 @@ const styles = StyleSheet.create({
     height: 6,
     borderRadius: 3,
     backgroundColor: '#4ADE80',
-    marginRight: 5,
+    marginRight: 4,
   },
   cardSecurityText: {
     color: 'rgba(255, 255, 255, 0.85)',
-    fontSize: 9,
+    fontSize: 11,
     fontFamily: Typography.family.bold,
     letterSpacing: 0.8,
   },
@@ -1619,16 +1619,17 @@ const styles = StyleSheet.create({
   },
   cardSwitchViewText: {
     color: 'rgba(255, 255, 255, 0.75)',
-    fontSize: 10,
+    fontSize: 11,
     fontFamily: Typography.family.medium,
   },
   cardSwitchViewBtnLight: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
+    minHeight: 40,
     backgroundColor: Colors.white,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
     borderRadius: 12,
     borderWidth: 1,
     borderColor: Colors.gray[200],
@@ -1647,7 +1648,7 @@ const styles = StyleSheet.create({
   emvChip: {
     width: 36,
     height: 26,
-    borderRadius: 5,
+    borderRadius: 4,
     backgroundColor: '#D97706',
     borderWidth: 1,
     borderColor: '#FDE68A',
@@ -1672,7 +1673,7 @@ const styles = StyleSheet.create({
   },
   privacyToggleBtn: {
     paddingHorizontal: 8,
-    paddingVertical: 5,
+    paddingVertical: 4,
     borderRadius: 16,
     backgroundColor: 'rgba(255, 255, 255, 0.1)',
   },
@@ -1709,10 +1710,10 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(74, 222, 128, 0.12)',
     paddingVertical: 8,
     paddingHorizontal: 12,
-    borderRadius: 14,
+    borderRadius: 16,
     borderWidth: 1,
     borderColor: 'rgba(74, 222, 128, 0.25)',
-    gap: 6,
+    gap: 8,
   },
   flowPillExpense: {
     flex: 1,
@@ -1722,10 +1723,10 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(248, 113, 113, 0.12)',
     paddingVertical: 8,
     paddingHorizontal: 12,
-    borderRadius: 14,
+    borderRadius: 16,
     borderWidth: 1,
     borderColor: 'rgba(248, 113, 113, 0.25)',
-    gap: 6,
+    gap: 8,
   },
   flowPillLabel: {
     color: 'rgba(255, 255, 255, 0.7)',
@@ -1753,7 +1754,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     backgroundColor: Colors.white,
     borderRadius: 20,
-    paddingVertical: 14,
+    paddingVertical: 16,
     paddingHorizontal: 12,
     marginBottom: 20,
     ...Layout.shadows.sm,
@@ -1765,10 +1766,10 @@ const styles = StyleSheet.create({
   quickActionIconCircle: {
     width: 44,
     height: 44,
-    borderRadius: 22,
+    borderRadius: 24,
     justifyContent: 'center',
     alignItems: 'center',
-    marginBottom: 6,
+    marginBottom: 8,
   },
   quickActionLabel: {
     fontSize: 11,
@@ -1799,11 +1800,11 @@ const styles = StyleSheet.create({
   // Accounts Carousel
   accountsScrollContent: {
     gap: 12,
-    paddingRight: 10,
+    paddingRight: 12,
   },
   accountCard: {
     width: 148,
-    padding: 14,
+    padding: 16,
     ...Layout.shadows.sm,
     borderWidth: 1,
     borderColor: Colors.gray[100],
@@ -1816,12 +1817,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   accountTypePill: {
-    paddingHorizontal: 6,
+    paddingHorizontal: 8,
     paddingVertical: 2,
-    borderRadius: 6,
+    borderRadius: 8,
   },
   accountTypeText: {
-    fontSize: 9,
+    fontSize: 11,
     fontFamily: Typography.family.bold,
     letterSpacing: 0.5,
   },
@@ -1845,7 +1846,7 @@ const styles = StyleSheet.create({
   statementRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 14,
+    paddingVertical: 16,
     paddingHorizontal: 16,
   },
   statementRowBorder: {
@@ -1862,7 +1863,7 @@ const styles = StyleSheet.create({
   },
   statementDetails: {
     flex: 1,
-    marginRight: 10,
+    marginRight: 12,
   },
   statementTitle: {
     fontSize: Typography.size.sm,
@@ -1892,12 +1893,12 @@ const styles = StyleSheet.create({
   periodSelector: {
     flexDirection: 'row',
     backgroundColor: Colors.gray[100],
-    borderRadius: 14,
+    borderRadius: 16,
     padding: 2,
     gap: 2,
   },
   periodTab: {
-    paddingHorizontal: 10,
+    paddingHorizontal: 12,
     paddingVertical: 4,
     borderRadius: 12,
   },
@@ -1923,7 +1924,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 14,
+    marginBottom: 16,
   },
   metricCol: {
     flex: 1,
@@ -1931,7 +1932,7 @@ const styles = StyleSheet.create({
   metricLabelRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
+    gap: 4,
     marginBottom: 4,
   },
   dotIndicator: {
@@ -1940,7 +1941,7 @@ const styles = StyleSheet.create({
     borderRadius: 3,
   },
   proMetricLabel: {
-    fontSize: 9,
+    fontSize: 11,
     fontFamily: Typography.family.bold,
     letterSpacing: 0.5,
   },
@@ -1959,7 +1960,7 @@ const styles = StyleSheet.create({
     borderRadius: 3,
     flexDirection: 'row',
     overflow: 'hidden',
-    marginBottom: 10,
+    marginBottom: 12,
   },
   treasuryRatioInflow: {
     height: '100%',
@@ -1979,10 +1980,10 @@ const styles = StyleSheet.create({
   netPill: {
     paddingHorizontal: 8,
     paddingVertical: 2,
-    borderRadius: 10,
+    borderRadius: 12,
   },
   netPillText: {
-    fontSize: 10,
+    fontSize: 11,
     fontFamily: Typography.family.bold,
     textTransform: 'uppercase',
   },
@@ -2000,12 +2001,12 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
     paddingHorizontal: 8,
     paddingVertical: 2,
-    borderRadius: 6,
+    borderRadius: 8,
     backgroundColor: '#EFF6FF',
     marginBottom: 8,
   },
   spendingPeriodText: {
-    fontSize: 9,
+    fontSize: 11,
     fontFamily: Typography.family.bold,
     color: '#2563EB',
     letterSpacing: 0.5,
@@ -2019,18 +2020,18 @@ const styles = StyleSheet.create({
     fontSize: 22,
     fontFamily: Typography.family.bold,
     letterSpacing: -0.5,
-    marginBottom: 10,
+    marginBottom: 12,
   },
   spendingFlowRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 12,
   },
   spendingFlowItem: {
     flex: 1,
   },
   spendingFlowSubLabel: {
-    fontSize: 10,
+    fontSize: 11,
     fontFamily: Typography.family.regular,
     marginBottom: 1,
   },
@@ -2061,7 +2062,7 @@ const styles = StyleSheet.create({
   proFeatureIconBox: {
     width: 44,
     height: 44,
-    borderRadius: 14,
+    borderRadius: 16,
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -2070,12 +2071,12 @@ const styles = StyleSheet.create({
     fontFamily: Typography.family.bold,
   },
   periodBadgePill: {
-    paddingHorizontal: 6,
+    paddingHorizontal: 8,
     paddingVertical: 2,
-    borderRadius: 6,
+    borderRadius: 8,
   },
   periodBadgeText: {
-    fontSize: 9,
+    fontSize: 11,
     fontFamily: Typography.family.bold,
     letterSpacing: 0.3,
   },
@@ -2089,12 +2090,12 @@ const styles = StyleSheet.create({
     fontFamily: Typography.family.regular,
   },
   alertPill: {
-    paddingHorizontal: 6,
+    paddingHorizontal: 8,
     paddingVertical: 2,
-    borderRadius: 6,
+    borderRadius: 8,
   },
   alertPillText: {
-    fontSize: 9,
+    fontSize: 11,
     fontFamily: Typography.family.bold,
     letterSpacing: 0.3,
   },
@@ -2102,7 +2103,7 @@ const styles = StyleSheet.create({
   // Budget Cards
   proBudgetCard: {
     width: 168,
-    padding: 14,
+    padding: 16,
     ...Layout.shadows.sm,
     borderWidth: 1,
     borderColor: Colors.gray[100],
@@ -2118,15 +2119,15 @@ const styles = StyleSheet.create({
     fontSize: Typography.size.sm,
     fontFamily: Typography.family.bold,
     flex: 1,
-    marginRight: 6,
+    marginRight: 8,
   },
   proBudgetStatusBadge: {
-    paddingHorizontal: 6,
+    paddingHorizontal: 8,
     paddingVertical: 2,
-    borderRadius: 6,
+    borderRadius: 8,
   },
   proBudgetStatusText: {
-    fontSize: 9,
+    fontSize: 11,
     fontFamily: Typography.family.bold,
     textTransform: 'uppercase',
   },
@@ -2138,7 +2139,7 @@ const styles = StyleSheet.create({
     fontFamily: Typography.family.bold,
   },
   proBudgetLimit: {
-    fontSize: 10,
+    fontSize: 11,
     fontFamily: Typography.family.medium,
     marginTop: 1,
   },
@@ -2146,7 +2147,7 @@ const styles = StyleSheet.create({
     height: 5,
     borderRadius: 3,
     overflow: 'hidden',
-    marginBottom: 6,
+    marginBottom: 8,
   },
   proBudgetFill: {
     height: '100%',
@@ -2158,7 +2159,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   proBudgetPercent: {
-    fontSize: 10,
+    fontSize: 11,
     fontFamily: Typography.family.medium,
   },
 
@@ -2178,7 +2179,7 @@ const styles = StyleSheet.create({
   },
   proDebtCard: {
     flex: 1,
-    padding: 14,
+    padding: 16,
     ...Layout.shadows.sm,
     borderWidth: 1,
     borderColor: Colors.gray[100],
@@ -2194,7 +2195,7 @@ const styles = StyleSheet.create({
   debtIconBox: {
     width: 32,
     height: 32,
-    borderRadius: 10,
+    borderRadius: 12,
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -2203,7 +2204,7 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   debtTypeCaps: {
-    fontSize: 9,
+    fontSize: 11,
     fontFamily: Typography.family.bold,
     letterSpacing: 0.5,
     marginBottom: 2,
@@ -2214,7 +2215,7 @@ const styles = StyleSheet.create({
     marginBottom: 1,
   },
   debtStatusSub: {
-    fontSize: 10,
+    fontSize: 11,
     fontFamily: Typography.family.regular,
   },
 
@@ -2233,14 +2234,14 @@ const styles = StyleSheet.create({
   safeSpendOverline: {
     flex: 1,
     color: 'rgba(255,255,255,0.65)',
-    fontSize: 10.5,
+    fontSize: 11.5,
     fontFamily: Typography.family.bold,
     letterSpacing: 0.7,
   },
   safeSpendPillsRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 8,
   },
   safeSpendStatusPill: {
     paddingHorizontal: 8,
@@ -2248,16 +2249,16 @@ const styles = StyleSheet.create({
     borderRadius: 999,
   },
   safeSpendPill: {
-    paddingHorizontal: 9,
+    paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 999,
   },
   safeSpendDivider: {
     height: 1,
-    marginVertical: 10,
+    marginVertical: 12,
   },
   safeSpendPillText: {
-    fontSize: 10,
+    fontSize: 11,
     fontFamily: Typography.family.bold,
   },
   safeSpendValueRow: {
@@ -2287,7 +2288,7 @@ const styles = StyleSheet.create({
     height: 6,
     borderRadius: 999,
     overflow: 'hidden',
-    marginTop: 10,
+    marginTop: 12,
     marginBottom: 8,
   },
   safeSpendFill: {
@@ -2314,7 +2315,7 @@ const styles = StyleSheet.create({
     height: 24,
   },
   safeSpendMetaLabel: {
-    fontSize: 9.5,
+    fontSize: 11.5,
     fontFamily: Typography.family.medium,
   },
   safeSpendMetaVal: {

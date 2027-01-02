@@ -121,7 +121,7 @@ export const AllocationWizardSheet: React.FC<AllocationWizardSheetProps> = ({
             </Pressable>
           </View>
 
-          <ScrollView style={{ maxHeight: 370 }} contentContainerStyle={{ gap: 10 }}>
+          <ScrollView style={{ maxHeight: 370 }} contentContainerStyle={{ gap: 12 }}>
             {rows.map((row, idx) => {
               const hasDest = row.dest_type !== 'none' && row.dest_id !== null;
               return (
@@ -194,7 +194,7 @@ export const AllocationWizardSheet: React.FC<AllocationWizardSheetProps> = ({
               </Pressable>
             )}
 
-            <View style={{ flexDirection: 'row', gap: 10 }}>
+            <View style={{ flexDirection: 'row', gap: 12 }}>
               <Pressable
                 onPress={() => handleAction('track_only')}
                 disabled={submitting}
@@ -229,21 +229,21 @@ export const AllocationWizardSheet: React.FC<AllocationWizardSheetProps> = ({
 
 const styles = StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.52)', justifyContent: 'flex-end' },
-  sheet: { paddingHorizontal: Layout.spacing.lg, paddingTop: 10, paddingBottom: 24, gap: 14 },
+  sheet: { paddingHorizontal: Layout.spacing.lg, paddingTop: 12, paddingBottom: 24, gap: 16 },
   handle: { width: 38, height: 4, borderRadius: 2, alignSelf: 'center' },
-  header: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   title: { fontSize: Typography.size.lg, fontFamily: Typography.family.bold },
   subtitle: { fontSize: 12, fontFamily: Typography.family.regular, marginTop: 2 },
   closeBtn: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
-  rowCard: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderWidth: 1 },
+  rowCard: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderWidth: 1 },
   rowTitle: { fontSize: 13, fontFamily: Typography.family.bold },
   rowMeta: { fontSize: 11, fontFamily: Typography.family.regular, marginTop: 1 },
-  amtInput: { width: 82, paddingVertical: 6, paddingHorizontal: 8, borderRadius: 8, borderWidth: 1, textAlign: 'right', fontSize: 13, fontFamily: Typography.family.bold },
+  amtInput: { width: 82, paddingVertical: 8, paddingHorizontal: 8, borderRadius: 8, borderWidth: 1, textAlign: 'right', fontSize: 13, fontFamily: Typography.family.bold },
   plannedText: { fontSize: 13, fontFamily: Typography.family.bold, fontVariant: ['tabular-nums'] },
-  actions: { gap: 10, marginTop: 4 },
-  primaryBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 14 },
+  actions: { gap: 12, marginTop: 4 },
+  primaryBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 16 },
   primaryBtnText: { color: '#FFFFFF', fontSize: 14, fontFamily: Typography.family.bold },
-  secondaryBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 12 },
+  secondaryBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 12 },
   secondaryBtnText: { fontSize: 13, fontFamily: Typography.family.bold },
   pressed: { opacity: 0.92, transform: [{ scale: 0.97 }] },
 });

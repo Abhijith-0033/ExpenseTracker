@@ -198,7 +198,7 @@ export default function QuickGuideScreen() {
     {
       id: 'future-calendar',
       title: 'Future Cash Flow Forecast',
-      icon: <Sparkles size={20} color="#0BA5EC" />,
+      icon: <Sparkles size={20} color="#0369A1" />,
       tagline: 'Project your running balance 30 days into the future.',
       content: [
         'The Future Forecast engine uses predictive algorithms to plot your future daily balance based on scheduled transactions, upcoming bills, and historical spending velocity.'
@@ -701,7 +701,7 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.white,
     borderRadius: Layout.radius.md,
     paddingHorizontal: 12,
-    paddingVertical: 10,
+    paddingVertical: 12,
     borderWidth: 1,
     borderColor: Colors.gray[200],
     marginBottom: 4,
@@ -719,7 +719,7 @@ const styles = StyleSheet.create({
   },
   tabPill: {
     paddingHorizontal: 12,
-    paddingVertical: 6,
+    paddingVertical: 8,
     borderRadius: Layout.radius.full,
     backgroundColor: Colors.white,
     borderWidth: 1,
@@ -773,7 +773,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    padding: 14,
+    padding: 16,
   },
   sectionTitleRow: {
     flexDirection: 'row',
@@ -784,7 +784,7 @@ const styles = StyleSheet.create({
   iconContainer: {
     width: 38,
     height: 38,
-    borderRadius: 10,
+    borderRadius: 12,
     backgroundColor: Colors.gray[50],
     justifyContent: 'center',
     alignItems: 'center',
@@ -819,7 +819,7 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.gray[50],
     borderRadius: Layout.radius.md,
     padding: 12,
-    marginTop: 6,
+    marginTop: 8,
     marginBottom: 8,
     borderLeftWidth: 3,
     borderLeftColor: Colors.primary[500],
@@ -828,7 +828,7 @@ const styles = StyleSheet.create({
     fontSize: Typography.size.xs + 1,
     fontFamily: Typography.family.bold,
     color: Colors.gray[900],
-    marginBottom: 6,
+    marginBottom: 8,
   },
   stepText: {
     fontSize: Typography.size.xs,
@@ -909,7 +909,7 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   certMiniText: {
-    fontSize: 7,
+    fontSize: 11,
     color: 'rgba(255,255,255,0.8)',
     fontFamily: Typography.family.bold,
     textAlign: 'center',
@@ -936,7 +936,7 @@ const styles = StyleSheet.create({
     marginTop: Layout.spacing.xs,
   },
   certCardNum: {
-    fontSize: 10,
+    fontSize: 11,
     fontFamily: Typography.family.regular,
     color: 'rgba(255,255,255,0.6)',
     marginTop: 2,
@@ -973,7 +973,7 @@ const styles = StyleSheet.create({
   supportIconCircle: {
     width: 44,
     height: 44,
-    borderRadius: 22,
+    borderRadius: 24,
     backgroundColor: Colors.primary[50],
     justifyContent: 'center',
     alignItems: 'center',

@@ -257,7 +257,7 @@ export default function AddInvestmentScreen() {
           />
 
           {['mutual_fund', 'stock', 'gold'].includes(type) && (
-            <View style={{ flexDirection: 'row', gap: 10 }}>
+            <View style={{ flexDirection: 'row', gap: 12 }}>
               <View style={{ flex: 1 }}>
                 <Text style={[styles.fieldLabel, { color: colors.gray[600] }]}>NAV / Price (₹)</Text>
                 <TextInput
@@ -284,7 +284,7 @@ export default function AddInvestmentScreen() {
           )}
 
           {['fd', 'rd', 'ppf', 'epf', 'ssy'].includes(type) && (
-            <View style={{ flexDirection: 'row', gap: 10 }}>
+            <View style={{ flexDirection: 'row', gap: 12 }}>
               <View style={{ flex: 1 }}>
                 <Text style={[styles.fieldLabel, { color: colors.gray[600] }]}>Interest Rate (% p.a.)</Text>
                 <TextInput
@@ -325,7 +325,7 @@ export default function AddInvestmentScreen() {
           />
 
           <View style={styles.switchRow}>
-            <View style={{ flex: 1, marginRight: 10 }}>
+            <View style={{ flex: 1, marginRight: 12 }}>
               <Text style={[styles.switchTitle, { color: colors.gray[900] }]}>Deduct from Bank Account</Text>
               <Text style={[styles.switchSub, { color: colors.gray[500] }]}>
                 Records an atomic transfer from chosen account without inflating expenses
@@ -340,7 +340,7 @@ export default function AddInvestmentScreen() {
           </View>
 
           {deductFromAccount && accounts.length > 0 && (
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 6 }}>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 8 }}>
               {accounts.map((acc) => {
                 const selected = acc.id === selectedAccountId;
                 return (
@@ -367,7 +367,7 @@ export default function AddInvestmentScreen() {
 
           {taxSection && (
             <View style={styles.switchRow}>
-              <View style={{ flex: 1, marginRight: 10 }}>
+              <View style={{ flex: 1, marginRight: 12 }}>
                 <Text style={[styles.switchTitle, { color: colors.gray[900] }]}>
                   Sync to Tax Planner ({taxSection})
                 </Text>
@@ -424,7 +424,7 @@ const styles = StyleSheet.create({
   scrollContent: { padding: Layout.spacing.md, gap: 12, paddingBottom: 40 },
   label: { fontSize: 13, fontFamily: Typography.family.bold },
   typeGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  typeChip: { paddingHorizontal: 12, paddingVertical: 7, borderWidth: 1 },
+  typeChip: { paddingHorizontal: 12, paddingVertical: 8, borderWidth: 1 },
   typeChipText: { fontSize: 12, fontFamily: Typography.family.bold },
   amfiSearchBtn: {
     flexDirection: 'row',
@@ -439,7 +439,7 @@ const styles = StyleSheet.create({
   fieldLabel: { fontSize: 12, fontFamily: Typography.family.bold, marginTop: 4 },
   input: {
     padding: 12,
-    borderRadius: 10,
+    borderRadius: 12,
     borderWidth: 1,
     fontSize: Typography.size.sm,
     fontFamily: Typography.family.medium,
@@ -461,14 +461,14 @@ const styles = StyleSheet.create({
   },
   switchTitle: { fontSize: 13, fontFamily: Typography.family.bold },
   switchSub: { fontSize: 11, fontFamily: Typography.family.regular, marginTop: 2 },
-  accChip: { paddingHorizontal: 12, paddingVertical: 7 },
+  accChip: { paddingHorizontal: 12, paddingVertical: 8 },
   saveBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    paddingVertical: 15,
-    marginTop: 6,
+    paddingVertical: 16,
+    marginTop: 8,
   },
   saveBtnText: { color: '#FFFFFF', fontSize: Typography.size.md, fontFamily: Typography.family.bold },
   pressed: { opacity: 0.92, transform: [{ scale: 0.97 }] },

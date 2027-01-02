@@ -131,7 +131,7 @@ function FinancialReportContent() {
                             xAxisThickness={0}
                             yAxisThickness={0}
                             xAxisLabelTextStyle={{ color: colors.gray[500], fontSize: 12 }}
-                            yAxisTextStyle={{color: colors.gray[500], fontSize: 10}}
+                            yAxisTextStyle={{color: colors.gray[500], fontSize: 11}}
                             noOfSections={3}
                             maxValue={Math.max(report.incomeTotal, report.expenseTotal) * 1.2 || 100}
                             isAnimated
@@ -166,7 +166,7 @@ function FinancialReportContent() {
                                 {report.categoryBreakdown.slice(0, 5).map((cat, i) => (
                                     <View key={i} style={styles.catRow}>
                                         <View style={{flexDirection: 'row', alignItems: 'center'}}>
-                                            <View style={{width: 10, height: 10, borderRadius: 5, backgroundColor: piePalette[i % 5], marginRight: 8}} />
+                                            <View style={{width: 10, height: 10, borderRadius: 4, backgroundColor: piePalette[i % 5], marginRight: 8}} />
                                             <Text style={[styles.catName, { color: colors.gray[700] }]}>{cat.category}</Text>
                                         </View>
                                         <Text style={[styles.catVal, { color: colors.gray[900] }]}>{formatCurrency(cat.total)}</Text>

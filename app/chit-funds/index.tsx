@@ -565,7 +565,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   },
   filterTab: {
     flex: 1,
-    paddingVertical: 10,
+    paddingVertical: 12,
     paddingHorizontal: 12,
     borderRadius: Layout.radius.md,
     alignItems: 'center',
@@ -593,7 +593,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     marginBottom: 12,
-    paddingLeft: 10,
+    paddingLeft: 12,
   },
   actionBtn: {
     width: 72,

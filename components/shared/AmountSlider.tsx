@@ -204,7 +204,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   pctPill: {
-    paddingHorizontal: 10,
+    paddingHorizontal: 12,
     paddingVertical: 3,
   },
   pctText: {
@@ -247,7 +247,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     marginTop: 2,
-    marginBottom: 10,
+    marginBottom: 12,
   },
   scaleText: {
     fontSize: 11,
@@ -259,7 +259,7 @@ const styles = StyleSheet.create({
   },
   presetChip: {
     flex: 1,
-    paddingVertical: 7,
+    paddingVertical: 8,
     alignItems: 'center',
     borderWidth: 1,
   },

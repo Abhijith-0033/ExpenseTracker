@@ -347,7 +347,7 @@ const styles = StyleSheet.create({
         width: 8,
         height: 8,
         borderRadius: 4,
-        marginRight: 6,
+        marginRight: 8,
     },
     legendLabel: {
         fontSize: Typography.size.xs,
@@ -392,7 +392,7 @@ const styles = StyleSheet.create({
     },
     dashboardHeader: {
         alignItems: 'center',
-        marginBottom: 10,
+        marginBottom: 12,
     },
     dashboardMonthLabel: {
         fontSize: Typography.size.md,

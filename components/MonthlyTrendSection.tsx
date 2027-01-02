@@ -148,9 +148,9 @@ const styles = StyleSheet.create({
         alignSelf: 'flex-start',
     },
     toggle: {
-        paddingVertical: 6,
+        paddingVertical: 8,
         paddingHorizontal: 12,
-        borderRadius: 6,
+        borderRadius: 8,
     },
     toggleActive: {
         backgroundColor: Colors.white,

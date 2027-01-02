@@ -385,7 +385,7 @@ const styles = StyleSheet.create({
   ruleBanner: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 12,
     marginHorizontal: Layout.spacing.md,
     marginTop: Layout.spacing.sm,
     padding: 12,
@@ -396,9 +396,9 @@ const styles = StyleSheet.create({
   changeRuleBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 10,
-    paddingVertical: 7,
+    gap: 4,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
   },
   changeRuleText: { fontSize: 11, fontFamily: Typography.family.bold },
   filterRow: {
@@ -410,7 +410,7 @@ const styles = StyleSheet.create({
   },
   filterChip: {
     paddingHorizontal: 12,
-    paddingVertical: 7,
+    paddingVertical: 8,
     borderWidth: 1,
   },
   filterChipText: { fontSize: 12, fontFamily: Typography.family.bold },
@@ -418,7 +418,7 @@ const styles = StyleSheet.create({
   card: {
     padding: Layout.spacing.md,
     borderWidth: 1,
-    gap: 10,
+    gap: 12,
     ...Layout.shadows.sm,
   },
   cardTop: {
@@ -435,7 +435,7 @@ const styles = StyleSheet.create({
   badgesRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 8,
     flexWrap: 'wrap',
   },
   sugPill: {
@@ -446,7 +446,7 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
     borderRadius: 999,
   },
-  sugText: { fontSize: 10, fontFamily: Typography.family.bold },
+  sugText: { fontSize: 11, fontFamily: Typography.family.bold },
   activePill: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -460,9 +460,9 @@ const styles = StyleSheet.create({
   chip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 8,
     paddingHorizontal: 12,
-    paddingVertical: 7,
+    paddingVertical: 8,
     borderWidth: 1,
   },
   chipText: { fontSize: 12, fontFamily: Typography.family.medium },
@@ -475,7 +475,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    paddingVertical: 14,
+    paddingVertical: 16,
   },
   confirmBtnText: {
     color: '#FFFFFF',

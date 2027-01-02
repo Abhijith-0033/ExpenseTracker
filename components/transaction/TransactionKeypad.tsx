@@ -41,6 +41,10 @@ export const TransactionKeypad: React.FC<TransactionKeypadProps> = ({
       <Pressable
         key={value}
         onPress={() => onPress(value)}
+        accessibilityRole="button"
+        accessibilityLabel={
+          value === '+' ? 'Add' : value === '-' ? 'Subtract' : value === '*' ? 'Multiply' : value === '/' ? 'Divide' : value === '.' ? 'Decimal point' : label
+        }
         style={({ pressed }) => [
           styles.key,
           isOperator && [
@@ -94,6 +98,8 @@ export const TransactionKeypad: React.FC<TransactionKeypadProps> = ({
         {renderKey('0', '0')}
         <Pressable
           onPress={onClear}
+          accessibilityRole="button"
+          accessibilityLabel="Clear amount"
           style={({ pressed }) => [styles.key, styles.dangerKey, pressed && styles.keyPressed]}
         >
           <Text style={[styles.keyText, styles.dangerKeyText]}>C</Text>
@@ -107,6 +113,9 @@ export const TransactionKeypad: React.FC<TransactionKeypadProps> = ({
         <Pressable
           onPress={onDelete}
           onLongPress={onClear}
+          accessibilityRole="button"
+          accessibilityLabel="Delete last digit"
+          accessibilityHint="Long press to clear entire amount"
           style={({ pressed }) => [styles.actionBtn, styles.backspaceBtn, pressed && styles.keyPressed]}
         >
           <Delete size={20} color={Colors.gray[600]} />
@@ -115,6 +124,8 @@ export const TransactionKeypad: React.FC<TransactionKeypadProps> = ({
         {/* Equals (=) */}
         <Pressable
           onPress={onEvaluate}
+          accessibilityRole="button"
+          accessibilityLabel="Evaluate expression"
           style={({ pressed }) => [
             styles.actionBtn,
             styles.equalsBtn,
@@ -128,6 +139,9 @@ export const TransactionKeypad: React.FC<TransactionKeypadProps> = ({
         {/* Save Button */}
         <Pressable
           onPress={canSave && !disabled ? onSubmit : undefined}
+          accessibilityRole="button"
+          accessibilityLabel={submitLabel}
+          accessibilityState={{ disabled: !canSave || disabled }}
           style={({ pressed }) => [
             styles.saveBtn,
             { backgroundColor: canSave ? typeColor : Colors.gray[300] },
@@ -149,7 +163,7 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.white,
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
-    paddingTop: 10,
+    paddingTop: 12,
     paddingHorizontal: 12,
     paddingBottom: 0,
     shadowColor: '#000',
@@ -160,19 +174,19 @@ const styles = StyleSheet.create({
   },
   gridRow: {
     flexDirection: 'row',
-    marginBottom: 6,
-    gap: 6,
+    marginBottom: 8,
+    gap: 8,
   },
   key: {
     flex: 1,
     height: 48,
-    borderRadius: 14,
+    borderRadius: 16,
     backgroundColor: Colors.gray[50],
     alignItems: 'center',
     justifyContent: 'center',
   },
   operatorKey: {
-    borderRadius: 14,
+    borderRadius: 16,
   },
   dangerKey: {
     backgroundColor: Colors.danger[50],
@@ -198,7 +212,7 @@ const styles = StyleSheet.create({
   actionBtn: {
     width: 52,
     height: 50,
-    borderRadius: 14,
+    borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -216,7 +230,7 @@ const styles = StyleSheet.create({
   saveBtn: {
     flex: 1,
     height: 50,
-    borderRadius: 14,
+    borderRadius: 16,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',

@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, StyleSheet, ScrollView, Pressable, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet, Pressable, TouchableOpacity } from 'react-native';
 import { format } from 'date-fns';
 import { ArrowLeftRight } from 'lucide-react-native';
 import { Typography, Layout } from '../../constants/Theme';
@@ -67,6 +67,8 @@ export const FieldChips: React.FC<FieldChipsProps> = ({
       <Pressable
         key={label}
         onPress={onPress}
+        accessibilityRole="button"
+        accessibilityLabel={value ? `${label}: ${value}` : `Select ${label}`}
         style={({ pressed }) => [
           styles.chip,
           isSet
@@ -77,7 +79,11 @@ export const FieldChips: React.FC<FieldChipsProps> = ({
         ]}
       >
         <Text style={styles.emoji}>{emoji}</Text>
-        <Text style={[styles.chipText, isSet ? { color: colors.gray[900] } : { color: colors.gray[400] }]}>
+        <Text
+          style={[styles.chipText, isSet ? { color: colors.gray[900] } : { color: colors.gray[400] }]}
+          numberOfLines={1}
+          ellipsizeMode="tail"
+        >
           {value || `${label}`}
         </Text>
       </Pressable>
@@ -86,11 +92,7 @@ export const FieldChips: React.FC<FieldChipsProps> = ({
 
   return (
     <View style={styles.wrapper}>
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.scrollContent}
-      >
+      <View style={styles.wrapContent}>
         {/* Date Chip */}
         {renderChip('Date', dateLabel, '📅', onDatePress)}
 
@@ -115,6 +117,8 @@ export const FieldChips: React.FC<FieldChipsProps> = ({
             )}
             <TouchableOpacity
               onPress={onSwapAccounts}
+              accessibilityRole="button"
+              accessibilityLabel="Swap from and to accounts"
               style={[styles.swapBtn, { borderColor: colors.gray[200], backgroundColor: colors.white }]}
               activeOpacity={0.7}
             >
@@ -156,31 +160,36 @@ export const FieldChips: React.FC<FieldChipsProps> = ({
         {/* Note / Description Chip */}
         {renderChip(
           'Note',
-          description ? (description.length > 14 ? `${description.slice(0, 14)}...` : description) : undefined,
+          description ? (description.length > 18 ? `${description.slice(0, 18)}...` : description) : undefined,
           '📝',
           onNotePress
         )}
-      </ScrollView>
+      </View>
     </View>
   );
 };
 
 const styles = StyleSheet.create({
   wrapper: {
-    marginVertical: 6,
+    marginVertical: 8,
   },
-  scrollContent: {
+  wrapContent: {
     paddingHorizontal: 16,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
     gap: 8,
     alignItems: 'center',
   },
   chip: {
-    height: 38,
-    borderRadius: 19,
+    minHeight: 44,
+    borderRadius: 24,
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 14,
-    gap: 6,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    gap: 8,
+    maxWidth: '92%',
   },
   unsetChip: {
     borderWidth: 1.5,
@@ -201,11 +210,13 @@ const styles = StyleSheet.create({
   chipText: {
     fontSize: Typography.size.xs,
     fontFamily: Typography.family.bold,
+    flexShrink: 1,
+    maxWidth: 200,
   },
   swapBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    width: 44,
+    height: 44,
+    borderRadius: 24,
     borderWidth: 1.5,
     alignItems: 'center',
     justifyContent: 'center',

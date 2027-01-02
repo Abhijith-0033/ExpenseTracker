@@ -52,7 +52,7 @@ export const SwipeableRow: React.FC<SwipeableRowProps> = ({
         {onDelete && (
           <View style={{ flex: 1 }}>
             <TouchableOpacity 
-              style={[styles.action, { backgroundColor: colors.danger[500] || '#F04438' }]}
+              style={[styles.action, { backgroundColor: colors.danger[500] || '#B53737' }]}
               onPress={() => {
                 swipeableRef.current?.close();
                 onDelete?.();
@@ -78,7 +78,7 @@ export const SwipeableRow: React.FC<SwipeableRowProps> = ({
       <View style={{ flexDirection: 'row' }}>
         {onDuplicate && (
           <TouchableOpacity 
-            style={[styles.action, { backgroundColor: '#12B76A', width: 72 }]}
+            style={[styles.action, { backgroundColor: '#265E3F', width: 72 }]}
             onPress={() => { 
               swipeableRef.current?.close(); 
               onDuplicate?.(); 
@@ -132,7 +132,7 @@ const styles = StyleSheet.create({
   },
   actionLabel: {
     color: 'white',
-    fontSize: 10,
+    fontSize: 11,
     fontFamily: Typography.family.bold,
     marginTop: 4,
     textTransform: 'uppercase',

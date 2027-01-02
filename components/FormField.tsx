@@ -100,7 +100,7 @@ export const FormField: React.FC<FormFieldProps> = ({
 
   const animatedBorderColor = borderColor.interpolate({
     inputRange: [0, 1, 2],
-    outputRange: [colors.gray[200], colors.primary[600], '#F04438'],
+    outputRange: [colors.gray[200], colors.primary[600], '#B53737'],
   });
 
   const animatedBorderWidth = borderColor.interpolate({
@@ -182,7 +182,7 @@ const styles = StyleSheet.create({
   },
   labelRow: {
     flexDirection: 'row',
-    marginBottom: 6,
+    marginBottom: 8,
     alignItems: 'center',
   },
   label: {
@@ -193,7 +193,7 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5,
   },
   required: {
-    color: '#F04438',
+    color: '#B53737',
     marginLeft: 2,
     fontSize: Typography.size.xs,
     fontFamily: Typography.family.bold,
@@ -208,7 +208,7 @@ const styles = StyleSheet.create({
   inputWrapper: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 14,
+    paddingHorizontal: 16,
     flex: 1,
   },
   input: {
@@ -223,7 +223,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 14,
+    paddingHorizontal: 16,
   },
   inputText: {
     fontSize: Typography.size.md,
@@ -241,6 +241,6 @@ const styles = StyleSheet.create({
   errorText: {
     fontSize: Typography.size.xs,
     fontFamily: Typography.family.medium,
-    color: '#F04438',
+    color: '#B53737',
   },
 });

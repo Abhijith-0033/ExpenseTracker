@@ -85,7 +85,7 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
   labelText: {
-    fontSize: 10,
+    fontSize: 11,
     fontFamily: Typography.family.medium,
   },
 });

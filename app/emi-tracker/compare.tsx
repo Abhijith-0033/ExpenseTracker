@@ -312,7 +312,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     fontSize: 11,
     fontFamily: Typography.family.regular,
     color: colors.gray[600],
-    marginTop: 6,
+    marginTop: 8,
     lineHeight: 16,
   },
   card: {

@@ -23,69 +23,9 @@ import { SuccessAnimation } from '../components/SuccessAnimation';
 import { safeBack } from '../utils/navigation';
 import { TransactionForm } from '../components/transaction/TransactionForm';
 import { ConfirmActionSheet } from '../components/ConfirmActionSheet';
+import { evaluateMathExpression } from '../utils/mathExpression';
 
 const { width } = Dimensions.get('window');
-
-function evaluateExpression(expr: string): number {
-    const normalized = expr.replace(/×/g, '*').replace(/÷/g, '/');
-    const safe = normalized.replace(/[^0-9+\-*/.]/g, '');
-    if (!safe) return 0;
-
-    const tokens = safe.match(/(\d+\.?\d*|\.\d+)|([-+*/])/g);
-    if (!tokens || tokens.length === 0) return parseFloat(safe) || 0;
-
-    const values: number[] = [];
-    const ops: string[] = [];
-
-    let i = 0;
-    let firstVal = parseFloat(tokens[0]);
-    if (isNaN(firstVal)) {
-        if (tokens[0] === '-' && tokens[1]) {
-            firstVal = -parseFloat(tokens[1]);
-            i = 2;
-        } else {
-            firstVal = 0;
-            i = 1;
-        }
-    } else {
-        i = 1;
-    }
-    if (isNaN(firstVal)) firstVal = 0;
-    values.push(firstVal);
-
-    while (i < tokens.length) {
-        const op = tokens[i];
-        const nextStr = tokens[i + 1];
-        if (!nextStr) break;
-        const nextVal = parseFloat(nextStr);
-        if (isNaN(nextVal)) {
-            i += 2;
-            continue;
-        }
-
-        if (op === '*' || op === '/') {
-            const prevVal = values.pop() ?? 0;
-            if (op === '*') {
-                values.push(prevVal * nextVal);
-            } else {
-                values.push(nextVal !== 0 ? prevVal / nextVal : 0);
-            }
-        } else if (op === '+' || op === '-') {
-            ops.push(op);
-            values.push(nextVal);
-        }
-        i += 2;
-    }
-
-    let result = values[0] ?? 0;
-    for (let j = 0; j < ops.length; j++) {
-        const val = values[j + 1] ?? 0;
-        if (ops[j] === '+') result += val;
-        else if (ops[j] === '-') result -= val;
-    }
-
-    return isFinite(result) && !isNaN(result) ? result : 0;
-}
 
 export default function AddTransferScreen() {
     const router = useRouter();
@@ -96,7 +36,7 @@ export default function AddTransferScreen() {
     const [display, setDisplay] = useState('0');
     const [description, setDescription] = useState('');
     const [fromAccount, setFromAccount] = useState<any>(accounts[0] || null);
-    const [toAccount, setToAccount] = useState<any>(accounts[1] || accounts[0] || null);
+    const [toAccount, setToAccount] = useState<any>(accounts.length > 1 ? accounts[1] : null);
     const [date, setDate] = useState(new Date());
     const [showDatePicker, setShowDatePicker] = useState(false);
     const [isSubmitting, setIsSubmitting] = useState(false);
@@ -109,14 +49,6 @@ export default function AddTransferScreen() {
         title: string;
         description: string;
     } | null>(null);
-
-    const [initializing, setInitializing] = useState(true);
-    React.useEffect(() => {
-        const task = InteractionManager.runAfterInteractions(() => {
-            setInitializing(false);
-        });
-        return () => task.cancel();
-    }, []);
     
     useFocusEffect(
         React.useCallback(() => {
@@ -131,18 +63,10 @@ export default function AddTransferScreen() {
         if (accounts.length > 0) {
             if (!fromAccount) {
                 setFromAccount(accounts[0]);
-                if (accounts.length > 1) {
-                    setToAccount(accounts[1]);
-                } else {
-                    setToAccount(accounts[0]);
-                }
-            } else if (!toAccount) {
-                if (accounts.length > 1) {
-                    const other = accounts.find(a => a.id !== fromAccount.id);
-                    setToAccount(other || accounts[0]);
-                } else {
-                    setToAccount(accounts[0]);
-                }
+                setToAccount(accounts.length > 1 ? accounts[1] : null);
+            } else if (!toAccount && accounts.length > 1) {
+                const other = accounts.find(a => a.id !== fromAccount.id);
+                if (other) setToAccount(other);
             }
         }
     }, [accounts, fromAccount, toAccount]);
@@ -213,7 +137,7 @@ export default function AddTransferScreen() {
         if (isSubmittingRef.current) return;
         isSubmittingRef.current = true;
 
-        const finalAmount = evaluateExpression(display);
+        const finalAmount = evaluateMathExpression(display);
         const newErrors: Record<string, string> = {};
 
         if (finalAmount <= 0) {
@@ -272,14 +196,6 @@ export default function AddTransferScreen() {
         }
     };
 
-    if (initializing) {
-        return (
-            <View style={[styles.container, { backgroundColor: colors.gray[50], paddingTop: insets.top, justifyContent: 'center', alignItems: 'center' }]}>
-                <ActivityIndicator size="large" color={colors.primary[500]} />
-            </View>
-        );
-    }
-
     return (
         <>
             <TransactionForm
@@ -328,7 +244,7 @@ const styles = StyleSheet.create({
         backgroundColor: Colors.gray[50],
     },
     header: {
-        paddingBottom: 30,
+        paddingBottom: 32,
         borderBottomLeftRadius: 32,
         borderBottomRightRadius: 32,
     },
@@ -356,7 +272,7 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         justifyContent: 'center',
         alignItems: 'center',
-        marginBottom: 30,
+        marginBottom: 32,
     },
     currencySymbol: {
         fontSize: Typography.size.xxxl,
@@ -394,17 +310,17 @@ const styles = StyleSheet.create({
     pillIconContainer: {
         width: 36,
         height: 36,
-        borderRadius: 18,
+        borderRadius: 20,
         backgroundColor: Colors.primary[50],
         justifyContent: 'center',
         alignItems: 'center',
-        marginRight: 10,
+        marginRight: 12,
     },
     pillContent: {
         flex: 1,
     },
     pillLabel: {
-        fontSize: 10,
+        fontSize: 11,
         fontFamily: Typography.family.bold,
         color: Colors.gray[400],
     },
@@ -447,7 +363,7 @@ const styles = StyleSheet.create({
         color: 'white',
         fontFamily: Typography.family.medium,
         marginTop: -20,
-        marginBottom: 10,
+        marginBottom: 12,
         textAlign: 'center',
         backgroundColor: 'rgba(240, 68, 56, 0.3)',
         alignSelf: 'center',
@@ -456,16 +372,16 @@ const styles = StyleSheet.create({
         borderRadius: 8,
     },
     pillErrorText: {
-        fontSize: 10,
+        fontSize: 11,
         color: 'white',
         fontFamily: Typography.family.bold,
-        marginTop: 6,
+        marginTop: 8,
         textAlign: 'center',
         backgroundColor: 'rgba(240, 68, 56, 0.3)',
         alignSelf: 'center',
-        paddingHorizontal: 10,
+        paddingHorizontal: 12,
         paddingVertical: 2,
-        borderRadius: 6,
+        borderRadius: 8,
     },
     noteInput: {
         flex: 1,

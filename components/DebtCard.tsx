@@ -151,7 +151,7 @@ const styles = StyleSheet.create({
     borderRadius: 24,
     justifyContent: 'center',
     alignItems: 'center',
-    marginRight: 14,
+    marginRight: 16,
   },
   details: {
     flex: 1,
@@ -160,7 +160,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 6,
+    marginBottom: 8,
     gap: 8,
   },
   name: {
@@ -194,7 +194,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    paddingHorizontal: 10,
+    paddingHorizontal: 12,
     paddingVertical: 4,
     borderWidth: 1,
   },
@@ -218,7 +218,7 @@ const styles = StyleSheet.create({
   },
   actionText: {
     color: 'white',
-    fontSize: 10,
+    fontSize: 11,
     marginTop: 4,
     fontWeight: '600',
   },

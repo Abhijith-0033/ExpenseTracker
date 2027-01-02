@@ -452,7 +452,7 @@ function ScheduledExpensesContent() {
                     <View style={[styles.cardDivider, { backgroundColor: colors.gray[100] }]} />
                     <View style={styles.cardBottom}>
                       <View style={styles.scheduleInfo}>
-                        <Clock size={13} color={colors.gray[400]} style={{ marginRight: 6 }} />
+                        <Clock size={13} color={colors.gray[400]} style={{ marginRight: 8 }} />
                         <Text style={[styles.scheduleDays, { color: colors.gray[500] }]} numberOfLines={1}>
                           {getDaysFormatted(item.days_of_week)} at {item.scheduled_time}
                         </Text>
@@ -615,7 +615,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     ...Layout.shadows.sm
   },
   backBtn: { 
-    padding: 10, 
+    padding: 12, 
     backgroundColor: colors.white, 
     borderRadius: 12,
     borderWidth: 1,
@@ -623,7 +623,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     ...Layout.shadows.sm
   },
   addBtn: { 
-    padding: 10, 
+    padding: 12, 
     backgroundColor: colors.primary[500], 
     borderRadius: 12,
     ...Layout.shadows.sm
@@ -650,7 +650,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     alignItems: 'center',
   },
   statsLabel: { 
-    fontSize: 10, 
+    fontSize: 11, 
     fontFamily: Typography.family.bold, 
     color: colors.gray[400], 
     letterSpacing: 1,
@@ -682,7 +682,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     backgroundColor: colors.white,
     borderWidth: 1,
     borderColor: colors.gray[200],
-    borderRadius: 14,
+    borderRadius: 16,
     paddingHorizontal: 12,
     height: 48,
     ...Layout.shadows.sm
@@ -706,7 +706,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   filterChip: {
     paddingHorizontal: 16,
     paddingVertical: 8,
-    borderRadius: 10,
+    borderRadius: 12,
     backgroundColor: colors.white,
     borderWidth: 1,
     borderColor: colors.gray[200],
@@ -730,7 +730,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   tabContainer: { 
     flexDirection: 'row', 
     backgroundColor: colors.gray[100], 
-    borderRadius: 14, 
+    borderRadius: 16, 
     padding: 4,
     marginBottom: 20,
     borderWidth: 1,
@@ -738,21 +738,21 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   },
   tab: { 
     flex: 1, 
-    paddingVertical: 10, 
+    paddingVertical: 12, 
     alignItems: 'center', 
-    borderRadius: 10 
+    borderRadius: 12 
   },
   activeTab: { backgroundColor: colors.white, ...Layout.shadows.sm },
   tabContent: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 8,
   },
   tabText: { fontSize: 13, fontFamily: Typography.family.medium, color: colors.gray[500] },
   activeTabText: { color: colors.gray[900], fontFamily: Typography.family.bold },
   tabBadge: {
     backgroundColor: colors.primary[500],
-    borderRadius: 10,
+    borderRadius: 12,
     minWidth: 16,
     height: 16,
     justifyContent: 'center',
@@ -760,7 +760,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     paddingHorizontal: 4,
   },
   tabBadgeText: {
-    fontSize: 9,
+    fontSize: 11,
     fontFamily: Typography.family.bold,
     color: '#FFFFFF',
   },
@@ -807,19 +807,19 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   },
   categoryBadge: {
     backgroundColor: colors.gray[100],
-    paddingHorizontal: 6,
+    paddingHorizontal: 8,
     paddingVertical: 2,
-    borderRadius: 6,
+    borderRadius: 8,
   },
   categoryBadgeText: {
-    fontSize: 10,
+    fontSize: 11,
     fontFamily: Typography.family.bold,
     color: colors.gray[600],
   },
   bullet: {
     fontSize: 12,
     color: colors.gray[300],
-    marginHorizontal: 6,
+    marginHorizontal: 8,
   },
   accountText: {
     fontSize: 12,
@@ -860,13 +860,13 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: isDark ? `${colors.success[500]}22` : colors.success[50],
-    borderRadius: 6,
-    paddingHorizontal: 6,
+    borderRadius: 8,
+    paddingHorizontal: 8,
     paddingVertical: 3,
-    marginTop: 6
+    marginTop: 8
   },
   autoCreateBadgeText: {
-    fontSize: 9,
+    fontSize: 11,
     fontFamily: Typography.family.bold,
     color: colors.success[700]
   },
@@ -874,13 +874,13 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: isDark ? `${colors.warning[500]}22` : colors.warning[50],
-    borderRadius: 6,
-    paddingHorizontal: 6,
+    borderRadius: 8,
+    paddingHorizontal: 8,
     paddingVertical: 3,
-    marginTop: 6
+    marginTop: 8
   },
   approvalBadgeText: {
-    fontSize: 9,
+    fontSize: 11,
     fontFamily: Typography.family.bold,
     color: colors.warning[700]
   },
@@ -896,7 +896,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     fontSize: 16,
     fontFamily: Typography.family.bold,
     color: colors.gray[700],
-    marginBottom: 6
+    marginBottom: 8
   },
   emptySub: {
     fontSize: 13,
@@ -909,7 +909,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     backgroundColor: colors.primary[500],
     paddingHorizontal: 24,
     paddingVertical: 12,
-    borderRadius: 14,
+    borderRadius: 16,
     ...Layout.shadows.md
   },
   emptyBtnText: {
@@ -924,8 +924,8 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     backgroundColor: colors.white,
-    borderRadius: 18,
-    padding: 14,
+    borderRadius: 20,
+    padding: 16,
     borderWidth: 1,
     borderColor: colors.gray[100],
     ...Layout.shadows.sm
@@ -939,7 +939,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   logIconContainer: {
     width: 40,
     height: 40,
-    borderRadius: 10,
+    borderRadius: 12,
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 12
@@ -960,12 +960,12 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     color: colors.gray[400]
   },
   statusBadge: {
-    paddingHorizontal: 6,
+    paddingHorizontal: 8,
     paddingVertical: 2,
-    borderRadius: 6,
+    borderRadius: 8,
   },
   statusBadgeText: {
-    fontSize: 9,
+    fontSize: 11,
     fontFamily: Typography.family.bold,
   },
   statusSuccess: { backgroundColor: isDark ? `${colors.success[500]}22` : colors.success[50] },
@@ -1019,7 +1019,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: isDark ? `${colors.warning[500]}22` : colors.warning[50],
-    borderRadius: 6,
+    borderRadius: 8,
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderWidth: 1,
@@ -1040,10 +1040,10 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
+    gap: 8,
     backgroundColor: colors.success[600],
     borderRadius: 12,
-    paddingVertical: 10,
+    paddingVertical: 12,
     ...Layout.shadows.sm
   },
   approveBtnText: {
@@ -1056,10 +1056,10 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
+    gap: 8,
     backgroundColor: '#EF4444',
     borderRadius: 12,
-    paddingVertical: 10,
+    paddingVertical: 12,
     ...Layout.shadows.sm
   },
   rejectBtnText: {

@@ -144,7 +144,7 @@ export default function ManageAccountsScreen() {
             <View style={[styles.card, { backgroundColor: colors.white, borderWidth: 1, borderColor: colors.gray[200], borderRadius: radius.lg }]}>
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
                     <View style={{ flex: 1, marginRight: 12 }}>
-                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                             <Text style={[styles.accName, { color: colors.gray[900] }]}>{item.name}</Text>
                             <View style={[styles.purposeBadge, { backgroundColor: `${pMeta.color}1A` }]}>
                                 <Text style={[styles.purposeBadgeText, { color: pMeta.color }]}>{pMeta.shortLabel}</Text>
@@ -156,7 +156,7 @@ export default function ManageAccountsScreen() {
                                 </View>
                             )}
                         </View>
-                        <Text style={[styles.accType, { color: colors.gray[500], marginTop: 6 }]}>{item.type}</Text>
+                        <Text style={[styles.accType, { color: colors.gray[500], marginTop: 8 }]}>{item.type}</Text>
                     </View>
                     <View style={{ alignItems: 'flex-end', justifyContent: 'center' }}>
                         <Text style={[styles.accBalance, { color: colors.gray[900], fontVariant: ['tabular-nums'] }]}>
@@ -217,7 +217,7 @@ export default function ManageAccountsScreen() {
                             </View>
 
                             <ScrollView showsVerticalScrollIndicator={false} style={{ maxHeight: 470 }}>
-                                <View style={{ gap: 14 }}>
+                                <View style={{ gap: 16 }}>
                                     <TextInput
                                         placeholder="Account Name (e.g., Bank)"
                                         placeholderTextColor={colors.gray[400]}
@@ -300,7 +300,7 @@ export default function ManageAccountsScreen() {
                                     </View>
 
                                     <View style={[styles.excludeRow, { backgroundColor: colors.gray[50], borderColor: colors.gray[200], borderRadius: radius.md }]}>
-                                        <View style={{ flex: 1, marginRight: 10 }}>
+                                        <View style={{ flex: 1, marginRight: 12 }}>
                                             <Text style={[styles.excludeTitle, { color: colors.gray[900] }]}>Hide from Main Balance</Text>
                                             <Text style={[styles.excludeSub, { color: colors.gray[500] }]}>
                                                 Keeps saved/emergency money out of daily spendable cash while keeping Net Worth accurate
@@ -392,27 +392,27 @@ const styles = StyleSheet.create({
         borderRadius: 999,
     },
     purposeBadgeText: {
-        fontSize: 10,
+        fontSize: 11,
         fontFamily: Typography.family.bold,
     },
     hiddenPill: {
         flexDirection: 'row',
         alignItems: 'center',
         gap: 4,
-        paddingHorizontal: 7,
+        paddingHorizontal: 8,
         paddingVertical: 2,
         borderRadius: 999,
     },
     hiddenPillText: {
-        fontSize: 10,
+        fontSize: 11,
         fontFamily: Typography.family.medium,
     },
     goalBarWrap: {
         marginTop: 12,
-        paddingTop: 10,
+        paddingTop: 12,
         borderTopWidth: 1,
         borderTopColor: Colors.gray[100],
-        gap: 6,
+        gap: 8,
     },
     goalBarHeader: {
         flexDirection: 'row',
@@ -448,7 +448,7 @@ const styles = StyleSheet.create({
     },
     purposeTile: {
         width: '48.6%',
-        padding: 10,
+        padding: 12,
         borderWidth: 1.5,
         gap: 3,
     },
@@ -457,7 +457,7 @@ const styles = StyleSheet.create({
         fontFamily: Typography.family.bold,
     },
     purposeTileDesc: {
-        fontSize: 10,
+        fontSize: 11,
         fontFamily: Typography.family.regular,
         lineHeight: 13,
     },

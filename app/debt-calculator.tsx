@@ -157,7 +157,7 @@ export default function DebtCalculatorScreen() {
                                 hideYAxisText
                                 xAxisColor="rgba(255,255,255,0.2)"
                                 yAxisColor="transparent"
-                                xAxisLabelTextStyle={{ color: 'rgba(255,255,255,0.6)', fontSize: 10 }}
+                                xAxisLabelTextStyle={{ color: 'rgba(255,255,255,0.6)', fontSize: 11 }}
                                 curved
                             />
                         </View>
@@ -420,6 +420,6 @@ const styles = StyleSheet.create({
         fontSize: Typography.size.xs,
         fontFamily: Typography.family.medium,
         color: Colors.gray[400],
-        marginTop: 6,
+        marginTop: 8,
     },
 });

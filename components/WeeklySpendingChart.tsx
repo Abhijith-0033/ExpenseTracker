@@ -151,7 +151,7 @@ export const WeeklySpendingChart: React.FC<WeeklySpendingChartProps> = ({ onPres
               hideRules
               xAxisThickness={1}
               yAxisThickness={0}
-              yAxisTextStyle={{ color: colors.gray[400], fontSize: 9 }}
+              yAxisTextStyle={{ color: colors.gray[400], fontSize: 11 }}
               xAxisLabelTextStyle={{
                 color: colors.gray[500],
                 fontSize: 11,
@@ -196,7 +196,7 @@ const styles = StyleSheet.create({
   titleRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 8,
   },
   sectionTitleCaps: {
     fontSize: Typography.size.xs,
@@ -235,7 +235,7 @@ const styles = StyleSheet.create({
   legendPills: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 12,
     marginTop: 4,
   },
   legendItem: {
@@ -249,7 +249,7 @@ const styles = StyleSheet.create({
     borderRadius: 4,
   },
   legendText: {
-    fontSize: 10,
+    fontSize: 11,
     fontFamily: Typography.family.medium,
   },
   loadingContainer: {
@@ -266,11 +266,11 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     borderTopWidth: 1,
-    paddingTop: 10,
-    marginTop: 10,
+    paddingTop: 12,
+    marginTop: 12,
   },
   footerNote: {
-    fontSize: 10,
+    fontSize: 11,
     fontFamily: Typography.family.regular,
   },
   resetText: {

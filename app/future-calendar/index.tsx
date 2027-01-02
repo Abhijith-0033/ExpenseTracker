@@ -11,8 +11,8 @@ import { getFutureEvents, groupEventsByDate, groupEventsByWeek, FutureEvent } fr
 
 // Color map for event types
 const TYPE_COLORS: Record<FutureEvent['type'], string> = {
-  emi: '#7C3AED', recurring: '#0BA5EC',
-  debt: '#EF4444', chit: '#10B981', sinking_fund: '#14B8A6', income: '#12B76A', sip: '#059669',
+  emi: '#7C3AED', recurring: '#0369A1',
+  debt: '#EF4444', chit: '#10B981', sinking_fund: '#14B8A6', income: '#265E3F', sip: '#059669',
 };
 export default function FutureCalendarScreen() {
   return <FutureCalendarContent />;
@@ -325,19 +325,19 @@ const styles = StyleSheet.create({
   monthSummaryCard: { margin: 16, backgroundColor: Colors.white, borderRadius: Layout.radius.lg, padding: 20, ...Layout.shadows.sm },
   monthSummaryTitle: { fontSize: Typography.size.sm, color: Colors.gray[500], fontFamily: Typography.family.medium, marginBottom: 8 },
   monthSummaryTotal: { fontSize: Typography.size.xxl, fontFamily: Typography.family.bold, color: Colors.gray[900], marginBottom: 12 },
-  breakdownChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  chip: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: Layout.radius.full },
+  breakdownChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  chip: { paddingHorizontal: 12, paddingVertical: 4, borderRadius: Layout.radius.full },
   chipText: { fontSize: Typography.size.xs, fontFamily: Typography.family.medium },
   selectedDaySection: { marginHorizontal: 16, backgroundColor: Colors.white, borderRadius: Layout.radius.lg, padding: 16, ...Layout.shadows.sm, marginTop: 8 },
   selectedDayTitle: { fontSize: Typography.size.md, fontFamily: Typography.family.bold, color: Colors.gray[900], marginBottom: 12 },
-  eventCard: { flexDirection: 'row', alignItems: 'center', paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: Colors.gray[100] },
+  eventCard: { flexDirection: 'row', alignItems: 'center', paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: Colors.gray[100] },
   eventIcon: { width: 40, height: 40, borderRadius: 20, justifyContent: 'center', alignItems: 'center' },
   eventIconText: { fontSize: 18 },
   eventTitle: { fontSize: Typography.size.md, fontFamily: Typography.family.medium, color: Colors.gray[900] },
   eventType: { fontSize: Typography.size.xs, color: Colors.gray[400], textTransform: 'capitalize' },
   eventAmount: { fontSize: Typography.size.md, fontFamily: Typography.family.bold },
   weekSection: { marginHorizontal: 16, marginBottom: 16 },
-  weekHeader: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: Colors.gray[200], marginBottom: 8 },
+  weekHeader: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: Colors.gray[200], marginBottom: 8 },
   weekLabel: { fontSize: Typography.size.md, fontFamily: Typography.family.bold, color: Colors.gray[800] },
   weekTotal: { fontSize: Typography.size.md, fontFamily: Typography.family.bold, color: SemanticColors.expense },
   emptyState: { alignItems: 'center', paddingTop: 80, paddingHorizontal: 40 },

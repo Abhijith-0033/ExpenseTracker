@@ -169,7 +169,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     color: colors.gray[900],
   },
   aprSub: {
-    fontSize: 10,
+    fontSize: 11,
     fontFamily: Typography.family.regular,
     color: colors.gray[500],
     marginTop: 2,
@@ -183,7 +183,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     color: colors.primary[700],
   },
   aprDeltaText: {
-    fontSize: 10,
+    fontSize: 11,
     fontFamily: Typography.family.medium,
     color: colors.danger[600],
   },

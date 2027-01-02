@@ -149,12 +149,12 @@ export const BucketPickerGrid: React.FC<BucketPickerGridProps> = ({
 
 const styles = StyleSheet.create({
   wrapper: {
-    gap: 10,
+    gap: 12,
   },
   inheritCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 12,
     padding: Layout.spacing.sm + 4,
     borderWidth: 1.5,
   },
@@ -165,7 +165,7 @@ const styles = StyleSheet.create({
   },
   tile: {
     width: '48.6%',
-    padding: 10,
+    padding: 12,
     borderWidth: 1.5,
     gap: 4,
   },
@@ -192,7 +192,7 @@ const styles = StyleSheet.create({
     lineHeight: 14,
   },
   emptyRuleCard: {
-    padding: 14,
+    padding: 16,
     borderWidth: 1,
     gap: 8,
   },
@@ -209,7 +209,7 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 8,
     paddingHorizontal: 12,
     paddingVertical: 8,
     marginTop: 2,

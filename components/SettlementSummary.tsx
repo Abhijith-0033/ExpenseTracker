@@ -96,7 +96,7 @@ export const SettlementSummary = ({ settlements, balances = [], settledExpenses 
             {hasSettled && (
                 <View style={{ marginTop: 8 }}>
                     <Text style={[styles.sectionHeaderTitle, { color: colors.gray[900] }]}>✓ Settled Transactions</Text>
-                    <View style={{ gap: 10 }}>
+                    <View style={{ gap: 12 }}>
                         {settledExpenses.map(exp => (
                             <View key={exp.id} style={[styles.settledCard, { backgroundColor: isDark ? `${colors.success[500]}1A` : `${colors.success[50]}60`, borderColor: colors.success[200] }]}>
                                 <View style={[styles.settledIconBox, { backgroundColor: isDark ? `${colors.success[500]}28` : colors.success[100] }]}>
@@ -149,7 +149,7 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         justifyContent: 'space-between',
         alignItems: 'center',
-        paddingVertical: 6,
+        paddingVertical: 8,
     },
     calcName: {
         fontSize: 14,
@@ -181,10 +181,10 @@ const styles = StyleSheet.create({
     avatar: {
         width: 44,
         height: 44,
-        borderRadius: 22,
+        borderRadius: 24,
         justifyContent: 'center',
         alignItems: 'center',
-        marginBottom: 6,
+        marginBottom: 8,
     },
     avatarText: {
         fontSize: 18,
@@ -227,10 +227,10 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         gap: 4,
-        paddingHorizontal: 10,
-        paddingVertical: 5,
+        paddingHorizontal: 12,
+        paddingVertical: 4,
         borderRadius: 16,
-        marginTop: 6,
+        marginTop: 8,
     },
     settledBtnText: {
         fontSize: 11,
@@ -248,7 +248,7 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         borderWidth: 1,
         padding: 12,
-        borderRadius: 14,
+        borderRadius: 16,
     },
     settledIconBox: {
         width: 32,
@@ -273,11 +273,11 @@ const styles = StyleSheet.create({
     settledPill: {
         paddingHorizontal: 8,
         paddingVertical: 2,
-        borderRadius: 10,
+        borderRadius: 12,
         marginTop: 4,
     },
     settledPillText: {
-        fontSize: 10,
+        fontSize: 11,
         fontFamily: Typography.family.bold,
     },
 });

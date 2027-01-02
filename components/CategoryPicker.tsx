@@ -31,6 +31,7 @@ export const CategoryPicker: React.FC<CategoryPickerProps> = ({ visible, onClose
                 });
         }
         if (!visible) {
+            setSelectedParent(null);
             setIncomeSubPicker(null);
         }
     }, [visible, type]);
@@ -58,7 +59,11 @@ export const CategoryPicker: React.FC<CategoryPickerProps> = ({ visible, onClose
                     }
                 }}
             >
-                <View style={[styles.iconPlaceholder, { backgroundColor: colors.gray[200] }]} />
+                <View style={[styles.iconPlaceholder, { backgroundColor: isDark ? `${colors.primary[500]}24` : colors.primary[50] }]}>
+                    <Text style={[styles.iconInitial, { color: colors.primary[600] }]}>
+                        {(item.name || '?').trim().charAt(0).toUpperCase()}
+                    </Text>
+                </View>
                 <Text style={[styles.itemText, { color: colors.gray[900] }]}>{item.name}</Text>
                 {hasSubcategories && <ChevronRight size={20} color={colors.gray[400]} />}
             </TouchableOpacity>
@@ -74,8 +79,18 @@ export const CategoryPicker: React.FC<CategoryPickerProps> = ({ visible, onClose
         </TouchableOpacity>
     );
 
+    const handleCloseOrBack = () => {
+        if (selectedParent) {
+            setSelectedParent(null);
+        } else if (incomeSubPicker) {
+            setIncomeSubPicker(null);
+        } else {
+            onClose();
+        }
+    };
+
     return (
-        <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
+        <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={handleCloseOrBack}>
             <SafeAreaView style={[styles.modalContainer, { backgroundColor: colors.white }]}>
                 <View style={[styles.header, { borderBottomColor: colors.gray[100] }]}>
                     <Text style={[styles.title, { color: colors.gray[900] }]}>
@@ -83,11 +98,7 @@ export const CategoryPicker: React.FC<CategoryPickerProps> = ({ visible, onClose
                             ? (incomeSubPicker ? incomeSubPicker.name : 'Select Income Category')
                             : (selectedParent ? selectedParent.name : 'Select Category')}
                     </Text>
-                    <TouchableOpacity onPress={() => {
-                        if (selectedParent) setSelectedParent(null);
-                        else if (incomeSubPicker) setIncomeSubPicker(null);
-                        else onClose();
-                    }}>
+                    <TouchableOpacity onPress={handleCloseOrBack}>
                         <X size={24} color={colors.gray[800]} />
                     </TouchableOpacity>
                 </View>
@@ -148,7 +159,11 @@ export const CategoryPicker: React.FC<CategoryPickerProps> = ({ visible, onClose
                                             }
                                         }}
                                     >
-                                        <View style={[styles.iconPlaceholder, { backgroundColor: colors.gray[200] }]} />
+                                        <View style={[styles.iconPlaceholder, { backgroundColor: isDark ? `${colors.success[500]}24` : colors.success[50] }]}>
+                                            <Text style={[styles.iconInitial, { color: colors.success[600] }]}>
+                                                {(item.name || '?').trim().charAt(0).toUpperCase()}
+                                            </Text>
+                                        </View>
                                         <Text style={[styles.itemText, { color: colors.gray[900] }]}>{item.name}</Text>
                                         {hasSubs && <ChevronRight size={20} color={colors.gray[400]} />}
                                     </TouchableOpacity>
@@ -162,11 +177,23 @@ export const CategoryPicker: React.FC<CategoryPickerProps> = ({ visible, onClose
                             style={[styles.backButton, { backgroundColor: isDark ? `${colors.primary[500]}22` : colors.primary[50] }]}
                             onPress={() => setSelectedParent(null)}
                         >
-                            <Text style={{ color: colors.primary[600], fontWeight: '600' }}>Back to Categories</Text>
+                            <Text style={{ color: colors.primary[600], fontWeight: '600' }}>← Back to Categories</Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                            style={[styles.item, { backgroundColor: isDark ? `${colors.primary[500]}1A` : colors.primary[50], borderBottomColor: colors.gray[100] }]}
+                            onPress={() => {
+                                onSelect(selectedParent.name, '');
+                                setSelectedParent(null);
+                                onClose();
+                            }}
+                        >
+                            <Text style={[styles.itemText, { color: isDark ? colors.primary[300] : colors.primary[700], fontWeight: '600' }]}>
+                                {`Use "${selectedParent.name}" only (no subcategory)`}
+                            </Text>
                         </TouchableOpacity>
                         <FlatList
                             data={selectedParent.subcategories}
-                            keyExtractor={(i) => i}
+                            keyExtractor={(i, idx) => `${i}-${idx}`}
                             renderItem={renderSubItem}
                         />
                     </View>
@@ -207,11 +234,17 @@ const styles = StyleSheet.create({
         alignItems: 'center',
     },
     iconPlaceholder: {
-        width: 32,
-        height: 32,
+        width: 34,
+        height: 34,
         borderRadius: 16,
         backgroundColor: '#e5e7eb',
         marginRight: 12,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    iconInitial: {
+        fontSize: 14,
+        fontWeight: '700',
     },
     itemText: {
         fontSize: 16,

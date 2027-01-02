@@ -164,7 +164,7 @@ export default function AddSipPlanScreen() {
               })}
             </View>
 
-            <View style={{ flexDirection: 'row', gap: 10 }}>
+            <View style={{ flexDirection: 'row', gap: 12 }}>
               <View style={{ flex: 1 }}>
                 <Text style={[styles.label, { color: colors.gray[700] }]}>Day (1–28)</Text>
                 <TextInput
@@ -269,14 +269,14 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: Layout.spacing.md, paddingVertical: Layout.spacing.sm + 4 },
   backBtn: { width: 40, height: 40, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   title: { fontSize: Typography.size.lg, fontFamily: Typography.family.bold },
-  scrollContent: { padding: Layout.spacing.md, gap: 14, paddingBottom: 40 },
-  card: { padding: 16, borderWidth: 1, gap: 10, ...Layout.shadows.sm },
+  scrollContent: { padding: Layout.spacing.md, gap: 16, paddingBottom: 40 },
+  card: { padding: 16, borderWidth: 1, gap: 12, ...Layout.shadows.sm },
   label: { fontSize: 12, fontFamily: Typography.family.bold, marginTop: 4 },
-  input: { padding: 12, borderRadius: 10, borderWidth: 1, fontSize: Typography.size.sm, fontFamily: Typography.family.medium },
-  chip: { paddingHorizontal: 12, paddingVertical: 7 },
-  freqChip: { flex: 1, paddingVertical: 10, alignItems: 'center' },
+  input: { padding: 12, borderRadius: 12, borderWidth: 1, fontSize: Typography.size.sm, fontFamily: Typography.family.medium },
+  chip: { paddingHorizontal: 12, paddingVertical: 8 },
+  freqChip: { flex: 1, paddingVertical: 12, alignItems: 'center' },
   modeRow: { flexDirection: 'row', alignItems: 'center', padding: 12, borderWidth: 1.5 },
-  saveBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 15, marginTop: 8 },
+  saveBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 16, marginTop: 8 },
   saveBtnText: { color: '#FFFFFF', fontSize: Typography.size.md, fontFamily: Typography.family.bold },
   pressed: { opacity: 0.92, transform: [{ scale: 0.97 }] },
 });

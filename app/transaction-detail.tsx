@@ -388,7 +388,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 12,
-    paddingVertical: 5,
+    paddingVertical: 4,
     borderRadius: 20,
     marginBottom: 12,
   },
@@ -400,7 +400,7 @@ const styles = StyleSheet.create({
   heroAmount: {
     fontSize: 36,
     fontFamily: Typography.family.bold,
-    marginBottom: 6,
+    marginBottom: 8,
   },
   heroDescription: {
     fontSize: Typography.size.sm,
@@ -417,15 +417,15 @@ const styles = StyleSheet.create({
   detailItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 14,
+    paddingVertical: 16,
   },
   detailIconBox: {
     width: 36,
     height: 36,
-    borderRadius: 10,
+    borderRadius: 12,
     justifyContent: 'center',
     alignItems: 'center',
-    marginRight: 14,
+    marginRight: 16,
   },
   detailTextContainer: {
     flex: 1,
@@ -451,7 +451,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 14,
+    paddingVertical: 16,
     ...Layout.shadows.sm,
   },
   primaryButtonText: {
@@ -463,7 +463,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 14,
+    paddingVertical: 16,
     backgroundColor: '#FEE2E2',
   },
   deleteButtonText: {

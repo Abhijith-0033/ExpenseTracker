@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import {
   View,
   Text,
@@ -7,8 +7,14 @@ import {
   Modal,
   TouchableWithoutFeedback,
   Dimensions,
-  Animated,
 } from 'react-native';
+import Animated, {
+  useSharedValue,
+  useAnimatedStyle,
+  withSpring,
+  withTiming,
+  runOnJS,
+} from 'react-native-reanimated';
 import { X } from 'lucide-react-native';
 import { Typography, Layout } from '../../../constants/Theme';
 import { useTheme } from '../../../context/ThemeContext';
@@ -31,49 +37,66 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
   children,
 }) => {
   const { colors } = useTheme();
-  const [shouldRender, setShouldRender] = React.useState(visible);
-  const shouldRenderRef = React.useRef(visible);
-  const translateY = React.useRef(new Animated.Value(SCREEN_HEIGHT)).current;
+  const [shouldRender, setShouldRender] = useState(visible);
+  const shouldRenderRef = useRef(visible);
+
+  const translateY = useSharedValue(SCREEN_HEIGHT);
+  const backdropOpacity = useSharedValue(0);
+
+  const hideSheet = () => {
+    shouldRenderRef.current = false;
+    setShouldRender(false);
+  };
 
   useEffect(() => {
     if (visible) {
       shouldRenderRef.current = true;
       setShouldRender(true);
-      translateY.stopAnimation();
-      Animated.spring(translateY, {
-        toValue: 0,
-        damping: 24,
-        stiffness: 220,
-        useNativeDriver: true,
-      }).start();
+      backdropOpacity.value = withTiming(1, { duration: 180 });
+      translateY.value = withSpring(0, {
+        damping: 26,
+        stiffness: 260,
+        mass: 0.8,
+      });
     } else if (shouldRenderRef.current) {
-      translateY.stopAnimation();
-      Animated.timing(translateY, {
-        toValue: SCREEN_HEIGHT,
-        duration: 220,
-        useNativeDriver: true,
-      }).start(({ finished }) => {
+      backdropOpacity.value = withTiming(0, { duration: 170 });
+      translateY.value = withTiming(SCREEN_HEIGHT, { duration: 190 }, (finished) => {
         if (finished) {
-          shouldRenderRef.current = false;
-          setShouldRender(false);
+          runOnJS(hideSheet)();
         }
       });
     }
-  }, [visible, translateY]);
+  }, [visible, translateY, backdropOpacity]);
+
+  const sheetAnimatedStyle = useAnimatedStyle(() => ({
+    transform: [{ translateY: translateY.value }],
+  }));
+
+  const backdropAnimatedStyle = useAnimatedStyle(() => ({
+    opacity: backdropOpacity.value,
+  }));
 
   if (!shouldRender) return null;
 
   const sheetHeight = (SCREEN_HEIGHT * heightPercent) / 100;
 
   return (
-    <Modal visible={shouldRender} transparent animationType="none" statusBarTranslucent onRequestClose={onClose} hardwareAccelerated>
+    <Modal
+      visible={shouldRender}
+      transparent
+      animationType="none"
+      statusBarTranslucent
+      onRequestClose={onClose}
+      hardwareAccelerated
+    >
       <TouchableWithoutFeedback onPress={onClose}>
-        <View style={styles.backdrop} />
+        <Animated.View style={[styles.backdrop, backdropAnimatedStyle]} />
       </TouchableWithoutFeedback>
       <Animated.View
         style={[
           styles.sheet,
-          { backgroundColor: colors.white, height: sheetHeight, transform: [{ translateY }] },
+          { backgroundColor: colors.white, height: sheetHeight },
+          sheetAnimatedStyle,
         ]}
       >
         {/* Drag Handle */}
@@ -82,7 +105,13 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
         {/* Title Header */}
         <View style={[styles.header, { borderBottomColor: colors.gray[100] }]}>
           <Text style={[styles.title, { color: colors.gray[900] }]}>{title}</Text>
-          <TouchableOpacity onPress={onClose} style={[styles.closeBtn, { backgroundColor: colors.gray[100] }]} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+          <TouchableOpacity
+            onPress={onClose}
+            accessibilityRole="button"
+            accessibilityLabel={`Close ${title}`}
+            style={[styles.closeBtn, { backgroundColor: colors.gray[100] }]}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          >
             <X size={20} color={colors.gray[500]} />
           </TouchableOpacity>
         </View>
@@ -97,7 +126,7 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
 const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.35)',
+    backgroundColor: 'rgba(0, 0, 0, 0.38)',
   },
   sheet: {
     position: 'absolute',
@@ -106,7 +135,7 @@ const styles = StyleSheet.create({
     right: 0,
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
-    paddingTop: 10,
+    paddingTop: 12,
     paddingHorizontal: 20,
     paddingBottom: 24,
     ...Layout.shadows.lg,
@@ -126,15 +155,18 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
   },
   title: {
-    fontSize: Typography.size.lg,
+    fontSize: Typography.size.md,
     fontFamily: Typography.family.bold,
   },
   closeBtn: {
-    padding: 4,
-    borderRadius: 16,
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 24,
   },
   content: {
     flex: 1,
-    paddingTop: 12,
+    paddingTop: 8,
   },
 });

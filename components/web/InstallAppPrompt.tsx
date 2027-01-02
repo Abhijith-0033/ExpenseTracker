@@ -217,11 +217,11 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: 420,
     backgroundColor: '#141522',
-    borderRadius: 22,
+    borderRadius: 24,
     borderWidth: 1,
     borderColor: '#2B2F47',
     padding: 20,
-    gap: 14,
+    gap: 16,
     ...Layout.shadows.lg,
   },
   headerRow: {
@@ -232,7 +232,7 @@ const styles = StyleSheet.create({
   iconBadge: {
     width: 44,
     height: 44,
-    borderRadius: 14,
+    borderRadius: 16,
     backgroundColor: 'rgba(56, 189, 248, 0.14)',
     alignItems: 'center',
     justifyContent: 'center',
@@ -243,7 +243,7 @@ const styles = StyleSheet.create({
     fontFamily: Typography.family.bold,
   },
   subtitle: {
-    color: '#94A3B8',
+    color: '#64748B',
     fontSize: 12,
     fontFamily: Typography.family.regular,
     marginTop: 2,
@@ -251,7 +251,7 @@ const styles = StyleSheet.create({
   closeBtn: {
     width: 30,
     height: 30,
-    borderRadius: 15,
+    borderRadius: 16,
     backgroundColor: 'rgba(255,255,255,0.08)',
     alignItems: 'center',
     justifyContent: 'center',
@@ -264,21 +264,21 @@ const styles = StyleSheet.create({
   },
   stepsBox: {
     backgroundColor: '#1F2235',
-    borderRadius: 14,
+    borderRadius: 16,
     borderWidth: 1,
     borderColor: '#2B2F47',
     padding: 12,
-    gap: 10,
+    gap: 12,
   },
   stepRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 9,
+    gap: 8,
   },
   stepNum: {
     width: 20,
     height: 20,
-    borderRadius: 10,
+    borderRadius: 12,
     backgroundColor: 'rgba(56, 189, 248, 0.18)',
     alignItems: 'center',
     justifyContent: 'center',
@@ -296,7 +296,7 @@ const styles = StyleSheet.create({
   },
   actionsRow: {
     flexDirection: 'row',
-    gap: 10,
+    gap: 12,
     marginTop: 2,
   },
   laterBtn: {
@@ -317,7 +317,7 @@ const styles = StyleSheet.create({
   installBtn: {
     flex: 1.4,
     flexDirection: 'row',
-    gap: 7,
+    gap: 8,
     paddingVertical: 12,
     borderRadius: 12,
     backgroundColor: '#2563EB',

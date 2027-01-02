@@ -439,13 +439,13 @@ const styles = StyleSheet.create({
   subSection: {
     marginTop: 12,
     borderTopWidth: 1,
-    paddingTop: 10,
+    paddingTop: 12,
     gap: 4,
   },
   subRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 6,
+    paddingVertical: 8,
     borderBottomWidth: 1,
   },
   subDot: {
@@ -462,7 +462,7 @@ const styles = StyleSheet.create({
   addSubBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 8,
     marginTop: 8,
     paddingVertical: 8,
     paddingHorizontal: 12,

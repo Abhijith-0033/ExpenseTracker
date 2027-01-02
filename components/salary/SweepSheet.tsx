@@ -225,16 +225,16 @@ export const SweepSheet: React.FC<SweepSheetProps> = ({
 
 const styles = StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.52)', justifyContent: 'flex-end' },
-  sheet: { paddingHorizontal: Layout.spacing.lg, paddingTop: 10, paddingBottom: 24, gap: 14 },
+  sheet: { paddingHorizontal: Layout.spacing.lg, paddingTop: 12, paddingBottom: 24, gap: 16 },
   handle: { width: 38, height: 4, borderRadius: 2, alignSelf: 'center' },
-  header: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   badgeIcon: { width: 38, height: 38, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   title: { fontSize: Typography.size.md, fontFamily: Typography.family.bold },
   sub: { fontSize: 12, fontFamily: Typography.family.regular },
   closeBtn: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
-  tabChip: { paddingHorizontal: 12, paddingVertical: 7 },
+  tabChip: { paddingHorizontal: 12, paddingVertical: 8 },
   optRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 12, borderWidth: 1.5 },
-  confirmBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 14 },
+  confirmBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 16 },
   confirmBtnText: { color: '#FFFFFF', fontSize: 14, fontFamily: Typography.family.bold },
   pressed: { opacity: 0.92, transform: [{ scale: 0.97 }] },
 });

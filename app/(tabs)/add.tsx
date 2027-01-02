@@ -26,59 +26,7 @@ import Animated, { FadeIn, FadeInDown, FadeInUp } from 'react-native-reanimated'
 import { checkDuplicate, getSmartSuggestions, getLastUsedForCategory, SmartSuggestion } from '../../services/duplicateCheck';
 import { safeBack } from '../../utils/navigation';
 import { TransactionForm, RecurrencePeriodType, RecurrenceUnitType } from '../../components/transaction/TransactionForm';
-
-const evaluateExpression = (expr: string): number => {
-    const safe = expr.replace(/[^0-9+\-*/.]/g, '');
-    if (!safe) return 0;
-
-    // Tokenize into numbers and operators
-    const tokens = safe.match(/(\d+\.?\d*)|([-+*/])/g);
-    if (!tokens) return parseFloat(safe) || 0;
-
-    // Parse and evaluate with operator precedence: * and / first, then + and -
-    const values: number[] = [];
-    const ops: string[] = [];
-
-    let i = 0;
-    let currentNum = parseFloat(tokens[i]);
-    if (isNaN(currentNum)) currentNum = 0;
-    values.push(currentNum);
-    i++;
-
-    while (i < tokens.length) {
-        const op = tokens[i];
-        const nextValStr = tokens[i + 1];
-        let nextVal = nextValStr ? parseFloat(nextValStr) : NaN;
-        if (isNaN(nextVal)) nextVal = 0;
-
-        if (op === '*' || op === '/') {
-            const prevVal = values.pop() ?? 0;
-            if (op === '*') {
-                values.push(prevVal * nextVal);
-            } else {
-                values.push(nextVal !== 0 ? prevVal / nextVal : 0);
-            }
-        } else {
-            ops.push(op);
-            values.push(nextVal);
-        }
-        i += 2;
-    }
-
-    // Second pass: handle + and -
-    let result = values[0] ?? 0;
-    for (let j = 0; j < ops.length; j++) {
-        const op = ops[j];
-        const val = values[j + 1] ?? 0;
-        if (op === '+') {
-            result += val;
-        } else if (op === '-') {
-            result -= val;
-        }
-    }
-
-    return isFinite(result) ? result : 0;
-};
+import { evaluateMathExpression } from '../../utils/mathExpression';
 
 function AddTransactionContent() {
     const router = useRouter();
@@ -123,27 +71,12 @@ function AddTransactionContent() {
     const [suggestions, setSuggestions] = useState<SmartSuggestion[]>([]);
     const [lastUsedHint, setLastUsedHint] = useState<string>('');
 
-    const [initializing, setInitializing] = useState(true);
-    useEffect(() => {
-        const task = InteractionManager.runAfterInteractions(() => {
-            setInitializing(false);
-        });
-        return () => task.cancel();
-    }, []);
-
-    // Initial Account Setup
-    useEffect(() => {
-        if (accounts.length > 0 && !selectedAccount) {
-            setSelectedAccount(null); // Explicit text "Select Account"
-        }
-    }, [accounts, selectedAccount]);
-
     // Smart Suggestions for Amount
     useEffect(() => {
         let cancelled = false;
         const timer = setTimeout(async () => {
             try {
-                const parsed = evaluateExpression(display);
+                const parsed = evaluateMathExpression(display);
                 if (parsed > 0) {
                     const suggs = await getSmartSuggestions(parsed);
                     if (!cancelled) {
@@ -183,21 +116,26 @@ function AddTransactionContent() {
                 skipNextLastUsedRef.current = false;
                 return;
             }
-            const lastUsed = await getLastUsedForCategory(category);
-            if (cancelled) return;
-            if (lastUsed) {
-                setLastUsedHint(`Last used: ${lastUsed.subcategory || 'General'} • ${lastUsed.accountName}`);
-                if (lastUsed.subcategory) {
-                    setSubcategory(lastUsed.subcategory);
-                }
-                if (!selectedAccountRef.current) {
-                    const matchedAccount = accountsRef.current.find(a => a.id === lastUsed.accountId);
-                    if (matchedAccount) {
-                        setSelectedAccount(matchedAccount);
+            try {
+                const lastUsed = await getLastUsedForCategory(category);
+                if (cancelled) return;
+                if (lastUsed) {
+                    setLastUsedHint(`Last used: ${lastUsed.subcategory || 'General'} • ${lastUsed.accountName}`);
+                    if (lastUsed.subcategory) {
+                        setSubcategory(lastUsed.subcategory);
                     }
+                    if (!selectedAccountRef.current) {
+                        const matchedAccount = accountsRef.current.find(a => a.id === lastUsed.accountId);
+                        if (matchedAccount) {
+                            setSelectedAccount(matchedAccount);
+                        }
+                    }
+                } else {
+                    setLastUsedHint('');
                 }
-            } else {
-                setLastUsedHint('');
+            } catch (e) {
+                console.warn('Failed to fetch last used for category:', e);
+                if (!cancelled) setLastUsedHint('');
             }
         };
         fetchLastUsed();
@@ -276,9 +214,10 @@ function AddTransactionContent() {
                         `, [log.scheduled_expense_id]);
                         
                         if (se) {
-                            setDescription(se.description || se.name);
-                            setCategory(se.category_name);
+                            setDescription(se.description || se.name || '');
+                            setCategory(se.category_name || '');
                             if (se.subcategory_name) setSubcategory(se.subcategory_name);
+                            else setSubcategory('');
                             
                             const matchedAccount = accounts.find(a => a.id === se.account_id);
                             if (matchedAccount) {
@@ -294,10 +233,19 @@ function AddTransactionContent() {
         fetchScheduledLog();
     }, [sched_log_id, accounts]);
 
-    // Reset Form on Focus (but skip if params are present)
+    // Reset Form on Focus (skip when any prefill or scheduled-log param is present)
     useFocusEffect(
         React.useCallback(() => {
-            if (prefill_amount || from_notification) return;
+            if (
+                prefill_amount ||
+                prefill_description ||
+                prefill_category ||
+                prefill_account_id ||
+                from_notification ||
+                sched_log_id
+            ) {
+                return;
+            }
             
             // Reset all state to default
             setDisplay('0');
@@ -305,7 +253,7 @@ function AddTransactionContent() {
             setCategory('');
             setSubcategory('');
             setDate(new Date());
-            setSelectedAccount(null); // Force user to re-select
+            setSelectedAccount(null);
             setShowCategoryPicker(false);
             setShowDatePicker(false);
             setIsRecharge(false);
@@ -318,7 +266,7 @@ function AddTransactionContent() {
             setBucketOverride(null);
             setErrors({});
             setShowSuccess(false);
-        }, [prefill_amount, from_notification])
+        }, [prefill_amount, prefill_description, prefill_category, prefill_account_id, from_notification, sched_log_id])
     );
 
     const handleKeyPress = (val: string) => {
@@ -348,7 +296,7 @@ function AddTransactionContent() {
     const handleClear = () => setDisplay('0');
 
     const handleEvaluate = () => {
-        setDisplay(evaluateExpression(display).toString());
+        setDisplay(evaluateMathExpression(display).toString());
     };
 
     const handleSave = async () => {
@@ -356,7 +304,7 @@ function AddTransactionContent() {
         isSubmittingRef.current = true;
 
         try {
-            const finalAmount = evaluateExpression(display);
+            const finalAmount = evaluateMathExpression(display);
             const newErrors: Record<string, string> = {};
 
             if (!finalAmount || finalAmount <= 0) {
@@ -406,6 +354,7 @@ function AddTransactionContent() {
                 date: date.toISOString(),
                 description,
                 bucket_override: bucketOverride,
+                type: 'expense',
             });
 
             // Handle Recurring Expense -> Auto add to Upcoming Bills
@@ -543,18 +492,7 @@ function AddTransactionContent() {
             }
 
             // Sound Feedback
-            if (category === 'Income') {
-                playIncomeSound(soundEnabled);
-            } else {
-                playExpenseSound(soundEnabled);
-            }
-
-            // Explicit reset (safety)
-            setDisplay('0');
-            setDescription('');
-            setCategory('');
-            setSubcategory('');
-            setSelectedAccount(null);
+            playExpenseSound(soundEnabled);
 
             setShowSuccess(true);
         } catch (_e) {
@@ -586,14 +524,6 @@ function AddTransactionContent() {
             Alert.alert('Parser Error', 'Could not find transaction details in this SMS.');
         }
     };
-
-    if (initializing) {
-        return (
-            <View style={[styles.container, { backgroundColor: colors.gray[50], paddingTop: insets.top, justifyContent: 'center', alignItems: 'center' }]}>
-                <ActivityIndicator size="large" color={colors.primary[500]} />
-            </View>
-        );
-    }
 
     return (
         <TransactionForm
@@ -650,6 +580,14 @@ function AddTransactionContent() {
             showSuccess={showSuccess}
             onSuccessFinish={() => {
                 setShowSuccess(false);
+                setDisplay('0');
+                setDescription('');
+                setCategory('');
+                setSubcategory('');
+                setSelectedAccount(null);
+                setBucketOverride(null);
+                setIsRecurring(false);
+                setErrors({});
                 safeBack(router);
             }}
             successMessage="Expense Saved!"
@@ -669,8 +607,16 @@ function AddTransactionContent() {
                 }
             }}
             onCategorySelected={(cat, sub) => {
+                // Prevent getLastUsedForCategory from overwriting the user's explicit selection
+                skipNextLastUsedRef.current = true;
                 setCategory(cat);
                 setSubcategory(sub);
+                setErrors(prev => {
+                    if (!prev.category) return prev;
+                    const next = { ...prev };
+                    delete next.category;
+                    return next;
+                });
                 const catData = categories.find((c) => c.name === cat);
                 const subSetting = catData?.subcategory_settings?.[sub];
                 if (subSetting) {
@@ -700,14 +646,14 @@ const styles = StyleSheet.create({
         marginBottom: 20,
     },
     closeBtn: {
-        padding: 10,
+        padding: 12,
         backgroundColor: Colors.gray[100],
-        borderRadius: 14,
+        borderRadius: 16,
     },
     smsBtn: {
-        padding: 10,
+        padding: 12,
         backgroundColor: Colors.primary[50],
-        borderRadius: 14,
+        borderRadius: 16,
         borderWidth: 1,
         borderColor: Colors.primary[100],
     },
@@ -731,7 +677,7 @@ const styles = StyleSheet.create({
         height: 160,
         justifyContent: 'center',
         alignItems: 'center',
-        marginBottom: 10,
+        marginBottom: 12,
     },
     amountWrapper: {
         flexDirection: 'row',
@@ -740,7 +686,7 @@ const styles = StyleSheet.create({
     currencySymbol: {
         fontSize: Typography.size.xxxl,
         color: Colors.gray[400],
-        marginRight: 6,
+        marginRight: 8,
         fontFamily: Typography.family.bold,
     },
     amountDisplay: {
@@ -756,7 +702,7 @@ const styles = StyleSheet.create({
         marginTop: 8,
     },
     pillErrorText: {
-        fontSize: 10,
+        fontSize: 11,
         color: Colors.danger[600],
         fontFamily: Typography.family.bold,
         marginTop: 4,
@@ -776,7 +722,7 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         backgroundColor: Colors.white,
         paddingHorizontal: 16,
-        paddingVertical: 18,
+        paddingVertical: 20,
         borderRadius: 24,
         borderWidth: 1,
         borderColor: Colors.gray[100],
@@ -785,11 +731,11 @@ const styles = StyleSheet.create({
     pillIconContainer: {
         width: 48,
         height: 48,
-        borderRadius: 14,
+        borderRadius: 16,
         backgroundColor: Colors.primary[50],
         justifyContent: 'center',
         alignItems: 'center',
-        marginRight: 14,
+        marginRight: 16,
     },
     pillContent: {
         flex: 1,
@@ -841,7 +787,7 @@ const styles = StyleSheet.create({
         gap: 8,
     },
     clockIconContainer: {
-        padding: 6,
+        padding: 8,
         backgroundColor: Colors.primary[100],
         borderRadius: 8,
     },
@@ -856,13 +802,13 @@ const styles = StyleSheet.create({
     validityLabel: {
         fontSize: Typography.size.xs,
         color: Colors.primary[700],
-        marginBottom: 10,
+        marginBottom: 12,
         fontFamily: Typography.family.bold,
         textTransform: 'uppercase',
     },
     validityButtons: {
         flexDirection: 'row',
-        gap: 10,
+        gap: 12,
     },
     vButton: {
         flex: 1,
@@ -944,7 +890,7 @@ const styles = StyleSheet.create({
         justifyContent: 'center',
         paddingVertical: 16,
         borderRadius: 20,
-        gap: 10,
+        gap: 12,
     },
     parseBtnDisabled: {
         backgroundColor: Colors.gray[300],
@@ -958,7 +904,7 @@ const styles = StyleSheet.create({
         fontSize: 11,
         color: Colors.gray[500],
         fontFamily: Typography.family.medium,
-        marginTop: 6,
+        marginTop: 8,
         marginLeft: 16,
     },
     suggestionsContainer: {
@@ -973,7 +919,7 @@ const styles = StyleSheet.create({
         borderWidth: 1,
         borderColor: Colors.primary[100],
         paddingHorizontal: 16,
-        paddingVertical: 10,
+        paddingVertical: 12,
         borderRadius: 20,
     },
     suggestionChipText: {

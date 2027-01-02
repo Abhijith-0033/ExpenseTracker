@@ -377,7 +377,7 @@ const sheetStyles = StyleSheet.create({
   amountPill: {
     backgroundColor: '#EFF6FF',
     borderRadius: 12,
-    paddingVertical: 10,
+    paddingVertical: 12,
     paddingHorizontal: 16,
     marginBottom: 16,
     alignItems: 'center',
@@ -393,7 +393,7 @@ const sheetStyles = StyleSheet.create({
   accountRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 14,
+    paddingVertical: 16,
     gap: 12,
   },
   accountRowBorder: {
@@ -457,7 +457,7 @@ const styles = StyleSheet.create({
   },
   toast: {
     borderRadius: 12,
-    paddingVertical: 10,
+    paddingVertical: 12,
     paddingHorizontal: 16,
     marginBottom: 12,
   },
@@ -474,13 +474,13 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     gap: 12,
-    paddingRight: 10,
+    paddingRight: 12,
   },
   card: {
     width: 176,
     backgroundColor: Colors.white,
     borderRadius: Layout.radius.xl,
-    padding: 14,
+    padding: 16,
     ...Layout.shadows.sm,
     borderWidth: 1,
     borderColor: Colors.gray[100],
@@ -490,7 +490,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 10,
+    marginBottom: 12,
   },
   statusBadge: {
     paddingHorizontal: 8,
@@ -498,14 +498,14 @@ const styles = StyleSheet.create({
     borderRadius: Layout.radius.full,
   },
   statusText: {
-    fontSize: 9,
+    fontSize: 11,
     fontFamily: Typography.family.bold,
     textTransform: 'uppercase',
   },
   payBtn: {
     width: 26,
     height: 26,
-    borderRadius: 13,
+    borderRadius: 12,
     backgroundColor: Colors.primary[600],
     justifyContent: 'center',
     alignItems: 'center',
@@ -519,7 +519,7 @@ const styles = StyleSheet.create({
   iconContainer: {
     width: 32,
     height: 32,
-    borderRadius: 10,
+    borderRadius: 12,
     backgroundColor: Colors.gray[50],
     justifyContent: 'center',
     alignItems: 'center',
@@ -583,7 +583,7 @@ const styles = StyleSheet.create({
     borderRadius: Layout.radius.full,
   },
   overdueBadgeText: {
-    fontSize: 9,
+    fontSize: 11,
     fontFamily: Typography.family.bold,
     color: '#DC2626',
   },

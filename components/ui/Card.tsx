@@ -54,7 +54,7 @@ const styles = StyleSheet.create({
         borderRadius: Layout.radius.lg,
         padding: Layout.spacing.md,
         backgroundColor: Colors.white,
-        marginVertical: 6,
+        marginVertical: 8,
     },
     elevated: {
         ...Layout.shadows.sm,
@@ -72,7 +72,7 @@ const styles = StyleSheet.create({
     glassWrapper: {
         borderRadius: Layout.radius.lg,
         padding: Layout.spacing.md,
-        marginVertical: 6,
+        marginVertical: 8,
         overflow: 'hidden',
         borderWidth: 1,
         borderColor: 'rgba(255, 255, 255, 0.5)',

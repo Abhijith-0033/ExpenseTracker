@@ -461,7 +461,7 @@ export default function DebtsScreen() {
                   onSelect={(accId) => setSelectedAccountId(accId)}
                 />
 
-                <Text style={[styles.label, { color: colors.gray[700], marginTop: 14 }]}>
+                <Text style={[styles.label, { color: colors.gray[700], marginTop: 16 }]}>
                   Notes (Optional)
                 </Text>
                 <TextInput
@@ -539,9 +539,9 @@ const styles = StyleSheet.create({
   },
   tab: {
     flex: 1,
-    paddingVertical: 10,
+    paddingVertical: 12,
     alignItems: 'center',
-    borderRadius: 10,
+    borderRadius: 12,
   },
   activeTab: {
     shadowColor: '#000',
@@ -554,7 +554,7 @@ const styles = StyleSheet.create({
     fontSize: Typography.size.sm,
   },
   scrollContent: { padding: 16 },
-  summaryRow: { marginBottom: 18 },
+  summaryRow: { marginBottom: 20 },
   summaryCard: {
     padding: 20,
     borderRadius: 16,
@@ -564,7 +564,7 @@ const styles = StyleSheet.create({
     fontSize: Typography.size.xs,
     fontFamily: Typography.family.bold,
     letterSpacing: 0.6,
-    marginBottom: 6,
+    marginBottom: 8,
   },
   summaryValue: { fontSize: Typography.size.xxxl, fontFamily: Typography.family.bold },
   statusRow: {
@@ -576,7 +576,7 @@ const styles = StyleSheet.create({
   },
   sectionTitle: { fontSize: Typography.size.md, fontFamily: Typography.family.bold },
   statusPills: { flexDirection: 'row', padding: 3 },
-  statusPill: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999 },
+  statusPill: { paddingHorizontal: 12, paddingVertical: 4, borderRadius: 999 },
   statusPillText: { fontSize: 12, fontWeight: '700' },
   emptyState: { alignItems: 'center', marginTop: 40 },
   emptyText: { fontFamily: Typography.family.medium },
@@ -586,7 +586,7 @@ const styles = StyleSheet.create({
     right: 24,
     width: 58,
     height: 58,
-    borderRadius: 29,
+    borderRadius: 28,
     justifyContent: 'center',
     alignItems: 'center',
     elevation: 5,
@@ -602,7 +602,7 @@ const styles = StyleSheet.create({
   modalContent: {
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
-    padding: 22,
+    padding: 24,
     maxHeight: '88%',
   },
   modalHeader: {
@@ -613,11 +613,11 @@ const styles = StyleSheet.create({
   },
   modalTitle: { fontSize: Typography.size.xl, fontFamily: Typography.family.bold },
   stepTag: { fontSize: 11, fontWeight: '800', letterSpacing: 0.6, marginBottom: 8 },
-  dirSwitchRow: { flexDirection: 'row', gap: 10, marginBottom: 14 },
-  dirPill: { flex: 1, borderWidth: 1.5, paddingVertical: 11, alignItems: 'center' },
-  label: { fontSize: Typography.size.sm, fontFamily: Typography.family.bold, marginBottom: 6 },
+  dirSwitchRow: { flexDirection: 'row', gap: 12, marginBottom: 16 },
+  dirPill: { flex: 1, borderWidth: 1.5, paddingVertical: 12, alignItems: 'center' },
+  label: { fontSize: Typography.size.sm, fontFamily: Typography.family.bold, marginBottom: 8 },
   input: {
-    padding: 14,
+    padding: 16,
     borderRadius: Layout.radius.lg,
     marginBottom: 12,
     fontSize: Typography.size.md,

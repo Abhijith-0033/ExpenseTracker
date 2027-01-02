@@ -245,7 +245,7 @@ const styles = StyleSheet.create({
   heroStatIcon: {
     width: 28,
     height: 28,
-    borderRadius: 14,
+    borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 4,
@@ -255,7 +255,7 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   heroStatLabel: {
-    fontSize: 10,
+    fontSize: 11,
     marginTop: 1,
   },
   sectionCard: {
@@ -276,7 +276,7 @@ const styles = StyleSheet.create({
     gap: Layout.spacing.md,
   },
   memberBarItem: {
-    gap: 6,
+    gap: 8,
   },
   memberBarHeader: {
     flexDirection: 'row',
@@ -311,7 +311,7 @@ const styles = StyleSheet.create({
   },
   categoryEmoji: {
     fontSize: 16,
-    marginRight: 6,
+    marginRight: 8,
   },
   categoryName: {
     flex: 1,
@@ -321,7 +321,7 @@ const styles = StyleSheet.create({
   categoryAmount: {
     fontSize: Typography.size.xs,
     fontWeight: '700',
-    marginRight: 6,
+    marginRight: 8,
   },
   categoryPct: {
     fontSize: 11,
@@ -346,7 +346,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: '#25D366', // WhatsApp green
-    paddingVertical: 14,
+    paddingVertical: 16,
     borderRadius: Layout.radius.lg,
     gap: 8,
     ...Layout.shadows.sm,
@@ -361,7 +361,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
-    paddingVertical: 14,
+    paddingVertical: 16,
     borderRadius: Layout.radius.lg,
     gap: 8,
   },

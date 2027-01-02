@@ -410,7 +410,7 @@ export default function InvestmentDetailScreen() {
                     ]}
                   >
                     <View style={{ flex: 1 }}>
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                         <Text style={[styles.txType, { color: colors.gray[900] }]}>
                           {tx.type.replace('_', ' ').toUpperCase()}
                         </Text>
@@ -439,7 +439,7 @@ export default function InvestmentDetailScreen() {
                       )}
                     </View>
 
-                    <View style={{ alignItems: 'flex-end', gap: 6 }}>
+                    <View style={{ alignItems: 'flex-end', gap: 8 }}>
                       <Text
                         style={[
                           styles.txAmt,
@@ -448,7 +448,7 @@ export default function InvestmentDetailScreen() {
                       >
                         {formatCurrency(tx.amount)}
                       </Text>
-                      <View style={{ flexDirection: 'row', gap: 10 }}>
+                      <View style={{ flexDirection: 'row', gap: 12 }}>
                         {isPending ? (
                           <Pressable onPress={() => openResolvePending(tx)} hitSlop={6}>
                             <Text style={{ fontSize: 12, color: colors.warning[600], fontFamily: Typography.family.bold }}>
@@ -568,37 +568,37 @@ const styles = StyleSheet.create({
   topBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 12,
     paddingHorizontal: Layout.spacing.md,
     paddingVertical: Layout.spacing.sm + 4,
   },
   iconBtn: { width: 40, height: 40, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   screenTitle: { flex: 1, fontSize: Typography.size.lg, fontFamily: Typography.family.bold },
-  scrollContent: { padding: Layout.spacing.md, gap: 14, paddingBottom: 40 },
+  scrollContent: { padding: Layout.spacing.md, gap: 16, paddingBottom: 40 },
   heroCard: { padding: Layout.spacing.lg, ...Layout.shadows.lg },
-  heroTopRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 },
-  typePill: { backgroundColor: 'rgba(255,255,255,0.12)', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 },
-  typePillText: { color: 'rgba(255,255,255,0.85)', fontSize: 10, fontFamily: Typography.family.bold },
-  editPriceBtn: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: 'rgba(56,189,248,0.14)', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999 },
+  heroTopRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 },
+  typePill: { backgroundColor: 'rgba(255,255,255,0.12)', paddingHorizontal: 12, paddingVertical: 4, borderRadius: 999 },
+  typePillText: { color: 'rgba(255,255,255,0.85)', fontSize: 11, fontFamily: Typography.family.bold },
+  editPriceBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: 'rgba(56,189,248,0.14)', paddingHorizontal: 12, paddingVertical: 4, borderRadius: 999 },
   editPriceText: { color: '#38BDF8', fontSize: 11, fontFamily: Typography.family.bold },
   heroVal: { color: '#FFFFFF', fontSize: 30, fontFamily: Typography.family.bold, fontVariant: ['tabular-nums'], marginBottom: 12 },
-  metricsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  metricsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   metricCell: { width: '47%' },
   metricLabel: { color: 'rgba(255,255,255,0.58)', fontSize: 11, fontFamily: Typography.family.medium },
   metricValue: { color: '#FFFFFF', fontSize: 13, fontFamily: Typography.family.bold, fontVariant: ['tabular-nums'], marginTop: 2 },
-  pendingCard: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12 },
+  pendingCard: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12 },
   pendingTitle: { fontSize: 13, fontFamily: Typography.family.bold },
   pendingSub: { fontSize: 11, fontFamily: Typography.family.regular },
-  resolveBtn: { paddingHorizontal: 12, paddingVertical: 7 },
+  resolveBtn: { paddingHorizontal: 12, paddingVertical: 8 },
   resolveBtnText: { color: '#FFFFFF', fontSize: 12, fontFamily: Typography.family.bold },
   actionsRow: { gap: 8, paddingVertical: 2 },
-  actionBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 10 },
+  actionBtn: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 12 },
   actionBtnText: { fontSize: 12, fontFamily: Typography.family.bold },
   sectionTitle: { fontSize: Typography.size.md, fontFamily: Typography.family.bold, marginTop: 4 },
-  txCard: { flexDirection: 'row', alignItems: 'center', padding: 14, borderWidth: 1, ...Layout.shadows.sm },
+  txCard: { flexDirection: 'row', alignItems: 'center', padding: 16, borderWidth: 1, ...Layout.shadows.sm },
   txType: { fontSize: 13, fontFamily: Typography.family.bold },
-  pendingTag: { paddingHorizontal: 6, paddingVertical: 2, borderRadius: 999 },
-  pendingTagText: { fontSize: 10, fontFamily: Typography.family.bold },
+  pendingTag: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999 },
+  pendingTagText: { fontSize: 11, fontFamily: Typography.family.bold },
   txDate: { fontSize: 11, fontFamily: Typography.family.regular, marginTop: 2 },
   realizedTxt: { fontSize: 11, fontFamily: Typography.family.bold, marginTop: 3 },
   txAmt: { fontSize: 14, fontFamily: Typography.family.bold, fontVariant: ['tabular-nums'] },
@@ -606,8 +606,8 @@ const styles = StyleSheet.create({
   modalCard: { padding: 20, gap: 12, ...Layout.shadows.lg },
   modalTitle: { fontSize: 17, fontFamily: Typography.family.bold },
   modalSub: { fontSize: 12, fontFamily: Typography.family.regular },
-  modalInput: { padding: 12, borderRadius: 10, borderWidth: 1, fontSize: 15, fontFamily: Typography.family.bold },
-  modalBtn: { paddingVertical: 13, alignItems: 'center' },
+  modalInput: { padding: 12, borderRadius: 12, borderWidth: 1, fontSize: 15, fontFamily: Typography.family.bold },
+  modalBtn: { paddingVertical: 12, alignItems: 'center' },
   modalBtnText: { color: '#FFFFFF', fontSize: 14, fontFamily: Typography.family.bold },
   pressed: { opacity: 0.92, transform: [{ scale: 0.97 }] },
 });

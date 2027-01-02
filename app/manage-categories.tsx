@@ -356,7 +356,7 @@ export default function ManageCategoriesScreen() {
                             return (
                                 <View key={idx} style={styles.subCol}>
                                     <View style={styles.subRow}>
-                                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1 }}>
+                                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
                                             <Text style={[styles.subText, { color: colors.gray[600] }]}>{sub}</Text>
                                             <View style={[styles.subBucketPill, { backgroundColor: isOverridden ? `${subBucketMeta.color}1A` : colors.gray[100] }]}>
                                                 <Text style={[styles.subBucketText, { color: isOverridden ? subBucketMeta.color : colors.gray[500] }]}>
@@ -387,7 +387,7 @@ export default function ManageCategoriesScreen() {
                                     {subSetting && (subSetting.is_recurring) && (
                                         <View style={styles.subBadgeRow}>
                                             <View style={[styles.repetitiveBadge, { backgroundColor: colors.primary[50], paddingVertical: 2 }]}>
-                                                <Text style={[styles.badgeText, { color: colors.primary[600], fontSize: 10 }]}>
+                                                <Text style={[styles.badgeText, { color: colors.primary[600], fontSize: 11 }]}>
                                                     Repetitive ({subSetting.default_validity}d)
                                                 </Text>
                                             </View>
@@ -524,7 +524,7 @@ const styles = StyleSheet.create({
     addBtn: {
         backgroundColor: Colors.primary[50],
         paddingHorizontal: 12,
-        paddingVertical: 6,
+        paddingVertical: 8,
         borderRadius: Layout.radius.md,
     },
     addBtnText: {
@@ -652,7 +652,7 @@ const styles = StyleSheet.create({
     },
     repetitiveBadge: {
         backgroundColor: Colors.primary[50],
-        paddingHorizontal: 10,
+        paddingHorizontal: 12,
         paddingVertical: 4,
         borderRadius: Layout.radius.sm,
         alignSelf: 'flex-start',
@@ -694,19 +694,19 @@ const styles = StyleSheet.create({
     tabBadgeRow: {
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 6,
+        gap: 8,
     },
     tabBadge: {
         minWidth: 18,
         height: 18,
-        borderRadius: 9,
-        paddingHorizontal: 5,
+        borderRadius: 8,
+        paddingHorizontal: 4,
         alignItems: 'center',
         justifyContent: 'center',
     },
     tabBadgeText: {
         color: '#FFFFFF',
-        fontSize: 10,
+        fontSize: 11,
         fontFamily: Typography.family.bold,
     },
     bucketPill: {
@@ -718,16 +718,16 @@ const styles = StyleSheet.create({
         borderRadius: 999,
     },
     bucketPillText: {
-        fontSize: 10,
+        fontSize: 11,
         fontFamily: Typography.family.bold,
     },
     subBucketPill: {
-        paddingHorizontal: 7,
+        paddingHorizontal: 8,
         paddingVertical: 2,
         borderRadius: 999,
     },
     subBucketText: {
-        fontSize: 10,
+        fontSize: 11,
         fontFamily: Typography.family.medium,
     },
     pickerHeading: {

@@ -29,6 +29,12 @@ export async function checkDuplicate(
     `;
     const params: any[] = [amount, category, datePrefix, fiveMinsAgo];
 
+    if (type === 'income') {
+        query += ` AND (type = 'income' OR (type IS NULL AND category = 'Income'))`;
+    } else {
+        query += ` AND (type = 'expense' OR (type IS NULL AND category NOT IN ('Income', 'Transfer', 'Debt/Credit')))`;
+    }
+
     if (excludeId) {
         query += ` AND id != ?`;
         params.push(excludeId);
@@ -104,8 +110,9 @@ export async function getLastUsedForCategory(
     const query = `
         SELECT t.subcategory, t.account_id, a.name as accountName
         FROM transactions t
-        LEFT JOIN accounts a ON t.account_id = a.id
+        INNER JOIN accounts a ON t.account_id = a.id
         WHERE t.category = ?
+          AND COALESCE(a.is_system, 0) = 0
         ORDER BY t.created_at DESC
         LIMIT 1
     `;

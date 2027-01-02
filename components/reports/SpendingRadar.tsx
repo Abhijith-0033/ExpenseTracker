@@ -115,7 +115,7 @@ export function SpendingRadar({ data, size = 220 }: SpendingRadarProps) {
 
 const styles = StyleSheet.create({
   legend: { flexDirection: 'row', justifyContent: 'center', gap: 24, marginTop: 8 },
-  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   legendDot: { width: 8, height: 8, borderRadius: 4 },
   legendText: { fontSize: 11, fontFamily: Typography.family.regular },
 });

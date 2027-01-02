@@ -166,7 +166,7 @@ function AnalyticsContent() {
 
     const renderHeader = () => (
         <View style={styles.header}>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
                 <Text style={[styles.headerTitle, { color: colors.gray[900] }]}>Analytics</Text>
                 <TouchableOpacity
                     onPress={() => router.push('/budgets' as any)}
@@ -219,7 +219,7 @@ function AnalyticsContent() {
                         <TouchableOpacity onPress={() => setShowEndPicker(true)} style={styles.rangePart}>
                             <Text style={[styles.rangeText, { color: colors.primary[600] }]}>{format(customRange.end, 'MMM dd')}</Text>
                         </TouchableOpacity>
-                        <Filter size={14} color={colors.primary[600]} style={{ marginLeft: 6 }} />
+                        <Filter size={14} color={colors.primary[600]} style={{ marginLeft: 8 }} />
                     </View>
                 )}
             </View>
@@ -447,7 +447,7 @@ function AnalyticsContent() {
                                 <View style={styles.forecastModalSection}>
                                     <Text style={[styles.forecastModalSectionTitle, { color: colors.gray[900] }]}>Historical Trend</Text>
                                     <Text style={[styles.chartSubtitle, { color: colors.gray[500] }]}>Past months vs prediction</Text>
-                                    <View style={{ alignItems: 'center', marginVertical: 10 }}>
+                                    <View style={{ alignItems: 'center', marginVertical: 12 }}>
                                         <TrendLineChart 
                                             data={monthlyTrend} 
                                             type="monthly" 
@@ -516,7 +516,7 @@ const styles = StyleSheet.create({
         padding: 4,
     },
     toggleBtn: {
-        paddingVertical: 6,
+        paddingVertical: 8,
         paddingHorizontal: 12,
         borderRadius: Layout.radius.full,
     },
@@ -560,7 +560,7 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         backgroundColor: Colors.white,
-        paddingVertical: 6,
+        paddingVertical: 8,
         paddingHorizontal: 12,
         borderRadius: 20,
         borderWidth: 1,
@@ -627,7 +627,7 @@ const styles = StyleSheet.create({
         flex: 1,
         paddingVertical: 8,
         alignItems: 'center',
-        borderRadius: 6,
+        borderRadius: 8,
     },
     activeTab: {
         backgroundColor: Colors.white,
@@ -648,7 +648,7 @@ const styles = StyleSheet.create({
         fontSize: Typography.size.sm,
         fontFamily: Typography.family.regular,
         color: Colors.gray[500],
-        marginBottom: 10,
+        marginBottom: 12,
         alignSelf: 'flex-start',
     },
     noData: {
@@ -681,10 +681,10 @@ const styles = StyleSheet.create({
         marginBottom: 16,
     },
     sparkleContainer: {
-        padding: 6,
+        padding: 8,
         backgroundColor: 'rgba(255,255,255,0.2)',
         borderRadius: 8,
-        marginRight: 10,
+        marginRight: 12,
     },
     forecastTitle: {
         fontSize: Typography.size.md,
@@ -696,10 +696,10 @@ const styles = StyleSheet.create({
         backgroundColor: 'rgba(255,255,255,0.2)',
         paddingVertical: 4,
         paddingHorizontal: 8,
-        borderRadius: 6,
+        borderRadius: 8,
     },
     confidenceText: {
-        fontSize: 9,
+        fontSize: 11,
         fontWeight: '900',
         color: 'white',
     },
@@ -729,7 +729,7 @@ const styles = StyleSheet.create({
         color: 'rgba(255,255,255,0.7)',
         fontWeight: '700',
         textTransform: 'uppercase',
-        marginBottom: 10,
+        marginBottom: 12,
         letterSpacing: 0.5,
     },
     forecastCats: {
@@ -818,7 +818,7 @@ const styles = StyleSheet.create({
     catColorDot: {
         width: 12,
         height: 12,
-        borderRadius: 6,
+        borderRadius: 8,
         marginRight: 12,
     },
     forecastModalCatName: {

@@ -228,7 +228,7 @@ export default function AddEditInvestmentTxScreen() {
           )}
 
           {['buy', 'sip', 'sell', 'bonus'].includes(mode) && (
-            <View style={{ flexDirection: 'row', gap: 10 }}>
+            <View style={{ flexDirection: 'row', gap: 12 }}>
               {mode !== 'bonus' && (
                 <View style={{ flex: 1 }}>
                   <Text style={[styles.label, { color: colors.gray[600] }]}>NAV / Price</Text>
@@ -271,7 +271,7 @@ export default function AddEditInvestmentTxScreen() {
           {mode !== 'bonus' && (
             <>
               <View style={styles.switchRow}>
-                <View style={{ flex: 1, marginRight: 10 }}>
+                <View style={{ flex: 1, marginRight: 12 }}>
                   <Text style={[styles.switchTitle, { color: colors.gray[900] }]}>
                     {['buy', 'sip'].includes(mode) ? 'Deduct from Bank Account' : 'Credit to Bank Account'}
                   </Text>
@@ -285,7 +285,7 @@ export default function AddEditInvestmentTxScreen() {
               </View>
 
               {linkBank && accounts.length > 0 && (
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 6 }}>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 8 }}>
                   {accounts.map((acc) => {
                     const selected = acc.id === selectedAccountId;
                     return (
@@ -336,15 +336,15 @@ const styles = StyleSheet.create({
   backBtn: { width: 40, height: 40, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   title: { fontSize: Typography.size.lg, fontFamily: Typography.family.bold },
   subtitle: { fontSize: 12, fontFamily: Typography.family.regular },
-  scrollContent: { padding: Layout.spacing.md, gap: 14, paddingBottom: 40 },
-  modeChip: { paddingHorizontal: 14, paddingVertical: 8, borderWidth: 1 },
+  scrollContent: { padding: Layout.spacing.md, gap: 16, paddingBottom: 40 },
+  modeChip: { paddingHorizontal: 16, paddingVertical: 8, borderWidth: 1 },
   card: { padding: 16, borderWidth: 1, gap: 8, ...Layout.shadows.sm },
   label: { fontSize: 12, fontFamily: Typography.family.bold, marginTop: 4 },
-  input: { padding: 12, borderRadius: 10, borderWidth: 1, fontSize: Typography.size.sm, fontFamily: Typography.family.medium },
+  input: { padding: 12, borderRadius: 12, borderWidth: 1, fontSize: Typography.size.sm, fontFamily: Typography.family.medium },
   switchRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 8 },
   switchTitle: { fontSize: 13, fontFamily: Typography.family.bold },
-  accChip: { paddingHorizontal: 12, paddingVertical: 7 },
-  saveBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 15 },
+  accChip: { paddingHorizontal: 12, paddingVertical: 8 },
+  saveBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 16 },
   saveBtnText: { color: '#FFFFFF', fontSize: Typography.size.md, fontFamily: Typography.family.bold },
   pressed: { opacity: 0.92, transform: [{ scale: 0.97 }] },
 });

@@ -113,7 +113,7 @@ export default function SalaryHubScreen() {
     const idealLine = dailyBurnSeries.map((d) => ({ value: d.ideal, label: d.day }));
 
     return (
-      <View style={{ gap: 14 }}>
+      <View style={{ gap: 16 }}>
         {/* Obsidian Safe-to-Spend Hero Card */}
         <LinearGradient
           colors={['#141522', '#23263B']}
@@ -147,7 +147,7 @@ export default function SalaryHubScreen() {
 
           <View style={styles.heroFooterRow}>
             <View>
-              <Text style={styles.heroFooterLabel}>Today's Limit</Text>
+              <Text style={styles.heroFooterLabel}>Today&apos;s Limit</Text>
               <Text style={styles.heroFooterVal}>{formatCurrency(dailyAllowance.dailyLimitToday)}</Text>
             </View>
             <View>
@@ -284,8 +284,8 @@ export default function SalaryHubScreen() {
               strokeDashArray2={[4, 4]}
               hideDataPoints
               noOfSections={4}
-              yAxisTextStyle={{ color: colors.gray[500], fontSize: 10 }}
-              xAxisLabelTextStyle={{ color: colors.gray[500], fontSize: 10 }}
+              yAxisTextStyle={{ color: colors.gray[500], fontSize: 11 }}
+              xAxisLabelTextStyle={{ color: colors.gray[500], fontSize: 11 }}
             />
           </View>
         )}
@@ -293,7 +293,7 @@ export default function SalaryHubScreen() {
         {/* Upcoming Commitments Before Next Payday */}
         <View style={[styles.card, { backgroundColor: colors.white, borderColor: colors.gray[200], borderRadius: radius.lg }]}>
           <View style={styles.cardHeaderRow}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
               <CalendarClock size={16} color={colors.primary[600]} />
               <Text style={[styles.cardTitle, { color: colors.gray[900] }]}>Commitments Before Payday</Text>
             </View>
@@ -337,7 +337,7 @@ export default function SalaryHubScreen() {
     }));
 
     return (
-      <View style={{ gap: 14 }}>
+      <View style={{ gap: 16 }}>
         {/* Adherence Score Header Card */}
         <View style={[styles.card, { backgroundColor: colors.white, borderColor: colors.gray[200], borderRadius: radius.lg }]}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
@@ -450,8 +450,8 @@ export default function SalaryHubScreen() {
               height={150}
               barWidth={14}
               noOfSections={4}
-              yAxisTextStyle={{ color: colors.gray[500], fontSize: 10 }}
-              xAxisLabelTextStyle={{ color: colors.gray[600], fontSize: 10 }}
+              yAxisTextStyle={{ color: colors.gray[500], fontSize: 11 }}
+              xAxisLabelTextStyle={{ color: colors.gray[600], fontSize: 11 }}
             />
           </View>
         )}
@@ -467,8 +467,8 @@ export default function SalaryHubScreen() {
               maxValue={100}
               barWidth={22}
               noOfSections={4}
-              yAxisTextStyle={{ color: colors.gray[500], fontSize: 10 }}
-              xAxisLabelTextStyle={{ color: colors.gray[600], fontSize: 10 }}
+              yAxisTextStyle={{ color: colors.gray[500], fontSize: 11 }}
+              xAxisLabelTextStyle={{ color: colors.gray[600], fontSize: 11 }}
             />
           </View>
         )}
@@ -483,7 +483,7 @@ export default function SalaryHubScreen() {
       .map((c) => ({ value: c.income, label: c.label }));
 
     return (
-      <View style={{ gap: 14 }}>
+      <View style={{ gap: 16 }}>
         <View style={[styles.card, { backgroundColor: colors.white, borderColor: colors.gray[200], borderRadius: radius.lg }]}>
           <View style={styles.cardHeaderRow}>
             <Text style={[styles.cardTitle, { color: colors.gray[900] }]}>Salary Fitness Scorecard</Text>
@@ -494,7 +494,7 @@ export default function SalaryHubScreen() {
             />
           </View>
 
-          <View style={{ gap: 10, marginTop: 6 }}>
+          <View style={{ gap: 12, marginTop: 8 }}>
             {fitness.checks.map((chk) => (
               <View
                 key={chk.key}
@@ -547,8 +547,8 @@ export default function SalaryHubScreen() {
               areaChart
               startFillColor={`${colors.success[500]}35`}
               endFillColor={`${colors.success[500]}05`}
-              yAxisTextStyle={{ color: colors.gray[500], fontSize: 10 }}
-              xAxisLabelTextStyle={{ color: colors.gray[600], fontSize: 10 }}
+              yAxisTextStyle={{ color: colors.gray[500], fontSize: 11 }}
+              xAxisLabelTextStyle={{ color: colors.gray[600], fontSize: 11 }}
             />
           </View>
         )}
@@ -559,7 +559,7 @@ export default function SalaryHubScreen() {
   const renderHistoryTab = () => {
     if (!snapshot) return null;
     return (
-      <View style={{ gap: 10 }}>
+      <View style={{ gap: 12 }}>
         {snapshot.pastCycles
           .slice()
           .reverse()
@@ -589,7 +589,7 @@ export default function SalaryHubScreen() {
                 label={`${c.adherenceScore}% Score`}
                 color={c.adherenceScore >= 80 ? colors.success[600] : colors.warning[600]}
               />
-              <ChevronRight size={16} color={colors.gray[400]} style={{ marginLeft: 6 }} />
+              <ChevronRight size={16} color={colors.gray[400]} style={{ marginLeft: 8 }} />
             </Pressable>
           ))}
       </View>
@@ -745,26 +745,26 @@ const styles = StyleSheet.create({
   },
   iconBtn: { width: 40, height: 40, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   screenTitle: { fontSize: Typography.size.xl, fontFamily: Typography.family.bold },
-  scrollContent: { padding: Layout.spacing.md, gap: 14, paddingBottom: 40 },
+  scrollContent: { padding: Layout.spacing.md, gap: 16, paddingBottom: 40 },
   tabBar: { flexDirection: 'row', padding: 4, gap: 4 },
   tabItem: { flex: 1, paddingVertical: 8, alignItems: 'center' },
   tabText: { fontSize: 12, fontFamily: Typography.family.bold },
   heroCard: { padding: Layout.spacing.lg, ...Layout.shadows.lg },
-  heroTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 },
+  heroTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
   heroOverline: { color: 'rgba(255,255,255,0.65)', fontSize: 11, fontFamily: Typography.family.bold, letterSpacing: 0.7 },
-  cyclePill: { backgroundColor: 'rgba(255,255,255,0.14)', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 },
+  cyclePill: { backgroundColor: 'rgba(255,255,255,0.14)', paddingHorizontal: 12, paddingVertical: 4, borderRadius: 999 },
   cyclePillText: { color: '#FFFFFF', fontSize: 11, fontFamily: Typography.family.bold },
   heroVal: { color: '#FFFFFF', fontSize: 32, fontFamily: Typography.family.bold, fontVariant: ['tabular-nums'], marginBottom: 4 },
   heroSub: { color: 'rgba(255,255,255,0.75)', fontSize: 12, fontFamily: Typography.family.regular },
-  runwayTrack: { height: 7, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.16)', overflow: 'hidden', marginVertical: 14 },
+  runwayTrack: { height: 7, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.16)', overflow: 'hidden', marginVertical: 16 },
   runwayFill: { height: '100%', backgroundColor: '#38BDF8', borderRadius: 999 },
   heroFooterRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 8 },
-  heroFooterLabel: { color: 'rgba(255,255,255,0.58)', fontSize: 10, fontFamily: Typography.family.medium },
+  heroFooterLabel: { color: 'rgba(255,255,255,0.58)', fontSize: 11, fontFamily: Typography.family.medium },
   heroFooterVal: { color: '#FFFFFF', fontSize: 13, fontFamily: Typography.family.bold, fontVariant: ['tabular-nums'], marginTop: 2 },
-  actionBanner: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 13, borderWidth: 1 },
+  actionBanner: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderWidth: 1 },
   bannerTitle: { fontSize: 13, fontFamily: Typography.family.bold },
   bannerSub: { fontSize: 11, fontFamily: Typography.family.regular, marginTop: 1 },
-  card: { padding: 15, borderWidth: 1, gap: 10, ...Layout.shadows.sm },
+  card: { padding: 16, borderWidth: 1, gap: 12, ...Layout.shadows.sm },
   cardHeaderRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   cardTitle: { fontSize: Typography.size.md, fontFamily: Typography.family.bold },
   subText: { fontSize: 12, fontFamily: Typography.family.regular },
@@ -774,22 +774,22 @@ const styles = StyleSheet.create({
   commitDate: { fontSize: 11, fontFamily: Typography.family.regular },
   commitAmt: { fontSize: 13, fontFamily: Typography.family.bold, fontVariant: ['tabular-nums'] },
   emptyLine: { fontSize: 12, fontFamily: Typography.family.regular },
-  editRulesBtn: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 6, marginTop: 4 },
+  editRulesBtn: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 8, marginTop: 4 },
   editRulesText: { fontSize: 12, fontFamily: Typography.family.bold },
-  bucketRowTop: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  bucketIconBox: { width: 34, height: 34, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  bucketRowTop: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  bucketIconBox: { width: 34, height: 34, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   bucketTitle: { fontSize: 14, fontFamily: Typography.family.bold },
   bucketNumbers: { fontSize: 12, fontFamily: Typography.family.regular, marginTop: 1 },
   progressTrack: { height: 8, borderRadius: 999, overflow: 'hidden' },
   progressFill: { height: '100%', borderRadius: 999 },
   remainingLine: { fontSize: 11, fontFamily: Typography.family.medium },
-  checkRow: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderWidth: 1 },
+  checkRow: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderWidth: 1 },
   checkTitle: { fontSize: 13, fontFamily: Typography.family.bold },
   checkSub: { fontSize: 11, fontFamily: Typography.family.regular, marginTop: 1 },
-  fixBtn: { paddingHorizontal: 10, paddingVertical: 6 },
+  fixBtn: { paddingHorizontal: 12, paddingVertical: 8 },
   fixBtnText: { color: '#FFFFFF', fontSize: 11, fontFamily: Typography.family.bold },
-  quickReserveRow: { flexDirection: 'row', gap: 10 },
-  quickReserveBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderWidth: 1 },
+  quickReserveRow: { flexDirection: 'row', gap: 12 },
+  quickReserveBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderWidth: 1 },
   quickReserveTitle: { fontSize: 13, fontFamily: Typography.family.bold },
   quickReserveSub: { fontSize: 11, fontFamily: Typography.family.regular, marginTop: 1 },
   pressed: { opacity: 0.92, transform: [{ scale: 0.97 }] },

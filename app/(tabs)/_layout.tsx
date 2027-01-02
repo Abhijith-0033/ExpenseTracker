@@ -40,7 +40,7 @@ export default function TabLayout() {
 
   const dynamicTabBarStyle: any = isStandard ? {
     height: 70,
-    paddingBottom: 10,
+    paddingBottom: 12,
     paddingTop: 8,
     elevation: 4,
     borderTopWidth: 1,
@@ -51,7 +51,7 @@ export default function TabLayout() {
     bottom: 20,
     left: 20,
     right: 20,
-    borderRadius: 30,
+    borderRadius: 32,
     height: showLabels ? 65 : 60,
     borderTopWidth: 0,
     backgroundColor: colors.gray[50],
@@ -255,7 +255,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 30,
+    marginBottom: 32,
   },
   modalTitle: {
     fontSize: 20,

@@ -1,5 +1,13 @@
 import React, { useEffect, useRef } from 'react';
-import { View, Text, StyleSheet, Animated } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
+import Animated, {
+  useSharedValue,
+  useAnimatedStyle,
+  withRepeat,
+  withSequence,
+  withTiming,
+  withSpring,
+} from 'react-native-reanimated';
 import { Typography } from '../../constants/Theme';
 import { useTheme } from '../../context/ThemeContext';
 
@@ -19,26 +27,40 @@ export const AmountDisplay: React.FC<AmountDisplayProps> = ({
   errorMessage,
 }) => {
   const { colors } = useTheme();
-  const cursorOpacity = useRef(new Animated.Value(1)).current;
+  const cursorOpacity = useSharedValue(1);
+  const amountScale = useSharedValue(1);
+  const prevDisplayRef = useRef(display);
 
+  // Smooth 60fps UI-thread blinking cursor
   useEffect(() => {
-    const blink = Animated.loop(
-      Animated.sequence([
-        Animated.timing(cursorOpacity, {
-          toValue: 0,
-          duration: 500,
-          useNativeDriver: true,
-        }),
-        Animated.timing(cursorOpacity, {
-          toValue: 1,
-          duration: 500,
-          useNativeDriver: true,
-        }),
-      ])
+    cursorOpacity.value = withRepeat(
+      withSequence(
+        withTiming(0, { duration: 480 }),
+        withTiming(1, { duration: 480 })
+      ),
+      -1,
+      false
     );
-    blink.start();
-    return () => blink.stop();
   }, [cursorOpacity]);
+
+  // Subtle spring pop when amount changes
+  useEffect(() => {
+    if (prevDisplayRef.current !== display) {
+      prevDisplayRef.current = display;
+      amountScale.value = withSequence(
+        withTiming(1.04, { duration: 60 }),
+        withSpring(1, { damping: 16, stiffness: 320, mass: 0.5 })
+      );
+    }
+  }, [display, amountScale]);
+
+  const cursorStyle = useAnimatedStyle(() => ({
+    opacity: cursorOpacity.value,
+  }));
+
+  const amountPopStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: amountScale.value }],
+  }));
 
   const isZero = display === '0' || !display;
 
@@ -51,7 +73,7 @@ export const AmountDisplay: React.FC<AmountDisplayProps> = ({
 
   return (
     <View style={styles.container}>
-      {/* Expression Line (e.g., "100 + 50") */}
+      {/* Live Expression Preview (e.g., "= ₹150") */}
       {!!expressionText && (
         <Text style={[styles.expressionText, { color: colors.gray[400] }]} numberOfLines={1}>
           {expressionText}
@@ -59,7 +81,7 @@ export const AmountDisplay: React.FC<AmountDisplayProps> = ({
       )}
 
       {/* Hero Amount Row */}
-      <View style={styles.amountRow}>
+      <Animated.View style={[styles.amountRow, amountPopStyle]}>
         <Text style={[styles.currencySymbol, { color: colors.gray[400] }]}>₹</Text>
         <Text
           style={[styles.amountText, { color: amountColor }]}
@@ -74,10 +96,11 @@ export const AmountDisplay: React.FC<AmountDisplayProps> = ({
         <Animated.View
           style={[
             styles.cursor,
-            { backgroundColor: typeColor, opacity: cursorOpacity },
+            { backgroundColor: typeColor },
+            cursorStyle,
           ]}
         />
-      </View>
+      </Animated.View>
 
       {/* Error Message */}
       {hasError && !!errorMessage && (
@@ -120,11 +143,11 @@ const styles = StyleSheet.create({
     height: 44,
     borderRadius: 1.5,
     marginLeft: 4,
-    marginBottom: 6,
+    marginBottom: 8,
   },
   errorText: {
     fontSize: Typography.size.xs,
     fontFamily: Typography.family.medium,
-    marginTop: 6,
+    marginTop: 8,
   },
 });

@@ -58,7 +58,7 @@ export const BookCharts: React.FC<BookChartsProps> = ({ items }) => {
         label: item.name.length > 8 ? item.name.substring(0, 6) + '..' : item.name,
         frontColor: getColor(index),
         topLabelComponent: () => (
-            <Text style={{ color: colors.gray[600], fontSize: 10, marginBottom: 2 }}>
+            <Text style={{ color: colors.gray[600], fontSize: 11, marginBottom: 2 }}>
                 {Math.round(item.amount)}
             </Text>
         ),
@@ -79,8 +79,8 @@ export const BookCharts: React.FC<BookChartsProps> = ({ items }) => {
                         yAxisThickness={0}
                         xAxisThickness={0}
                         hideRules
-                        yAxisTextStyle={{ color: colors.gray[400], fontSize: 10 }}
-                        xAxisLabelTextStyle={{ color: colors.gray[600], fontSize: 10 }}
+                        yAxisTextStyle={{ color: colors.gray[400], fontSize: 11 }}
+                        xAxisLabelTextStyle={{ color: colors.gray[600], fontSize: 11 }}
                     />
                 </View>
             </View>
@@ -124,8 +124,8 @@ export const BookCharts: React.FC<BookChartsProps> = ({ items }) => {
                     yAxisThickness={0}
                     xAxisThickness={1}
                     xAxisColor={colors.gray[300]}
-                    yAxisTextStyle={{ color: colors.gray[500], fontSize: 10 }}
-                    xAxisLabelTextStyle={{ color: colors.gray[500], fontSize: 10 }}
+                    yAxisTextStyle={{ color: colors.gray[500], fontSize: 11 }}
+                    xAxisLabelTextStyle={{ color: colors.gray[500], fontSize: 11 }}
                     isAnimated
                 />
             </View>
@@ -185,7 +185,7 @@ const styles = StyleSheet.create({
     legendDot: {
         width: 10,
         height: 10,
-        borderRadius: 5,
+        borderRadius: 4,
         marginRight: 8,
     },
     legendText: {

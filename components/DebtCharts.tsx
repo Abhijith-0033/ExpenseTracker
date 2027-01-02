@@ -57,8 +57,8 @@ export const DebtOverviewCharts: React.FC<DebtChartsProps> = ({ pieData, barData
                         yAxisThickness={0}
                         xAxisThickness={1}
                         xAxisColor={colors.gray[300]}
-                        yAxisTextStyle={{ color: colors.gray[500], fontSize: 10 }}
-                        xAxisLabelTextStyle={{ color: colors.gray[500], fontSize: 10 }}
+                        yAxisTextStyle={{ color: colors.gray[500], fontSize: 11 }}
+                        xAxisLabelTextStyle={{ color: colors.gray[500], fontSize: 11 }}
                     />
                 </View>
             )}

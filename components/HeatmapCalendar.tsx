@@ -243,14 +243,14 @@ const styles = StyleSheet.create({
     legend: {
         flexDirection: 'row',
         alignItems: 'center',
-        marginTop: 10,
+        marginTop: 12,
         paddingHorizontal: 8,
     },
     upcomingLegendItem: {
         flexDirection: 'row',
         alignItems: 'center',
         marginRight: 'auto',
-        gap: 5,
+        gap: 4,
     },
     upcomingDotSample: {
         width: 6,
@@ -265,7 +265,7 @@ const styles = StyleSheet.create({
         marginHorizontal: 2,
     },
     legendLabel: {
-        fontSize: 10,
+        fontSize: 11,
         color: Colors.gray[500],
         marginHorizontal: 4,
     },

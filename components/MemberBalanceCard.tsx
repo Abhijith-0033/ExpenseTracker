@@ -53,7 +53,7 @@ export const MemberBalanceCard = ({ name, amount, totalSpent = 0 }: MemberBalanc
 const styles = StyleSheet.create({
     container: {
         borderRadius: 16,
-        padding: 14,
+        padding: 16,
         minWidth: 120,
         marginRight: 12,
         borderWidth: 1,
@@ -61,7 +61,7 @@ const styles = StyleSheet.create({
     },
     topRow: {
         flexDirection: 'column',
-        marginBottom: 6,
+        marginBottom: 8,
     },
     name: {
         fontSize: 14,
@@ -79,7 +79,7 @@ const styles = StyleSheet.create({
         fontFamily: Typography.family.bold,
     },
     spentSub: {
-        fontSize: 10,
+        fontSize: 11,
         fontFamily: Typography.family.medium,
         marginTop: 4,
     },

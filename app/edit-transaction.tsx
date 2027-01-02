@@ -17,25 +17,7 @@ import { BucketType, getBucketMeta } from '../constants/bucketTypes';
 import { getInheritedBucketForCategoryName } from '../services/bucketQueries';
 import { BucketIcon } from '../components/buckets/BucketIcon';
 import { BucketOverrideSheet } from '../components/buckets/BucketOverrideSheet';
-
-function evaluateExpression(expr: string): number {
-    const safe = expr.replace(/[^0-9+\-*/.]/g, '');
-    if (!safe) return 0;
-    const tokens = safe.match(/(\d+\.?\d*)|([-+*/])/g);
-    if (!tokens) return parseFloat(safe) || 0;
-    let result = parseFloat(tokens[0]);
-    if (isNaN(result)) return 0;
-    for (let i = 1; i < tokens.length; i += 2) {
-        const op = tokens[i];
-        const val = parseFloat(tokens[i + 1]);
-        if (isNaN(val)) continue;
-        if (op === '+') result += val;
-        else if (op === '-') result -= val;
-        else if (op === '*') result *= val;
-        else if (op === '/') result = val !== 0 ? result / val : result;
-    }
-    return isFinite(result) ? result : 0;
-}
+import { evaluateMathExpression } from '../utils/mathExpression';
 
 export default function EditTransactionScreen() {
     const router = useRouter();
@@ -136,11 +118,15 @@ export default function EditTransactionScreen() {
     const handleKeyPress = (val: string) => {
         const operators = ['+', '-', '*', '/'];
         if (val === '.') {
-            const segments = amount.split(/[+\-*/]/);
-            const lastSeg = segments[segments.length - 1];
-            if (!lastSeg.includes('.')) setAmount(prev => prev + val);
+            setAmount(prev => {
+                const segments = prev.split(/[+\-*/]/);
+                const lastSeg = segments[segments.length - 1] || '';
+                if (lastSeg.includes('.')) return prev;
+                return lastSeg === '' ? prev + '0.' : prev + '.';
+            });
         } else if (operators.includes(val)) {
             setAmount(prev => {
+                if (!prev || prev === '0') return prev;
                 const trimmed = prev.replace(/[+\-*/]+$/, '');
                 return trimmed + val;
             });
@@ -152,13 +138,13 @@ export default function EditTransactionScreen() {
     const handleDeleteKey = () => setAmount(prev => (prev.length > 1 ? prev.slice(0, -1) : '0'));
 
     const handleEvaluate = () => {
-        setAmount(evaluateExpression(amount).toString());
+        setAmount(evaluateMathExpression(amount).toString());
     };
 
     const handleSave = async () => {
         if (isSubmittingRef.current) return;
 
-        const finalAmount = evaluateExpression(amount);
+        const finalAmount = evaluateMathExpression(amount);
         const newErrors: Record<string, string> = {};
         if (!amount || finalAmount <= 0) newErrors.amount = 'Valid amount is required';
         if (!category) newErrors.category = 'Please select a category';
@@ -452,7 +438,7 @@ const styles = StyleSheet.create({
         textAlign: 'center',
     },
     pillError: {
-        fontSize: 10,
+        fontSize: 11,
         color: Colors.danger[600],
         fontFamily: Typography.family.bold,
         marginTop: -8,

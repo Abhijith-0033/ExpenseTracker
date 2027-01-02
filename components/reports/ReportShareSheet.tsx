@@ -88,13 +88,13 @@ const styles = StyleSheet.create({
   closeBtn: { padding: 4 },
   option: {
     flexDirection: 'row', alignItems: 'center',
-    paddingVertical: 14,
+    paddingVertical: 16,
     borderBottomWidth: 1,
   },
   optionIcon: {
     width: 48, height: 48, borderRadius: 16,
     justifyContent: 'center', alignItems: 'center',
-    marginRight: 14,
+    marginRight: 16,
   },
   optionText: { flex: 1 },
   optionTitle: {

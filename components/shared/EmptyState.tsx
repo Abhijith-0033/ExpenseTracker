@@ -81,7 +81,7 @@ const styles = StyleSheet.create({
   iconWrap: {
     width: 60,
     height: 60,
-    borderRadius: 30,
+    borderRadius: 32,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: Layout.spacing.md,

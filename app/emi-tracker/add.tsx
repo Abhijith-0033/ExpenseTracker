@@ -725,7 +725,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     color: colors.gray[800],
   },
   recurringFeeFreq: {
-    fontSize: 10,
+    fontSize: 11,
     fontFamily: Typography.family.regular,
     color: colors.gray[500],
     textTransform: 'capitalize',
@@ -782,7 +782,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   autopayToggleSwitch: {
     width: 48,
     height: 28,
-    borderRadius: 14,
+    borderRadius: 16,
     padding: 2,
   },
   autopayToggleKnob: {

@@ -335,7 +335,7 @@ function UpcomingBillsContent() {
                   {/* Right Column: Amount & Action */}
                   <View style={{ alignItems: 'flex-end', justifyContent: 'center' }}>
                     <Text style={[styles.billAmountText, { color: colors.gray[900] }]}>{formatCurrency(bill.amount)}</Text>
-                    <View style={[styles.statusBadge, { backgroundColor: statusBg, marginTop: 6 }]}>
+                    <View style={[styles.statusBadge, { backgroundColor: statusBg, marginTop: 8 }]}>
                       <Text style={[styles.statusBadgeText, { color: statusColor }]}>{statusLabel}</Text>
                     </View>
                     
@@ -433,7 +433,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   metricLabel: {
-    fontSize: 10,
+    fontSize: 11,
     fontFamily: Typography.family.bold,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
@@ -444,7 +444,7 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   metricSub: {
-    fontSize: 9,
+    fontSize: 11,
     fontFamily: Typography.family.regular,
     marginTop: 2,
   },
@@ -467,7 +467,7 @@ const styles = StyleSheet.create({
     ...Layout.shadows.sm,
   },
   tabText: {
-    fontSize: 10,
+    fontSize: 11,
     fontFamily: Typography.family.bold,
     color: Colors.gray[500],
   },
@@ -503,7 +503,7 @@ const styles = StyleSheet.create({
   emptyAddBtn: {
     backgroundColor: Colors.primary[500],
     paddingHorizontal: 20,
-    paddingVertical: 10,
+    paddingVertical: 12,
     borderRadius: Layout.radius.md,
     ...Layout.shadows.sm,
   },
@@ -523,7 +523,7 @@ const styles = StyleSheet.create({
   billIconContainer: {
     width: 44,
     height: 44,
-    borderRadius: 14,
+    borderRadius: 16,
     backgroundColor: Colors.gray[50],
     justifyContent: 'center',
     alignItems: 'center',
@@ -563,14 +563,14 @@ const styles = StyleSheet.create({
     borderRadius: Layout.radius.full,
   },
   statusBadgeText: {
-    fontSize: 9,
+    fontSize: 11,
     fontFamily: Typography.family.bold,
     textTransform: 'uppercase',
   },
   rowActions: {
     flexDirection: 'row',
     gap: 8,
-    marginTop: 10,
+    marginTop: 12,
   },
   rowActionBtn: {
     width: 28,

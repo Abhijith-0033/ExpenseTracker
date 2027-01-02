@@ -189,7 +189,7 @@ const styles = StyleSheet.create({
     letterSpacing: -0.5,
   },
   skipBtn: {
-    paddingVertical: 6,
+    paddingVertical: 8,
     paddingHorizontal: 12,
     borderRadius: Layout.radius.full,
     backgroundColor: 'rgba(255, 255, 255, 0.4)',
@@ -257,7 +257,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 20,
-    paddingVertical: 14,
+    paddingVertical: 16,
     borderRadius: Layout.radius.xl,
     ...Layout.shadows.md,
     elevation: 3,

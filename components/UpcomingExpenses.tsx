@@ -319,7 +319,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
         flexDirection: 'row',
         justifyContent: 'space-between',
         alignItems: 'flex-start',
-        marginBottom: 10,
+        marginBottom: 12,
     },
     statusBadge: {
         paddingHorizontal: 8,
@@ -333,7 +333,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     },
     cardActions: {
         flexDirection: 'row',
-        gap: 6,
+        gap: 8,
     },
     cardActionBtn: {
         width: 24,
@@ -355,7 +355,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
         backgroundColor: isDark ? `${colors.primary[500]}22` : colors.primary[50],
         justifyContent: 'center',
         alignItems: 'center',
-        marginRight: 10,
+        marginRight: 12,
     },
     itemName: {
         fontSize: Typography.size.sm,
@@ -458,7 +458,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     },
     saveBtn: {
         backgroundColor: colors.primary[600],
-        padding: 18,
+        padding: 20,
         borderRadius: 20,
         alignItems: 'center',
         ...Layout.shadows.md,

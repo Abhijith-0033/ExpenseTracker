@@ -116,7 +116,7 @@ function LoginSuccessOverlay({ onDone }: { onDone: () => void }) {
           color: 'rgba(255,255,255,0.68)',
           fontSize: 13,
           fontFamily: 'DMSans_400Regular',
-          marginTop: 6,
+          marginTop: 8,
           textAlign: 'center',
         }}
       >

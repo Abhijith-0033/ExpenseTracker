@@ -417,7 +417,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   },
   memberInputsCol: {
     flex: 1,
-    gap: 6,
+    gap: 8,
   },
   memberNameInput: {
     backgroundColor: colors.white,
@@ -425,7 +425,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     borderColor: colors.gray[200],
     borderRadius: Layout.radius.md,
     paddingHorizontal: Layout.spacing.md,
-    paddingVertical: 10,
+    paddingVertical: 12,
     fontSize: Typography.size.sm,
     fontWeight: '600',
     color: colors.gray[900],
@@ -471,7 +471,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingVertical: 8,
-    paddingHorizontal: 14,
+    paddingHorizontal: 16,
     borderRadius: Layout.radius.full,
     backgroundColor: colors.gray[100],
     borderWidth: 1,

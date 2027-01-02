@@ -381,7 +381,7 @@ function TaxPlannerContent() {
                     initialSpacing={30}
                     backgroundColor={colors.white}
                     rulesColor={colors.gray[200]}
-                    yAxisTextStyle={{ color: colors.gray[500], fontSize: 10 }}
+                    yAxisTextStyle={{ color: colors.gray[500], fontSize: 11 }}
                     xAxisLabelTextStyle={{ color: colors.gray[500], fontSize: 11 }}
                     noOfSections={3}
                   />
@@ -521,7 +521,7 @@ const styles = StyleSheet.create({
   input: { backgroundColor: Colors.gray[50], padding: 16, borderRadius: Layout.radius.lg, marginBottom: 4, fontSize: Typography.size.md, borderWidth: 1, borderColor: Colors.gray[200] },
   toggleRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 12 },
   segmented: { flexDirection: 'row', backgroundColor: Colors.gray[100], borderRadius: Layout.radius.md, padding: 4, marginBottom: 16 },
-  segmentOption: { flex: 1, paddingVertical: 10, alignItems: 'center', borderRadius: Layout.radius.sm },
+  segmentOption: { flex: 1, paddingVertical: 12, alignItems: 'center', borderRadius: Layout.radius.sm },
   segmentOptionActive: { backgroundColor: Colors.white, ...Layout.shadows.sm },
   segmentText: { fontSize: Typography.size.sm, color: Colors.gray[500], fontFamily: Typography.family.medium },
   segmentTextActive: { color: Colors.primary[600], fontFamily: Typography.family.bold },
@@ -534,7 +534,7 @@ const styles = StyleSheet.create({
   regimeColRecommended: { backgroundColor: Colors.primary[600], borderColor: Colors.primary[600] },
   regimeLabel: { fontSize: Typography.size.sm, fontFamily: Typography.family.medium, color: Colors.gray[600], marginBottom: 8 },
   regimeTax: { fontSize: Typography.size.xl, fontFamily: Typography.family.bold, color: Colors.gray[900] },
-  recommendedBadge: { backgroundColor: 'rgba(255,255,255,0.2)', paddingHorizontal: 10, paddingVertical: 4, borderRadius: Layout.radius.full, marginTop: 8 },
+  recommendedBadge: { backgroundColor: 'rgba(255,255,255,0.2)', paddingHorizontal: 12, paddingVertical: 4, borderRadius: Layout.radius.full, marginTop: 8 },
   recommendedText: { color: Colors.white, fontSize: Typography.size.xs, fontFamily: Typography.family.bold },
   savingsText: { fontSize: Typography.size.md, fontFamily: Typography.family.bold, color: SemanticColors.income, textAlign: 'center', marginTop: 4 },
   progressRow: { marginBottom: 16 },
@@ -551,7 +551,7 @@ const styles = StyleSheet.create({
   deadlineBtnText: { color: Colors.white, fontSize: Typography.size.sm, fontFamily: Typography.family.bold },
   deductionGroup: { marginBottom: 16 },
   deductionGroupTitle: { fontSize: Typography.size.sm, fontFamily: Typography.family.bold, color: Colors.gray[500], textTransform: 'uppercase', letterSpacing: 1, marginBottom: 8 },
-  deductionItem: { flexDirection: 'row', alignItems: 'center', paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: Colors.gray[100] },
+  deductionItem: { flexDirection: 'row', alignItems: 'center', paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: Colors.gray[100] },
   deductionName: { fontSize: Typography.size.md, fontFamily: Typography.family.medium, color: Colors.gray[900] },
   deductionDate: { fontSize: Typography.size.xs, color: Colors.gray[400] },
   deductionAmount: { fontSize: Typography.size.md, fontFamily: Typography.family.bold, color: Colors.gray[900], marginRight: 12 },

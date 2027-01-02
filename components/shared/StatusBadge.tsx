@@ -46,14 +46,14 @@ const styles = StyleSheet.create({
     },
     badgeMd: {
         paddingHorizontal: 12,
-        paddingVertical: 6,
+        paddingVertical: 8,
     },
     text: {
         fontFamily: Typography.family.bold,
         letterSpacing: 0.5,
     },
     textSm: {
-        fontSize: 10,
+        fontSize: 11,
     },
     textMd: {
         fontSize: 12,

@@ -96,10 +96,10 @@ const styles = StyleSheet.create({
   container: { width: '100%' },
   headerRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 4 },
   headerCell: { alignItems: 'center' },
-  headerText: { fontSize: 10, fontFamily: Typography.family.bold },
+  headerText: { fontSize: 11, fontFamily: Typography.family.bold },
   row: { flexDirection: 'row', alignItems: 'center', marginBottom: 4 },
   rowLabel: { width: 70, justifyContent: 'center' },
-  rowLabelText: { fontSize: 10, fontFamily: Typography.family.medium },
-  cell: { borderRadius: 6, marginHorizontal: 2 },
+  rowLabelText: { fontSize: 11, fontFamily: Typography.family.medium },
+  cell: { borderRadius: 8, marginHorizontal: 2 },
   cellTouch: { flex: 1 },
 });

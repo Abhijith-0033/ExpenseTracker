@@ -102,8 +102,8 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   input: {
-    borderRadius: 14,
-    padding: 14,
+    borderRadius: 16,
+    padding: 16,
     minHeight: 100,
     fontSize: Typography.size.sm,
     fontFamily: Typography.family.medium,
@@ -124,7 +124,7 @@ const styles = StyleSheet.create({
   },
   saveBtn: {
     paddingHorizontal: 20,
-    paddingVertical: 10,
+    paddingVertical: 12,
     borderRadius: 12,
   },
   saveBtnText: {

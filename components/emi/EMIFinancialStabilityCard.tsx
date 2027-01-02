@@ -262,7 +262,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   flameIcon: {
     width: 36,
     height: 36,
-    borderRadius: 18,
+    borderRadius: 20,
     backgroundColor: 'rgba(245, 158, 11, 0.15)',
     justifyContent: 'center',
     alignItems: 'center',
@@ -310,7 +310,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   },
   prepayCtaSub: {
     color: 'rgba(255, 255, 255, 0.8)',
-    fontSize: 10,
+    fontSize: 11,
     fontFamily: Typography.family.regular,
     marginTop: 2,
   },
@@ -405,7 +405,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     borderRadius: Layout.radius.sm,
   },
   taxStatLabel: {
-    fontSize: 10,
+    fontSize: 11,
     fontFamily: Typography.family.medium,
     color: colors.gray[500],
   },
@@ -416,7 +416,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     marginTop: 2,
   },
   taxStatCap: {
-    fontSize: 9,
+    fontSize: 11,
     fontFamily: Typography.family.regular,
     color: colors.gray[400],
     marginTop: 2,
@@ -491,7 +491,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     alignItems: 'center',
   },
   redirectPillYears: {
-    fontSize: 10,
+    fontSize: 11,
     fontFamily: Typography.family.medium,
     color: colors.gray[500],
   },

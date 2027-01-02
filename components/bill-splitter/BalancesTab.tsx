@@ -339,7 +339,7 @@ const styles = StyleSheet.create({
   avatar: {
     width: 42,
     height: 42,
-    borderRadius: 21,
+    borderRadius: 20,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 4,
@@ -360,7 +360,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   upiChip: {
-    fontSize: 10,
+    fontSize: 11,
     marginTop: 2,
     maxWidth: 90,
   },
@@ -382,10 +382,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 10,
+    paddingVertical: 12,
     borderRadius: Layout.radius.md,
     borderWidth: 1,
-    gap: 6,
+    gap: 8,
   },
   settleBtnText: {
     fontSize: Typography.size.xs,
@@ -422,19 +422,19 @@ const styles = StyleSheet.create({
   nameRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 8,
   },
   balanceName: {
     fontSize: Typography.size.sm,
     fontWeight: '700',
   },
   youBadge: {
-    paddingHorizontal: 6,
+    paddingHorizontal: 8,
     paddingVertical: 1,
     borderRadius: 4,
   },
   youBadgeText: {
-    fontSize: 9,
+    fontSize: 11,
     fontWeight: '800',
   },
   balanceBreakdown: {
@@ -455,7 +455,7 @@ const styles = StyleSheet.create({
   neutralText: {
   },
   netStatusText: {
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: '600',
     marginTop: 1,
   },
@@ -478,7 +478,7 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   deletePaymentBtn: {
-    padding: 6,
+    padding: 8,
   },
   modalOverlay: {
     flex: 1,

@@ -463,7 +463,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     fontSize: Typography.size.sm,
     fontFamily: Typography.family.bold,
     color: colors.gray[900],
-    marginLeft: 6,
+    marginLeft: 8,
   },
   healthScorePill: {
     paddingHorizontal: Layout.spacing.sm,
@@ -479,7 +479,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     backgroundColor: colors.gray[100],
     borderRadius: 3,
     overflow: 'hidden',
-    marginBottom: 6,
+    marginBottom: 8,
   },
   scoreBarFill: {
     height: '100%',
@@ -502,7 +502,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     fontSize: Typography.size.xs,
     fontFamily: Typography.family.bold,
     color: '#6D28D9',
-    marginLeft: 6,
+    marginLeft: 8,
   },
   suggestionBody: {
     fontSize: 11,
@@ -551,7 +551,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   metricCardIcon: {
     width: 40,
     height: 40,
-    borderRadius: 14,
+    borderRadius: 16,
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: 12,
@@ -643,8 +643,8 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   tagRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 6,
-    marginTop: 6,
+    gap: 8,
+    marginTop: 8,
   },
   autopayBadge: {
     flexDirection: 'row',
@@ -656,7 +656,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     gap: 4,
   },
   autopayText: {
-    fontSize: 10,
+    fontSize: 11,
     fontFamily: Typography.family.bold,
     color: colors.success[600],
   },
@@ -670,7 +670,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     gap: 4,
   },
   floatingText: {
-    fontSize: 10,
+    fontSize: 11,
     fontFamily: Typography.family.bold,
     color: colors.primary[600],
   },
@@ -681,7 +681,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     borderRadius: Layout.radius.sm,
   },
   taxText: {
-    fontSize: 10,
+    fontSize: 11,
     fontFamily: Typography.family.medium,
     color: colors.gray[700],
   },

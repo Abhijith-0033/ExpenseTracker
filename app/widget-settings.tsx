@@ -386,7 +386,7 @@ export default function WidgetSettingsScreen() {
             />
           </View>
 
-          <Text style={[styles.noteText, { color: colors.gray[500], textAlign: 'center', marginTop: 6 }]}>
+          <Text style={[styles.noteText, { color: colors.gray[500], textAlign: 'center', marginTop: 8 }]}>
             {stsUseFixed
               ? 'Using your selected fixed theme. Tap ↻ on widget to refresh.'
               : 'Color shifts green → amber → orange → red by spend & cycle pace.'}
@@ -614,7 +614,7 @@ export default function WidgetSettingsScreen() {
                 <Text style={{ fontSize: 11, fontFamily: Typography.family.bold, color: sgTheme.textPrimary }} numberOfLines={1}>
                   {`${sgSample.icon} ${sgSample.name}`}
                 </Text>
-                <View style={{ marginVertical: 6 }}>
+                <View style={{ marginVertical: 8 }}>
                   <RingPreview
                     size={58}
                     strokeWidth={6}
@@ -629,7 +629,7 @@ export default function WidgetSettingsScreen() {
                 <Text style={{ fontSize: 14, fontFamily: Typography.family.bold, color: sgTheme.textPrimary }}>
                   {formatWidgetCompactCurrency(sgSample.currentAmount)}
                 </Text>
-                <Text style={{ fontSize: 9, color: sgTheme.textMuted }}>
+                <Text style={{ fontSize: 11, color: sgTheme.textMuted }}>
                   {`of ${formatWidgetCompactCurrency(sgSample.targetAmount)}`}
                 </Text>
               </>
@@ -655,7 +655,7 @@ export default function WidgetSettingsScreen() {
                   <Text style={{ fontSize: 16, fontFamily: Typography.family.bold, color: sgTheme.textPrimary }}>
                     {`${formatWidgetCompactCurrency(sgSample.currentAmount)} saved`}
                   </Text>
-                  <Text style={{ fontSize: 10, color: sgTheme.textMuted }} numberOfLines={1}>
+                  <Text style={{ fontSize: 11, color: sgTheme.textMuted }} numberOfLines={1}>
                     {config.savingsGoal.showRemaining
                       ? `${formatWidgetCompactCurrency(sgRemaining)} left to ${formatWidgetCompactCurrency(sgSample.targetAmount)}`
                       : `Target ${formatWidgetCompactCurrency(sgSample.targetAmount)}`}
@@ -760,29 +760,29 @@ const styles = StyleSheet.create({
   },
   iconBtn: { width: 40, height: 40, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   title: { fontSize: Typography.size.lg, fontFamily: Typography.family.bold },
-  scrollContent: { padding: Layout.spacing.md, gap: 14, paddingBottom: 40 },
-  noteCard: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 13, borderWidth: 1 },
+  scrollContent: { padding: Layout.spacing.md, gap: 16, paddingBottom: 40 },
+  noteCard: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderWidth: 1 },
   noteText: { flex: 1, fontSize: 12, fontFamily: Typography.family.medium, lineHeight: 17 },
-  sectionCard: { padding: 15, borderWidth: 1, gap: 10, ...Layout.shadows.sm },
+  sectionCard: { padding: 16, borderWidth: 1, gap: 12, ...Layout.shadows.sm },
   sectionTitle: { fontSize: 15, fontFamily: Typography.family.bold },
-  previewBox: { padding: 14, borderRadius: 20, borderWidth: 1, minHeight: 112 },
-  previewTopRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', width: '100%', gap: 6 },
-  previewPill: { paddingHorizontal: 7, paddingVertical: 2, borderRadius: 999 },
+  previewBox: { padding: 16, borderRadius: 20, borderWidth: 1, minHeight: 112 },
+  previewTopRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', width: '100%', gap: 8 },
+  previewPill: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999 },
   previewMetrics: { flexDirection: 'row', justifyContent: 'space-between', width: '100%', marginTop: 4 },
   barTrack: { height: 6, borderRadius: 999, width: '100%', overflow: 'hidden', marginVertical: 3 },
   barFill: { height: '100%', borderRadius: 999 },
   ringCenter: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  qaPreviewBox: { flexDirection: 'row', gap: 6, padding: 10, borderRadius: 20, borderWidth: 1 },
-  qaBtn: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 10, paddingHorizontal: 4, borderRadius: 14, borderWidth: 1 },
+  qaPreviewBox: { flexDirection: 'row', gap: 8, padding: 12, borderRadius: 20, borderWidth: 1 },
+  qaBtn: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 12, paddingHorizontal: 4, borderRadius: 16, borderWidth: 1 },
   controlLabel: { fontSize: 11, fontFamily: Typography.family.bold, textTransform: 'uppercase', letterSpacing: 0.5, marginTop: 2 },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  themeChip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 7, borderWidth: 1.5 },
-  themeDot: { width: 14, height: 14, borderRadius: 7, borderWidth: 2 },
+  themeChip: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 8, borderWidth: 1.5 },
+  themeDot: { width: 14, height: 14, borderRadius: 8, borderWidth: 2 },
   chipText: { fontSize: 12, fontFamily: Typography.family.bold },
   segmented: { flexDirection: 'row', padding: 3, gap: 3 },
   segmentRow: { flexDirection: 'row', gap: 8 },
-  segmentBtn: { flex: 1, alignItems: 'center', paddingVertical: 8, borderRadius: 10, borderWidth: 1 },
-  actionToggleChip: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 11, paddingVertical: 7, borderWidth: 1 },
+  segmentBtn: { flex: 1, alignItems: 'center', paddingVertical: 8, borderRadius: 12, borderWidth: 1 },
+  actionToggleChip: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 12, paddingVertical: 8, borderWidth: 1 },
   toggleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 2 },
   toggleLabel: { fontSize: 13, fontFamily: Typography.family.medium },
   pressed: { opacity: 0.92, transform: [{ scale: 0.97 }] },

@@ -229,7 +229,7 @@ function AccountDetailContent() {
                                     hideYAxisText
                                     xAxisColor={colors.gray[200]}
                                     yAxisColor="transparent"
-                                    xAxisLabelTextStyle={{ color: colors.gray[400], fontSize: 10 }}
+                                    xAxisLabelTextStyle={{ color: colors.gray[400], fontSize: 11 }}
                                     initialSpacing={10}
                                     curved
                                 />

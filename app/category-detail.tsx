@@ -85,7 +85,7 @@ function CategoryDetailContent() {
                     label: format(d, 'MMM'),
                     frontColor: colors.primary[500],
                     topLabelComponent: () => (
-                        <Text style={{color: colors.gray[500], fontSize: 10, marginBottom: 4}}>
+                        <Text style={{color: colors.gray[500], fontSize: 11, marginBottom: 4}}>
                             {m.total > 1000 ? (m.total/1000).toFixed(1)+'k' : m.total}
                         </Text>
                     )
@@ -303,7 +303,7 @@ function CategoryDetailContent() {
                                     hideRules
                                     xAxisThickness={1}
                                     yAxisThickness={0}
-                                    yAxisTextStyle={{ color: colors.gray[400], fontSize: 10 }}
+                                    yAxisTextStyle={{ color: colors.gray[400], fontSize: 11 }}
                                     xAxisLabelTextStyle={{ color: colors.gray[500], fontSize: 12, fontFamily: Typography.family.medium }}
                                     xAxisColor={colors.gray[200]}
                                     noOfSections={4}
@@ -360,7 +360,7 @@ function CategoryDetailContent() {
                                             </View>
                                             <View style={styles.subRight}>
                                                 <Text style={[styles.subGrandTotal, { color: colors.gray[900] }]}>{formatCurrency(sub.yearTotal ?? sub.grandTotal ?? 0)}</Text>
-                                                <Text style={[styles.subMonthlyLabel, { fontSize: 10, color: colors.gray[400] }]}>Year Total</Text>
+                                                <Text style={[styles.subMonthlyLabel, { fontSize: 11, color: colors.gray[400] }]}>Year Total</Text>
                                                 <Text style={[styles.subMonthlyTotal, { color: colors.primary[600] }]}>{formatCurrency(sub.monthlyTotal)}</Text>
                                             </View>
                                         </View>
@@ -454,7 +454,7 @@ const styles = StyleSheet.create({
     },
     badge: {
         paddingHorizontal: 12,
-        paddingVertical: 6,
+        paddingVertical: 8,
         borderRadius: 12,
     },
     badgeText: {
@@ -546,7 +546,7 @@ const styles = StyleSheet.create({
     insightIcon: {
         width: 32,
         height: 32,
-        borderRadius: 10,
+        borderRadius: 12,
         justifyContent: 'center',
         alignItems: 'center',
         marginBottom: 12,
@@ -563,7 +563,7 @@ const styles = StyleSheet.create({
         color: Colors.gray[900],
     },
     insightSub: {
-        fontSize: 10,
+        fontSize: 11,
         fontFamily: Typography.family.medium,
         color: Colors.gray[400],
         marginTop: 2,
@@ -604,7 +604,7 @@ const styles = StyleSheet.create({
         marginBottom: 2,
     },
     subMonthlyLabel: {
-        fontSize: 10,
+        fontSize: 11,
         color: Colors.gray[500],
         fontFamily: Typography.family.medium,
     },

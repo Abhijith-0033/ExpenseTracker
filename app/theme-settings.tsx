@@ -584,18 +584,18 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 16,
-    paddingVertical: 14,
+    paddingVertical: 16,
     borderBottomWidth: 1,
   },
   backBtn: {
-    padding: 6,
+    padding: 8,
   },
   headerTitle: {
     fontSize: 18,
     fontFamily: 'DMSans_700Bold',
   },
   resetHeaderBtn: {
-    padding: 6,
+    padding: 8,
   },
   scroll: {
     flex: 1,
@@ -607,7 +607,7 @@ const styles = StyleSheet.create({
   sectionHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 12,
     marginBottom: 4,
   },
   sectionTitle: {
@@ -622,7 +622,7 @@ const styles = StyleSheet.create({
   paletteGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 10,
+    gap: 12,
     marginBottom: 16,
   },
   paletteCard: {
@@ -630,9 +630,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     padding: 12,
-    borderRadius: 14,
+    borderRadius: 16,
     borderWidth: 1.5,
-    gap: 10,
+    gap: 12,
   },
   swatchCircle: {
     width: 24,
@@ -690,7 +690,7 @@ const styles = StyleSheet.create({
   },
   fontOption: {
     flex: 1,
-    padding: 10,
+    padding: 12,
     alignItems: 'center',
     borderWidth: 1,
   },
@@ -699,7 +699,7 @@ const styles = StyleSheet.create({
     fontFamily: 'DMSans_700Bold',
   },
   fontSub: {
-    fontSize: 10,
+    fontSize: 11,
     marginTop: 2,
   },
   previewTextSample: {
@@ -713,7 +713,7 @@ const styles = StyleSheet.create({
   },
   radiusTile: {
     flex: 1,
-    paddingVertical: 14,
+    paddingVertical: 16,
     alignItems: 'center',
     borderWidth: 1.5,
   },
@@ -746,28 +746,28 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   variantList: {
-    gap: 10,
+    gap: 12,
     marginTop: 12,
   },
   variantRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 14,
+    padding: 16,
     borderWidth: 1,
   },
   radioDotOuter: {
     width: 20,
     height: 20,
-    borderRadius: 10,
+    borderRadius: 12,
     borderWidth: 2,
-    borderColor: '#9CA3AF',
+    borderColor: '#64748B',
     justifyContent: 'center',
     alignItems: 'center',
   },
   radioDotInner: {
     width: 10,
     height: 10,
-    borderRadius: 5,
+    borderRadius: 4,
   },
   variantName: {
     fontSize: 14,

@@ -203,7 +203,7 @@ const styles = StyleSheet.create({
   navArrow: {
     width: 36,
     height: 36,
-    borderRadius: 18,
+    borderRadius: 20,
     backgroundColor: Colors.gray[100],
     justifyContent: 'center',
     alignItems: 'center',
@@ -225,7 +225,7 @@ const styles = StyleSheet.create({
   chip: {
     height: 28,
     paddingHorizontal: 12,
-    borderRadius: 14,
+    borderRadius: 16,
     backgroundColor: Colors.gray[100],
     justifyContent: 'center',
     alignItems: 'center',

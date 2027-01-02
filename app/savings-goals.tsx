@@ -297,7 +297,7 @@ function SavingsGoalsContent() {
                                         label: g.name.length > 6 ? g.name.substring(0, 5) + '..' : g.name,
                                         frontColor: g.color || colors.primary[500],
                                         topLabelComponent: () => (
-                                            <Text style={{color: colors.gray[500], fontSize: 10, marginBottom: 4}}>
+                                            <Text style={{color: colors.gray[500], fontSize: 11, marginBottom: 4}}>
                                                 {Math.round(getGoalProgress(g) * 100)}%
                                             </Text>
                                         )
@@ -308,8 +308,8 @@ function SavingsGoalsContent() {
                                     hideRules
                                     xAxisThickness={0}
                                     yAxisThickness={0}
-                                    xAxisLabelTextStyle={{ color: colors.gray[500], fontSize: 10 }}
-                                    yAxisTextStyle={{color: colors.gray[500], fontSize: 10}}
+                                    xAxisLabelTextStyle={{ color: colors.gray[500], fontSize: 11 }}
+                                    yAxisTextStyle={{color: colors.gray[500], fontSize: 11}}
                                     noOfSections={3}
                                     maxValue={Math.max(...goals.map(g => g.current_amount)) * 1.3 || 100}
                                     isAnimated
@@ -608,7 +608,7 @@ const styles = StyleSheet.create({
     modalButtons: { flexDirection: 'row', marginTop: 'auto', paddingTop: 24 },
     modalHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 },
     iconButton: { padding: 8 },
-    deleteGoalButton: { width: 48, height: 48, borderRadius: 14, backgroundColor: Colors.danger[50], alignItems: 'center', justifyContent: 'center', marginRight: 8 },
+    deleteGoalButton: { width: 48, height: 48, borderRadius: 16, backgroundColor: Colors.danger[50], alignItems: 'center', justifyContent: 'center', marginRight: 8 },
     detailSummary: { backgroundColor: Colors.primary[50], borderRadius: 16, padding: 16, marginBottom: 16 },
     detailAmount: { fontSize: Typography.size.xxxl, fontFamily: Typography.family.bold, color: Colors.primary[700], marginTop: 4 },
     detailActions: { flexDirection: 'row', marginBottom: 20 },

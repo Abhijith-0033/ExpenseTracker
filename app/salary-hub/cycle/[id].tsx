@@ -49,7 +49,7 @@ export default function SalaryCycleDetailScreen() {
         <View style={{ width: 40 }} />
       </View>
 
-      <ScrollView contentContainerStyle={{ padding: Layout.spacing.md, gap: 14 }}>
+      <ScrollView contentContainerStyle={{ padding: Layout.spacing.md, gap: 16 }}>
         {cycle && (
           <View style={[styles.card, { backgroundColor: colors.white, borderColor: colors.gray[200], borderRadius: radius.lg }]}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
@@ -95,7 +95,7 @@ const styles = StyleSheet.create({
   card: { padding: 16, borderWidth: 1, ...Layout.shadows.sm },
   dates: { fontSize: 15, fontFamily: Typography.family.bold },
   meta: { fontSize: 12, fontFamily: Typography.family.medium, marginTop: 3 },
-  rowCard: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderWidth: 1, ...Layout.shadows.sm },
+  rowCard: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16, borderWidth: 1, ...Layout.shadows.sm },
   rowLabel: { flex: 1, fontSize: 14, fontFamily: Typography.family.bold },
   rowAmt: { fontSize: 14, fontFamily: Typography.family.bold, fontVariant: ['tabular-nums'] },
   pressed: { opacity: 0.92, transform: [{ scale: 0.97 }] },

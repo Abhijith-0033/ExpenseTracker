@@ -3,10 +3,8 @@ import { ErrorBoundary } from 'react-error-boundary';
 import { TabErrorFallback } from '../../components/ErrorBoundary';
 import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Alert, Switch, Linking, Pressable } from 'react-native';
 import { useRouter, Link } from 'expo-router';
-import { ChevronRight, Wallet, Tag, Database, Bell, FileUp, FileDown, FileText, Info, Calendar, Users, Target, CalendarClock, RefreshCw, FileBarChart, Send, Lock, PiggyBank, Trash2, Palette, Mail, Briefcase, TrendingUp, Smartphone, Cloud } from 'lucide-react-native';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { ChevronRight, Wallet, Tag, Database, Bell, FileUp, FileDown, FileText, Info, Calendar, Users, Target, CalendarClock, FileBarChart, Send, Lock, PiggyBank, Trash2, Palette, Mail, Briefcase, TrendingUp, Smartphone, Cloud } from 'lucide-react-native';
 import { useApp } from '../../context/AppContext';
-import { useTheme } from '../../context/ThemeContext';
 import { Colors, Typography, Layout } from '../../constants/Theme';
 import { ROUTES } from '../../constants/routes';
 import { getConfiguredSalaryDay, setConfiguredSalaryDay } from '../../services/salary/salaryEngine';
@@ -74,6 +72,8 @@ function SettingsContent() {
                 <TouchableOpacity
                     style={styles.row}
                     onPress={() => router.push('/cloud-sync-settings' as any)}
+                    accessibilityRole="button"
+                    accessibilityLabel="Cloud Sync and Account"
                 >
                     <View style={[styles.rowIcon, { backgroundColor: '#ECFDF5' }]}>
                         <Cloud size={20} color="#059669" />
@@ -88,6 +88,8 @@ function SettingsContent() {
                 <TouchableOpacity
                     style={styles.row}
                     onPress={() => router.push('/theme-settings' as any)}
+                    accessibilityRole="button"
+                    accessibilityLabel="Appearance and Dashboard"
                 >
                     <View style={[styles.rowIcon, { backgroundColor: 'rgba(232, 145, 122, 0.15)' }]}>
                         <Palette size={20} color={Colors.primary[600]} />
@@ -102,6 +104,8 @@ function SettingsContent() {
                 <TouchableOpacity
                     style={styles.row}
                     onPress={() => router.push('/widget-settings' as any)}
+                    accessibilityRole="button"
+                    accessibilityLabel="Home Screen Widgets"
                 >
                     <View style={[styles.rowIcon, { backgroundColor: '#E0F2FE' }]}>
                         <Smartphone size={20} color="#0284C7" />
@@ -116,6 +120,8 @@ function SettingsContent() {
                 <TouchableOpacity
                     style={styles.row}
                     onPress={() => router.push('/security/app-lock-settings' as any)}
+                    accessibilityRole="button"
+                    accessibilityLabel="App Lock security settings"
                 >
                     <View style={[styles.rowIcon, { backgroundColor: 'rgba(16,24,40,0.08)' }]}>
                         <Lock size={20} color={Colors.gray[900]} />
@@ -130,6 +136,8 @@ function SettingsContent() {
                 <TouchableOpacity
                     style={styles.row}
                     onPress={() => router.push('/notification-settings' as any)}
+                    accessibilityRole="button"
+                    accessibilityLabel="Notifications settings"
                 >
                     <View style={[styles.rowIcon, { backgroundColor: '#F3E8FF' }]}>
                         <Bell size={20} color="#7C3AED" />
@@ -144,6 +152,8 @@ function SettingsContent() {
                 <TouchableOpacity
                     style={styles.row}
                     onPress={() => router.push('/manage-accounts')}
+                    accessibilityRole="button"
+                    accessibilityLabel="Manage Accounts"
                 >
                     <View style={styles.rowIcon}>
                         <Wallet size={20} color="#2563eb" />
@@ -155,6 +165,8 @@ function SettingsContent() {
                 <TouchableOpacity
                     style={styles.row}
                     onPress={() => router.push('/manage-categories')}
+                    accessibilityRole="button"
+                    accessibilityLabel="Manage Categories"
                 >
                     <View style={styles.rowIcon}>
                         <Tag size={20} color="#7c3aed" />
@@ -166,6 +178,8 @@ function SettingsContent() {
                 <TouchableOpacity
                     style={styles.row}
                     onPress={() => router.push('/manage-income-sources')}
+                    accessibilityRole="button"
+                    accessibilityLabel="Manage Income Sources"
                 >
                     <View style={styles.rowIcon}>
                         <Wallet size={20} color="#059669" />
@@ -258,7 +272,7 @@ function SettingsContent() {
 
                 <TouchableOpacity style={styles.row} onPress={() => router.push('/future-calendar' as any)}>
                     <View style={[styles.rowIcon, { backgroundColor: 'rgba(11,165,236,0.1)' }]}>
-                        <Calendar size={20} color="#0BA5EC" />
+                        <Calendar size={20} color="#0369A1" />
                     </View>
                     <View style={{ flex: 1 }}>
                         <Text style={styles.rowText}>Future Calendar</Text>
@@ -345,17 +359,17 @@ function SettingsContent() {
                         <Text style={styles.rowText}>Salary Cycle Day</Text>
                         <Text style={styles.rowSubtext}>Day {salaryDay} of every month (1–28)</Text>
                     </View>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
                         <TouchableOpacity
                             onPress={() => cycleSalaryDay(-1)}
-                            style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: Colors.gray[100], alignItems: 'center', justifyContent: 'center' }}
+                            style={{ width: 28, height: 28, borderRadius: 16, backgroundColor: Colors.gray[100], alignItems: 'center', justifyContent: 'center' }}
                         >
                             <Text style={{ fontFamily: Typography.family.bold, color: Colors.gray[800] }}>-</Text>
                         </TouchableOpacity>
                         <Text style={{ fontFamily: Typography.family.bold, color: Colors.gray[900], minWidth: 20, textAlign: 'center' }}>{salaryDay}</Text>
                         <TouchableOpacity
                             onPress={() => cycleSalaryDay(1)}
-                            style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: Colors.gray[100], alignItems: 'center', justifyContent: 'center' }}
+                            style={{ width: 28, height: 28, borderRadius: 16, backgroundColor: Colors.gray[100], alignItems: 'center', justifyContent: 'center' }}
                         >
                             <Text style={{ fontFamily: Typography.family.bold, color: Colors.gray[800] }}>+</Text>
                         </TouchableOpacity>
@@ -539,13 +553,14 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         padding: 16,
+        minHeight: 56,
         borderBottomWidth: 1,
         borderBottomColor: Colors.gray[100],
     },
     rowIcon: {
-        width: 40,
-        height: 40,
-        borderRadius: 20,
+        width: 44,
+        height: 44,
+        borderRadius: 24,
         backgroundColor: Colors.primary[50],
         justifyContent: 'center',
         alignItems: 'center',

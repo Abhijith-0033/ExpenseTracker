@@ -148,7 +148,7 @@ function CalendarContent() {
                 {billsForSelectedDate.length > 0 && (
                     <View style={[styles.upcomingObligationsCard, { backgroundColor: colors.white, borderColor: colors.gray[200], borderRadius: radius.xl }]}>
                         <View style={[styles.upcomingObligationsHeader, { borderBottomColor: colors.gray[100] }]}>
-                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                                 <Clock size={14} color={colors.primary[600]} />
                                 <Text style={[styles.upcomingObligationsTitle, { color: colors.gray[500] }]}>
                                     UPCOMING OBLIGATIONS ({billsForSelectedDate.length})
@@ -164,7 +164,7 @@ function CalendarContent() {
                                 <View style={[styles.upcomingBillIconBox, { backgroundColor: colors.gray[100] }]}>
                                     <Text style={{ fontSize: 16 }}>{bill.icon || '📄'}</Text>
                                 </View>
-                                <View style={{ flex: 1, marginHorizontal: 10 }}>
+                                <View style={{ flex: 1, marginHorizontal: 12 }}>
                                     <Text style={[styles.upcomingBillTitle, { color: colors.gray[900] }]} numberOfLines={1}>{bill.name}</Text>
                                     <Text style={[styles.upcomingBillSub, { color: colors.gray[400] }]}>
                                         {bill.category} · {bill.recurrence ? bill.recurrence.toUpperCase() : 'ONCE'}
@@ -259,7 +259,7 @@ const styles = StyleSheet.create({
     calendarCircle: {
         width: 44,
         height: 44,
-        borderRadius: 22,
+        borderRadius: 24,
         backgroundColor: Colors.primary[50],
         justifyContent: 'center',
         alignItems: 'center',
@@ -273,8 +273,8 @@ const styles = StyleSheet.create({
         padding: 4,
     },
     selectorBtn: {
-        width: 36,
-        height: 36,
+        width: 44,
+        height: 44,
         borderRadius: 12,
         backgroundColor: Colors.white,
         justifyContent: 'center',
@@ -350,10 +350,10 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         backgroundColor: Colors.success[50],
-        paddingVertical: 6,
+        paddingVertical: 8,
         paddingHorizontal: 12,
         borderRadius: 20,
-        gap: 6,
+        gap: 8,
     },
     incomePillText: {
         fontSize: Typography.size.xs,
@@ -378,7 +378,7 @@ const styles = StyleSheet.create({
     upcomingObligationsCard: {
         backgroundColor: Colors.white,
         borderRadius: Layout.radius.xl,
-        padding: 14,
+        padding: 16,
         marginBottom: 12,
         borderWidth: 1,
         borderColor: Colors.gray[200],
@@ -388,7 +388,7 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         justifyContent: 'space-between',
         alignItems: 'center',
-        marginBottom: 10,
+        marginBottom: 12,
         paddingBottom: 8,
         borderBottomWidth: 1,
         borderBottomColor: Colors.gray[100],
@@ -412,7 +412,7 @@ const styles = StyleSheet.create({
     upcomingBillIconBox: {
         width: 32,
         height: 32,
-        borderRadius: 10,
+        borderRadius: 12,
         backgroundColor: Colors.gray[50],
         justifyContent: 'center',
         alignItems: 'center',
@@ -434,13 +434,13 @@ const styles = StyleSheet.create({
         color: Colors.gray[900],
     },
     upcomingStatusBadge: {
-        paddingHorizontal: 6,
+        paddingHorizontal: 8,
         paddingVertical: 2,
-        borderRadius: 6,
+        borderRadius: 8,
         marginTop: 2,
     },
     upcomingStatusText: {
-        fontSize: 9,
+        fontSize: 11,
         fontFamily: Typography.family.bold,
         textTransform: 'uppercase',
     },

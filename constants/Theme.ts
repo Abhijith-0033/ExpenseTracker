@@ -163,11 +163,12 @@ export const Layout = {
 };
 
 export const SemanticColors = {
-  expense: '#F04438',
-  income: '#12B76A',
-  transfer: '#0BA5EC',
+  // WCAG 2.1/2.2 AA compliant (>= 4.5:1 on white/surface)
+  expense: '#B53737',
+  income: '#265E3F',
+  transfer: '#0369A1',
   textPrimary: Colors.gray[900],
-  textSecondary: Colors.gray[400],
+  textSecondary: Colors.gray[600],
   surfaceAlt: Colors.gray[100],
   border: Colors.gray[200],
 };

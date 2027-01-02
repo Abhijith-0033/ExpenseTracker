@@ -184,8 +184,8 @@ export default function ReportsHomeScreen() {
               yAxisThickness={0}
               rulesType="solid"
               rulesColor={colors.gray[200]}
-              xAxisLabelTextStyle={{ color: colors.gray[500], fontSize: 10, fontFamily: Typography.family.bold }}
-              yAxisTextStyle={{ color: colors.gray[500], fontSize: 10 }}
+              xAxisLabelTextStyle={{ color: colors.gray[500], fontSize: 11, fontFamily: Typography.family.bold }}
+              yAxisTextStyle={{ color: colors.gray[500], fontSize: 11 }}
             />
           </View>
         )}
@@ -235,7 +235,7 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 24 },
   headerTitle: { fontSize: Typography.size.xxxl, fontFamily: Typography.family.bold, color: Colors.gray[900] },
   headerSub: { fontSize: Typography.size.sm, fontFamily: Typography.family.regular, color: Colors.gray[500], marginTop: 2 },
-  backBtn: { paddingVertical: 6, paddingHorizontal: 12 },
+  backBtn: { paddingVertical: 8, paddingHorizontal: 12 },
   backText: { fontSize: Typography.size.sm, fontFamily: Typography.family.bold, color: Colors.primary[600] },
   sectionLabel: { fontSize: 11, fontFamily: Typography.family.bold, color: Colors.gray[400], letterSpacing: 1, textTransform: 'uppercase', marginBottom: 12 },
   quickCardsScroll: { gap: 12, paddingBottom: 8, marginBottom: 24 },
@@ -249,10 +249,10 @@ const styles = StyleSheet.create({
   healthCard: { backgroundColor: Colors.white, borderRadius: Layout.radius.xl, padding: 20, marginBottom: 24, ...Layout.shadows.sm },
   healthTitle: { fontSize: Typography.size.md, fontFamily: Typography.family.bold, color: Colors.gray[900], marginBottom: 4 },
   healthSub: { fontSize: Typography.size.xs, fontFamily: Typography.family.regular, color: Colors.gray[500], marginBottom: 12 },
-  recentRow: { flexDirection: 'row', alignItems: 'center', backgroundColor: Colors.white, borderRadius: Layout.radius.lg, padding: 16, marginBottom: 10, ...Layout.shadows.sm },
+  recentRow: { flexDirection: 'row', alignItems: 'center', backgroundColor: Colors.white, borderRadius: Layout.radius.lg, padding: 16, marginBottom: 12, ...Layout.shadows.sm },
   recentLeft: { flex: 1 },
   recentMonth: { fontSize: Typography.size.md, fontFamily: Typography.family.bold, color: Colors.gray[900] },
   recentSummary: { fontSize: Typography.size.xs, fontFamily: Typography.family.regular, color: Colors.gray[500], marginTop: 2 },
-  gradeBadge: { width: 32, height: 32, borderRadius: 8, borderWidth: 1.5, justifyContent: 'center', alignItems: 'center', marginHorizontal: 10 },
+  gradeBadge: { width: 32, height: 32, borderRadius: 8, borderWidth: 1.5, justifyContent: 'center', alignItems: 'center', marginHorizontal: 12 },
   gradeText: { fontSize: Typography.size.sm, fontFamily: Typography.family.bold },
 });

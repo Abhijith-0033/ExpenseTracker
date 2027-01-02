@@ -493,7 +493,7 @@ const styles = StyleSheet.create({
   },
   optionButton: {
     paddingHorizontal: 16,
-    paddingVertical: 10,
+    paddingVertical: 12,
     borderRadius: Layout.radius.md,
     backgroundColor: Colors.gray[100],
     borderWidth: 1,

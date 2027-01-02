@@ -174,7 +174,7 @@ export default function AmfiSearchScreen() {
               pressed && styles.pressed,
             ]}
           >
-            <View style={{ flex: 1, marginRight: 10 }}>
+            <View style={{ flex: 1, marginRight: 12 }}>
               <Text style={[styles.schemeName, { color: colors.gray[900] }]} numberOfLines={2}>
                 {item.scheme_name}
               </Text>
@@ -202,7 +202,7 @@ const styles = StyleSheet.create({
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 12,
     paddingHorizontal: Layout.spacing.md,
     paddingVertical: Layout.spacing.sm + 4,
   },
@@ -218,9 +218,9 @@ const styles = StyleSheet.create({
   syncBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 8,
     paddingHorizontal: 12,
-    paddingVertical: 9,
+    paddingVertical: 8,
   },
   syncBtnText: { color: '#FFFFFF', fontSize: 12, fontFamily: Typography.family.bold },
   offlineBanner: {
@@ -229,17 +229,17 @@ const styles = StyleSheet.create({
     gap: 8,
     marginHorizontal: Layout.spacing.md,
     marginBottom: 8,
-    padding: 10,
+    padding: 12,
   },
   offlineText: { flex: 1, fontSize: 12, fontFamily: Typography.family.medium },
   searchBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 12,
     marginHorizontal: Layout.spacing.md,
-    marginBottom: 10,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
+    marginBottom: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
     borderWidth: 1,
   },
   searchInput: {
@@ -247,11 +247,11 @@ const styles = StyleSheet.create({
     fontSize: Typography.size.sm,
     fontFamily: Typography.family.medium,
   },
-  listContent: { padding: Layout.spacing.md, gap: 10, paddingBottom: 40 },
+  listContent: { padding: Layout.spacing.md, gap: 12, paddingBottom: 40 },
   rowCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 14,
+    padding: 16,
     borderWidth: 1,
     ...Layout.shadows.sm,
   },
@@ -262,6 +262,6 @@ const styles = StyleSheet.create({
     fontFamily: Typography.family.bold,
     fontVariant: ['tabular-nums'],
   },
-  navDate: { fontSize: 10, fontFamily: Typography.family.regular, marginTop: 2 },
+  navDate: { fontSize: 11, fontFamily: Typography.family.regular, marginTop: 2 },
   pressed: { opacity: 0.92, transform: [{ scale: 0.97 }] },
 });

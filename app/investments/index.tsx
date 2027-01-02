@@ -333,7 +333,7 @@ export default function InvestmentsDashboardScreen() {
                     pressed && styles.pressed,
                   ]}
                 >
-                  <RefreshCw size={18} color="#0BA5EC" />
+                  <RefreshCw size={18} color="#0369A1" />
                   <Text style={[styles.actionTileText, { color: colors.gray[900] }]}>AMFI Lookup</Text>
                 </Pressable>
               </View>
@@ -400,7 +400,7 @@ export default function InvestmentsDashboardScreen() {
                   onAction={() => router.push(ROUTES.INVESTMENT_ADD as any)}
                 />
               ) : (
-                <View style={{ gap: 10 }}>
+                <View style={{ gap: 12 }}>
                   {filteredHoldings.map((item: InvestmentHolding) => {
                     const gain = item.unrealizedGain ?? 0;
                     const gainPct = item.unrealizedGainPct ?? 0;
@@ -427,7 +427,7 @@ export default function InvestmentsDashboardScreen() {
                           </Text>
                         </View>
 
-                        <View style={{ flex: 1, marginRight: 10 }}>
+                        <View style={{ flex: 1, marginRight: 12 }}>
                           <Text style={[styles.holdingName, { color: colors.gray[900] }]} numberOfLines={1}>
                             {item.name}
                           </Text>
@@ -499,7 +499,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   screenTitle: { fontSize: Typography.size.xl, fontFamily: Typography.family.bold },
-  scrollContent: { padding: Layout.spacing.md, gap: 14, paddingBottom: 40 },
+  scrollContent: { padding: Layout.spacing.md, gap: 16, paddingBottom: 40 },
   heroCard: { padding: Layout.spacing.lg, ...Layout.shadows.lg },
   heroHeaderRow: {
     flexDirection: 'row',
@@ -516,10 +516,10 @@ const styles = StyleSheet.create({
   amfiPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
+    gap: 4,
     backgroundColor: 'rgba(56,189,248,0.14)',
-    paddingHorizontal: 10,
-    paddingVertical: 5,
+    paddingHorizontal: 12,
+    paddingVertical: 4,
     borderRadius: 999,
   },
   amfiPillText: { color: '#38BDF8', fontSize: 11, fontFamily: Typography.family.bold },
@@ -528,7 +528,7 @@ const styles = StyleSheet.create({
     fontSize: 32,
     fontFamily: Typography.family.bold,
     fontVariant: ['tabular-nums'],
-    marginBottom: 6,
+    marginBottom: 8,
   },
   heroSub: {
     color: 'rgba(255,255,255,0.72)',
@@ -540,7 +540,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginTop: 10,
+    marginTop: 12,
     gap: 8,
   },
   heroStatItem: { flex: 1 },
@@ -554,9 +554,9 @@ const styles = StyleSheet.create({
   },
   heroXirrBadge: {
     backgroundColor: 'rgba(255,255,255,0.12)',
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 12,
     alignItems: 'center',
   },
   heroXirrVal: {
@@ -565,7 +565,7 @@ const styles = StyleSheet.create({
     fontFamily: Typography.family.bold,
     fontVariant: ['tabular-nums'],
   },
-  assetBarWrap: { marginTop: 14, gap: 8 },
+  assetBarWrap: { marginTop: 16, gap: 8 },
   assetBarTrack: {
     flexDirection: 'row',
     height: 8,
@@ -573,19 +573,19 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     backgroundColor: 'rgba(255,255,255,0.14)',
   },
-  assetLegendRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  assetLegendRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   legendDot: { width: 8, height: 8, borderRadius: 4 },
-  legendText: { color: 'rgba(255,255,255,0.78)', fontSize: 10, fontFamily: Typography.family.medium },
-  actionsStrip: { flexDirection: 'row', gap: 10 },
+  legendText: { color: 'rgba(255,255,255,0.78)', fontSize: 11, fontFamily: Typography.family.medium },
+  actionsStrip: { flexDirection: 'row', gap: 12 },
   actionTile: {
     flex: 1,
     paddingVertical: 12,
-    paddingHorizontal: 10,
+    paddingHorizontal: 12,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
+    gap: 8,
     ...Layout.shadows.sm,
   },
   actionTileText: { fontSize: 12, fontFamily: Typography.family.bold },
@@ -598,7 +598,7 @@ const styles = StyleSheet.create({
   pendingAlertText: { flex: 1, fontSize: 12, fontFamily: Typography.family.medium },
   filterRow: { gap: 8, paddingVertical: 2 },
   filterChip: {
-    paddingHorizontal: 14,
+    paddingHorizontal: 16,
     paddingVertical: 8,
     borderWidth: 1,
   },
@@ -606,7 +606,7 @@ const styles = StyleSheet.create({
   holdingCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 14,
+    padding: 16,
     borderWidth: 1,
     ...Layout.shadows.sm,
   },
@@ -623,12 +623,12 @@ const styles = StyleSheet.create({
   holdingMeta: { fontSize: 11, fontFamily: Typography.family.regular, marginTop: 2 },
   unitWarnPill: {
     alignSelf: 'flex-start',
-    paddingHorizontal: 7,
+    paddingHorizontal: 8,
     paddingVertical: 2,
     borderRadius: 999,
     marginTop: 4,
   },
-  unitWarnText: { fontSize: 10, fontFamily: Typography.family.bold },
+  unitWarnText: { fontSize: 11, fontFamily: Typography.family.bold },
   holdingVal: {
     fontSize: 14,
     fontFamily: Typography.family.bold,

@@ -103,7 +103,7 @@ function IncomeBreakdownContent() {
                     label: format(d, 'MMM'),
                     frontColor: colors.success[400],
                     topLabelComponent: () => (
-                        <Text style={{color: colors.gray[500], fontSize: 10, marginBottom: 4}}>
+                        <Text style={{color: colors.gray[500], fontSize: 11, marginBottom: 4}}>
                             {m.total > 1000 ? (m.total/1000).toFixed(1)+'k' : m.total}
                         </Text>
                     )
@@ -280,7 +280,7 @@ function IncomeBreakdownContent() {
                                                 <Text style={{fontSize: 18, color: colors.gray[900], fontWeight: 'bold'}}>
                                                     {sourcesData.length}
                                                 </Text>
-                                                <Text style={{fontSize: 10, color: colors.gray[500]}}>Sources</Text>
+                                                <Text style={{fontSize: 11, color: colors.gray[500]}}>Sources</Text>
                                             </View>
                                         )}
                                     />
@@ -337,7 +337,7 @@ function IncomeBreakdownContent() {
                                         hideRules
                                         xAxisThickness={1}
                                         yAxisThickness={0}
-                                        yAxisTextStyle={{ color: colors.gray[400], fontSize: 10 }}
+                                        yAxisTextStyle={{ color: colors.gray[400], fontSize: 11 }}
                                         xAxisLabelTextStyle={{ color: colors.gray[500], fontSize: 12, fontFamily: Typography.family.medium }}
                                         xAxisColor={colors.gray[200]}
                                         isAnimated
@@ -468,7 +468,7 @@ const styles = StyleSheet.create({
     },
     badge: {
         paddingHorizontal: 12,
-        paddingVertical: 6,
+        paddingVertical: 8,
         borderRadius: 12,
     },
     badgeText: {
@@ -524,7 +524,7 @@ const styles = StyleSheet.create({
     legendIconBox: {
         width: 36,
         height: 36,
-        borderRadius: 10,
+        borderRadius: 12,
         justifyContent: 'center',
         alignItems: 'center',
         marginRight: 12,
@@ -578,7 +578,7 @@ const styles = StyleSheet.create({
         alignItems: 'flex-start',
     },
     statLabel: {
-        fontSize: 10,
+        fontSize: 11,
         fontFamily: Typography.family.bold,
         color: Colors.success[600],
         marginBottom: 4,

@@ -32,6 +32,7 @@ import { BucketType, getBucketMeta } from '../../constants/bucketTypes';
 import { getInheritedBucketForCategoryName } from '../../services/bucketQueries';
 import { BucketIcon } from '../buckets/BucketIcon';
 import { BucketOverrideSheet } from '../buckets/BucketOverrideSheet';
+import { evaluateMathExpression } from '../../utils/mathExpression';
 
 export type RecurrencePeriodType = 'weekly' | 'monthly' | 'yearly' | 'custom';
 export type RecurrenceUnitType = 'days' | 'weeks' | 'months';
@@ -117,18 +118,6 @@ const SCREEN_TINT: Record<TransactionType, string> = {
   expense: 'rgba(224, 49, 49, 0.03)',
   income: 'rgba(47, 158, 68, 0.03)',
   transfer: 'rgba(28, 126, 214, 0.03)',
-};
-
-const evaluateMathExpression = (val: string): number => {
-  try {
-    const sanitized = val.replace(/×/g, '*').replace(/÷/g, '/').replace(/[^0-9+\-*/.]/g, '');
-    if (!sanitized) return 0;
-    const result = Function(`'use strict'; return (${sanitized})`)();
-    if (typeof result === 'number' && !isNaN(result) && isFinite(result)) {
-      return Math.max(0, Math.round(result * 100) / 100);
-    }
-  } catch (_e) {}
-  return 0;
 };
 
 export const TransactionForm: React.FC<TransactionFormProps> = ({
@@ -243,6 +232,7 @@ export const TransactionForm: React.FC<TransactionFormProps> = ({
 
   // Unsaved changes dirty state & standard ConfirmSheet modal guard
   const [showDiscardSheet, setShowDiscardSheet] = useState(false);
+  const [pendingTypeSwitch, setPendingTypeSwitch] = useState<TransactionType | null>(null);
   const showDiscardSheetRef = useRef(showDiscardSheet);
   showDiscardSheetRef.current = showDiscardSheet;
 
@@ -331,16 +321,23 @@ export const TransactionForm: React.FC<TransactionFormProps> = ({
   const [showIncomeSourceSheet, setShowIncomeSourceSheet] = useState(false);
   const [showSmartSuggestions, setShowSmartSuggestions] = useState(false);
 
-  // Expression evaluation state
-  const [expressionText, setExpressionText] = useState('');
-  const [activeOperator, setActiveOperator] = useState<string | null>(null);
+  // Expression preview state derived from display (never stale on rapid taps)
+  const hasMathOperator = useMemo(() => /[+\-*/]/.test(display), [display]);
+  const activeOperator = useMemo(() => {
+    const matches = display.match(/[+\-*/]/g);
+    return matches ? matches[matches.length - 1] : null;
+  }, [display]);
+  const expressionText = useMemo(() => {
+    if (!hasMathOperator) return '';
+    const preview = evaluateMathExpression(display);
+    return `= ₹${preview}`;
+  }, [display, hasMathOperator]);
 
   // -------------------------------------------------------------
   // Keypad Handlers
   // -------------------------------------------------------------
   const handleKeyPress = (val: string) => {
     if (['+', '-', '*', '/'].includes(val)) {
-      setActiveOperator(val);
       setDisplay((prev) => {
         if (!prev || prev === '0') return prev;
         const lastChar = prev.slice(-1);
@@ -352,40 +349,38 @@ export const TransactionForm: React.FC<TransactionFormProps> = ({
       return;
     }
 
+    if (val === '.') {
+      setDisplay((prev) => {
+        const segments = prev.split(/[+\-*/]/);
+        const lastSeg = segments[segments.length - 1] || '';
+        if (lastSeg.includes('.')) return prev;
+        if (lastSeg === '') return prev + '0.';
+        return prev + '.';
+      });
+      return;
+    }
+
     setDisplay((prev) => {
       if (prev === '0') return val;
       return prev + val;
     });
-
-    if (activeOperator) {
-      setExpressionText(display + val);
-    }
   };
 
   const handleDelete = () => {
     setDisplay((prev) => {
       if (prev.length <= 1) return '0';
-      const next = prev.slice(0, -1);
-      if (!['+', '-', '*', '/'].some((op) => next.includes(op))) {
-        setActiveOperator(null);
-        setExpressionText('');
-      }
-      return next;
+      return prev.slice(0, -1);
     });
   };
 
   const handleClear = () => {
     setDisplay('0');
-    setActiveOperator(null);
-    setExpressionText('');
   };
 
   const handleEvaluate = () => {
-    if (['+', '-', '*', '/'].some((op) => display.includes(op))) {
+    if (hasMathOperator) {
       const evaluated = evaluateMathExpression(display);
       setDisplay(evaluated.toString());
-      setActiveOperator(null);
-      setExpressionText('');
     }
   };
 
@@ -400,8 +395,8 @@ export const TransactionForm: React.FC<TransactionFormProps> = ({
   // -------------------------------------------------------------
   // Validation / Completion Check
   // -------------------------------------------------------------
-  const numericAmount = parseFloat(display);
-  const isAmountValid = !isNaN(numericAmount) && numericAmount > 0;
+  const evaluatedAmount = useMemo(() => evaluateMathExpression(display), [display]);
+  const isAmountValid = evaluatedAmount > 0;
 
   let filledCount = 0;
   let totalRequired = 3;
@@ -419,7 +414,7 @@ export const TransactionForm: React.FC<TransactionFormProps> = ({
     totalRequired = 3;
     if (isAmountValid) filledCount++;
     if (fromAccount) filledCount++;
-    if (toAccount) filledCount++;
+    if (toAccount && (!fromAccount || toAccount.id !== fromAccount.id)) filledCount++;
   }
 
   const canSave = filledCount >= totalRequired;
@@ -427,8 +422,7 @@ export const TransactionForm: React.FC<TransactionFormProps> = ({
   // -------------------------------------------------------------
   // Type Switch Handler
   // -------------------------------------------------------------
-  const handleTypeChange = (newType: TransactionType) => {
-    if (newType === activeType) return;
+  const executeTypeSwitch = (newType: TransactionType) => {
     if (onTypeChange) {
       onTypeChange(newType);
     } else {
@@ -436,6 +430,16 @@ export const TransactionForm: React.FC<TransactionFormProps> = ({
       else if (newType === 'income') router.replace('/add-income');
       else if (newType === 'transfer') router.replace('/add-transfer');
     }
+  };
+
+  const handleTypeChange = (newType: TransactionType) => {
+    if (newType === activeType) return;
+    if (isDirtyRef.current) {
+      setPendingTypeSwitch(newType);
+      setShowDiscardSheet(true);
+      return;
+    }
+    executeTypeSwitch(newType);
   };
 
   return (
@@ -584,7 +588,7 @@ export const TransactionForm: React.FC<TransactionFormProps> = ({
                 >
                   {recurringActive && <Check size={13} color="#FFFFFF" strokeWidth={3} />}
                 </View>
-                <View style={{ flex: 1, marginLeft: 10 }}>
+                <View style={{ flex: 1, marginLeft: 12 }}>
                   <Text style={[styles.recurringTitle, { color: colors.gray[900] }]}>Recurring Expense</Text>
                   <Text style={[styles.recurringSubtitle, { color: colors.gray[500] }]}>
                     Auto-schedule in Upcoming Bills & Calendar
@@ -870,7 +874,7 @@ export const TransactionForm: React.FC<TransactionFormProps> = ({
           <ConfirmActionSheet
             visible={showDuplicateWarning}
             title="Duplicate Transaction?"
-            description={`A transaction of ₹${display} was recently added. Save anyway?`}
+            description={`A transaction of ₹${evaluateMathExpression(display)} was recently added. Save anyway?`}
             confirmLabel="Save Anyway"
             actionType="warning"
             onConfirm={onDuplicateSaveAnyway}
@@ -887,10 +891,19 @@ export const TransactionForm: React.FC<TransactionFormProps> = ({
           cancelLabel="Keep Editing"
           destructive={true}
           onConfirm={() => {
+            const targetType = pendingTypeSwitch;
             setShowDiscardSheet(false);
-            onClose();
+            setPendingTypeSwitch(null);
+            if (targetType) {
+              executeTypeSwitch(targetType);
+            } else {
+              onClose();
+            }
           }}
-          onCancel={() => setShowDiscardSheet(false)}
+          onCancel={() => {
+            setShowDiscardSheet(false);
+            setPendingTypeSwitch(null);
+          }}
         />
       </View>
     </SafeAreaView>
@@ -963,8 +976,8 @@ const bucketRowStyles = StyleSheet.create({
   pill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 10,
+    gap: 4,
+    paddingHorizontal: 12,
     paddingVertical: 3,
     borderRadius: 999,
   },
@@ -990,7 +1003,7 @@ const styles = StyleSheet.create({
     paddingBottom: 8,
   },
   closeBtn: {
-    padding: 6,
+    padding: 8,
     borderRadius: 20,
     backgroundColor: Colors.white,
     ...Layout.shadows.sm,
@@ -1014,14 +1027,14 @@ const styles = StyleSheet.create({
   },
   smartSuggestionsContainer: {
     paddingHorizontal: 20,
-    marginTop: 6,
+    marginTop: 8,
     marginBottom: 4,
   },
   smartSuggestionsHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    marginBottom: 6,
+    marginBottom: 8,
   },
   smartSuggestionsLabel: {
     fontSize: Typography.size.xs,
@@ -1030,14 +1043,14 @@ const styles = StyleSheet.create({
   smartSuggestionsScroll: {
     flexDirection: 'row',
     gap: 8,
-    paddingRight: 10,
+    paddingRight: 12,
   },
   smartSuggestionChip: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: Colors.white,
     paddingHorizontal: 12,
-    paddingVertical: 7,
+    paddingVertical: 8,
     borderRadius: 16,
     borderWidth: 1,
     borderColor: Colors.gray[200],
@@ -1050,7 +1063,7 @@ const styles = StyleSheet.create({
     color: Colors.gray[800],
   },
   smartSuggestionChipAccount: {
-    fontSize: 10,
+    fontSize: 11,
     fontFamily: Typography.family.regular,
     color: Colors.gray[500],
   },
@@ -1071,7 +1084,7 @@ const styles = StyleSheet.create({
   checkboxBox: {
     width: 20,
     height: 20,
-    borderRadius: 6,
+    borderRadius: 8,
     borderWidth: 1.8,
     borderColor: Colors.gray[400],
     backgroundColor: Colors.white,
@@ -1091,12 +1104,12 @@ const styles = StyleSheet.create({
   },
   recurrencePeriodSection: {
     marginTop: 12,
-    paddingTop: 10,
+    paddingTop: 12,
     borderTopWidth: 1,
     borderTopColor: Colors.gray[100],
   },
   recurrencePeriodLabel: {
-    fontSize: 10,
+    fontSize: 11,
     fontFamily: Typography.family.bold,
     color: Colors.gray[400],
     letterSpacing: 0.8,
@@ -1109,8 +1122,8 @@ const styles = StyleSheet.create({
   },
   recurrencePill: {
     flex: 1,
-    paddingVertical: 7,
-    borderRadius: 10,
+    paddingVertical: 8,
+    borderRadius: 12,
     backgroundColor: Colors.gray[100],
     borderWidth: 1,
     borderColor: Colors.gray[200],
@@ -1123,7 +1136,7 @@ const styles = StyleSheet.create({
     color: Colors.gray[700],
   },
   customRecurrenceBox: {
-    marginTop: 10,
+    marginTop: 12,
     padding: 12,
     borderRadius: 12,
     backgroundColor: Colors.gray[50],
@@ -1137,7 +1150,7 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   customRecurrenceLabel: {
-    fontSize: 10,
+    fontSize: 11,
     fontFamily: Typography.family.bold,
     color: Colors.gray[500],
     letterSpacing: 0.6,
@@ -1152,7 +1165,7 @@ const styles = StyleSheet.create({
     height: 38,
     backgroundColor: Colors.white,
     borderWidth: 1.5,
-    borderRadius: 10,
+    borderRadius: 12,
     textAlign: 'center',
     fontSize: Typography.size.sm,
     fontFamily: Typography.family.bold,
@@ -1162,12 +1175,12 @@ const styles = StyleSheet.create({
   customUnitPills: {
     flex: 1,
     flexDirection: 'row',
-    gap: 6,
+    gap: 8,
   },
   customUnitPill: {
     flex: 1,
     height: 38,
-    borderRadius: 10,
+    borderRadius: 12,
     backgroundColor: Colors.white,
     borderWidth: 1,
     borderColor: Colors.gray[200],
@@ -1182,8 +1195,8 @@ const styles = StyleSheet.create({
   quickPresetsRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 6,
-    marginTop: 10,
+    gap: 8,
+    marginTop: 12,
     paddingTop: 8,
     borderTopWidth: 1,
     borderTopColor: Colors.gray[200],
@@ -1197,17 +1210,17 @@ const styles = StyleSheet.create({
     borderColor: Colors.gray[200],
   },
   quickPresetText: {
-    fontSize: 10,
+    fontSize: 11,
     fontFamily: Typography.family.medium,
     color: Colors.gray[600],
   },
   recurrencePreviewBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    marginTop: 10,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
+    gap: 8,
+    marginTop: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
     borderRadius: 8,
     backgroundColor: Colors.gray[100],
   },

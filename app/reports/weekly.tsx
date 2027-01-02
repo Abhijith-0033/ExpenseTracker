@@ -301,7 +301,7 @@ const styles = StyleSheet.create({
   savingsRingValue: { fontSize: 28, fontFamily: Typography.family.bold, color: Colors.white, width: '80%', textAlign: 'center' },
   savingsRingLabel: { fontSize: 11, color: 'rgba(255,255,255,0.7)' },
   heroStats: { flex: 1 },
-  heroStatLabel: { fontSize: 11, color: 'rgba(255,255,255,0.7)', marginTop: 6 },
+  heroStatLabel: { fontSize: 11, color: 'rgba(255,255,255,0.7)', marginTop: 8 },
   heroStatValue: { fontSize: 18, fontFamily: Typography.family.bold, color: Colors.white, marginBottom: 2 },
   heroChangeText: { fontSize: 11, fontFamily: Typography.family.bold, color: 'rgba(255,255,255,0.8)', marginTop: 8 },
 
@@ -311,13 +311,13 @@ const styles = StyleSheet.create({
   catPerfBar: { flex: 1, height: 8, backgroundColor: Colors.gray[100], borderRadius: 4, marginHorizontal: 8 },
   catPerfFill: { height: 8, borderRadius: 4 },
   catPerfAmt: { width: 60, fontSize: 11, fontFamily: Typography.family.bold, color: Colors.gray[900], textAlign: 'right' },
-  catPerfChange: { minWidth: 44, maxWidth: 54, fontSize: 10, fontFamily: Typography.family.bold, textAlign: 'right' },
+  catPerfChange: { minWidth: 44, maxWidth: 54, fontSize: 11, fontFamily: Typography.family.bold, textAlign: 'right' },
 
   // Forecast
   forecastCard: { borderRadius: 20, padding: 20, marginBottom: Layout.spacing.md, borderWidth: 1, borderColor: Colors.primary[500] + '40' },
   forecastTitle: { fontSize: Typography.size.md, fontFamily: Typography.family.bold, color: Colors.primary[700], marginBottom: 12 },
   forecastBody: { fontSize: Typography.size.sm, fontFamily: Typography.family.regular, color: Colors.gray[700], lineHeight: 22 },
-  forecastDisclaimer: { fontSize: 10, color: Colors.gray[400], marginTop: 12, fontStyle: 'italic' },
+  forecastDisclaimer: { fontSize: 11, color: Colors.gray[400], marginTop: 12, fontStyle: 'italic' },
 
   // Bar chart legend
   barLegend: { flexDirection: 'row', alignItems: 'center', marginTop: 8, paddingLeft: 44 },

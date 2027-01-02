@@ -1,4 +1,5 @@
 import { initDatabase, getDatabase } from './database';
+import { getLocalDateString, getLocalMonthString } from '../utils/mathExpression';
 
 export interface RecentTx {
   id: number;
@@ -35,7 +36,7 @@ export async function getTodayExpenseTotal(): Promise<number> {
   try {
     await initDatabase();
     const db = getDatabase();
-    const today = new Date().toISOString().split('T')[0];
+    const today = getLocalDateString();
     const res = await db.getFirstAsync<{ total: number }>(
       `SELECT COALESCE(SUM(amount), 0) as total
        FROM transactions
@@ -53,7 +54,7 @@ export async function getMonthIncomeTotal(): Promise<number> {
   try {
     await initDatabase();
     const db = getDatabase();
-    const currentMonth = new Date().toISOString().substring(0, 7);
+    const currentMonth = getLocalMonthString();
     const res = await db.getFirstAsync<{ total: number }>(
       `SELECT COALESCE(SUM(amount), 0) as total
        FROM transactions

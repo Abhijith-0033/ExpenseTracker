@@ -59,7 +59,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: 2,
-    marginBottom: 6,
+    marginBottom: 8,
   },
   text: {
     fontSize: Typography.size.xs,
